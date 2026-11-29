@@ -197,6 +197,41 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
           `${mission.mapId} ${u.id} (${u.type}) on ${tile.terrain} at (${u.x},${u.y})`
         ).not.toBeNull();
       }
+
+      // Every Harbor must connect to open navigable water (>= 6 sea/reef/harbor tiles) so warships are never trapped
+      for (let y = 0; y < state.height; y++) {
+        for (let x = 0; x < state.width; x++) {
+          if (state.tiles[y][x].terrain !== 'harbor') continue;
+          const visited = new Set<string>([`${x},${y}`]);
+          const q: [number, number][] = [[x, y]];
+          while (q.length > 0) {
+            const [cx, cy] = q.shift()!;
+            for (const [dx, dy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ]) {
+              const nx = cx + dx;
+              const ny = cy + dy;
+              const t = state.tiles[ny]?.[nx];
+              const k = `${nx},${ny}`;
+              if (
+                t &&
+                !visited.has(k) &&
+                (t.terrain === 'sea' || t.terrain === 'reef' || t.terrain === 'harbor')
+              ) {
+                visited.add(k);
+                q.push([nx, ny]);
+              }
+            }
+          }
+          expect(
+            visited.size,
+            `${mission.mapId} harbor at (${x},${y}) is trapped in a puddle (${visited.size} water tiles)`
+          ).toBeGreaterThanOrEqual(6);
+        }
+      }
     }
     expect(uniqueMapIds.size).toBe(25);
 

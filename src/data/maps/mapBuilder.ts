@@ -87,6 +87,55 @@ export function buildGridMapState(
     })
   );
 
+  // Guarantee every Harbor has direct deep-water ('sea') access so War Galleys & Galleons
+  // are never trapped behind a ring of 'shoal' beach tiles.
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (tiles[y][x].terrain !== 'harbor') continue;
+      const neighbors = dirs
+        .map(([dx, dy]) => tiles[y + dy]?.[x + dx])
+        .filter((t): t is Tile => Boolean(t));
+      const hasOpenWater = neighbors.some((t) => t.terrain === 'sea' || t.terrain === 'reef');
+      if (hasOpenWater) continue;
+
+      // Dredge a narrow channel through adjacent shoal tiles until the harbor connects to open sea
+      let cursor: Tile = tiles[y][x];
+      for (let step = 0; step < 3; step++) {
+        const adj = dirs
+          .map(([dx, dy]) => tiles[cursor.y + dy]?.[cursor.x + dx])
+          .filter((t): t is Tile => Boolean(t));
+        const touchesOpenSea = adj.some(
+          (t) =>
+            (t.terrain === 'sea' || t.terrain === 'reef') &&
+            dirs.some(([dx, dy]) => {
+              const nt = tiles[t.y + dy]?.[t.x + dx]?.terrain;
+              return nt === 'sea' || nt === 'reef';
+            })
+        );
+        if (touchesOpenSea) break;
+        const shoals = adj.filter((t) => t.terrain === 'shoal');
+        if (shoals.length === 0) break;
+        shoals.sort((a, b) => {
+          const score = (t: Tile) =>
+            dirs.filter(([dx, dy]) => {
+              const nt = tiles[t.y + dy]?.[t.x + dx]?.terrain;
+              return nt === 'sea' || nt === 'reef';
+            }).length * 3 +
+            dirs.filter(([dx, dy]) => tiles[t.y + dy]?.[t.x + dx]?.terrain === 'shoal').length;
+          return score(b) - score(a);
+        });
+        shoals[0].terrain = 'sea';
+        cursor = shoals[0];
+      }
+    }
+  }
+
   let seq = 1;
   const units: Unit[] = bp.units.map((u) => {
     const resolvedHero =
