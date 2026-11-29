@@ -1,10 +1,12 @@
 import { MAX_CAPTURE_POINTS, MAX_GATE_HP } from '@/data/terrain';
 import { displayedHp, getAttackableEnemyGates, getAttackableEnemyUnits } from '@/engine/combat';
 import { getCommandAuraTiles, isInCommandAura } from '@/engine/heroes';
+import { BASE_DAMAGE } from '@/data/units';
 import {
   computeDangerZone,
   computeUnitThreatZones,
   getLoadableTransports,
+  getMergeableAllies,
   getUnloadableTiles,
   reconstructPath,
   type ReachableMap,
@@ -48,6 +50,7 @@ export interface RenderContextState {
   viewHeight: number;
   selectedUnitId: string | null;
   inspectedEnemyId?: string | null;
+  tutorialTargetCoord?: Coord | null;
   reachable: ReachableMap | null;
   pendingMoveTo: Coord | null;
   unloadCargoId: string | null;
@@ -73,6 +76,7 @@ export function renderBattleCanvas(
     viewHeight,
     selectedUnitId,
     inspectedEnemyId = null,
+    tutorialTargetCoord = null,
     reachable,
     pendingMoveTo,
     unloadCargoId,
@@ -291,6 +295,16 @@ export function renderBattleCanvas(
       ctx.strokeRect(tr.x * TILE_SIZE + 3, tr.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
     }
 
+    // Highlight wounded same-type allies this unit can merge into
+    const mergeable = getMergeableAllies(game, selectedUnit, reachable);
+    for (const ally of mergeable) {
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.38)';
+      ctx.fillRect(ally.x * TILE_SIZE + 2, ally.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(ally.x * TILE_SIZE + 3, ally.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+    }
+
     // Highlight direct targets already in range
     const directEnemies = getAttackableEnemyUnits(game, selectedUnit, selectedUnit);
     for (const e of directEnemies) {
@@ -390,7 +404,54 @@ export function renderBattleCanvas(
     );
   }
 
-  // 6b. Combat Projectiles, Impact Slash Bursts & 60fps Pixel Particles
+  // 6b. On-Map Matchup Advantage Pips (▲ strong / ▼ weak) when a friendly unit is selected
+  if (selectedUnit) {
+    for (const enemy of game.units) {
+      if (enemy.owner === selectedUnit.owner) continue;
+      const baseDmg = BASE_DAMAGE[selectedUnit.type][enemy.type];
+      if (baseDmg <= 0) continue;
+      const isStrong = baseDmg >= 65;
+      const isWeak = baseDmg <= 30;
+      if (!isStrong && !isWeak) continue;
+
+      const ex = enemy.x * TILE_SIZE + TILE_SIZE - 13;
+      const ey = enemy.y * TILE_SIZE + 4;
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ex, ey, 11, 11);
+      ctx.fillStyle = isStrong ? '#4ade80' : '#fbbf24';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isStrong ? '▲' : '▼', ex + 5.5, ey + 6);
+      ctx.restore();
+    }
+  }
+
+  // 6c. Visible Capture Progress Badges (⚑ remaining) on partially captured properties
+  for (let y = 0; y < game.height; y++) {
+    for (let x = 0; x < game.width; x++) {
+      const tile = game.tiles[y][x];
+      if (tile.capturePoints !== undefined && tile.capturePoints < 20) {
+        const bx = x * TILE_SIZE + 2;
+        const by = y * TILE_SIZE + 2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillRect(bx, by, 26, 12);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 0.5, by + 0.5, 25, 11);
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`⚑${tile.capturePoints}`, bx + 13, by + 6.5);
+        ctx.restore();
+      }
+    }
+  }
+
+  // 6d. Combat Projectiles, Impact Slash Bursts & 60fps Pixel Particles
   if (activeClash) {
     drawCombatClashFx(ctx, activeClash, timeMs);
   }
@@ -403,6 +464,39 @@ export function renderBattleCanvas(
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
     ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  }
+
+  // 7b. Guided Tutorial Pulsing Golden Target Ring + Bouncing Arrow
+  if (tutorialTargetCoord) {
+    const px = tutorialTargetCoord.x * TILE_SIZE;
+    const py = tutorialTargetCoord.y * TILE_SIZE;
+    const pulse = 0.55 + Math.sin(timeMs / 180) * 0.4;
+    const bounce = Math.round(Math.sin(timeMs / 170) * 4);
+    ctx.save();
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.18 + pulse * 0.16})`;
+    ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+    // Bouncing golden chevron above the target tile
+    const cx = px + TILE_SIZE / 2;
+    const arrowY = py - 8 + bounce;
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, arrowY - 12);
+    ctx.lineTo(cx + 10, arrowY - 12);
+    ctx.lineTo(cx, arrowY + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, arrowY - 10);
+    ctx.lineTo(cx + 8, arrowY - 10);
+    ctx.lineTo(cx, arrowY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   // 8. Floating Combat / Capture FX

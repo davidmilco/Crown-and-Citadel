@@ -8,9 +8,10 @@ import {
   type BgmTrack,
 } from '@/audio/bgm';
 import { getBiomeForMap } from '@/renderer/biomes';
-import { getMissionById } from '@/data/campaign';
+import { ALL_CAMPAIGN_MISSIONS, getMissionById } from '@/data/campaign';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY } from '@/data/maps';
+import { getTutorialLessonById } from '@/data/tutorial';
 import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
 import {
@@ -42,6 +43,7 @@ import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
 import { RecruitModal } from '@/ui/RecruitModal';
+import { TutorialCoachBar } from '@/ui/TutorialCoachBar';
 import { VictoryRankModal } from '@/ui/VictoryRankModal';
 import { WarRoomModal } from '@/ui/WarRoomModal';
 
@@ -104,6 +106,8 @@ export function App() {
   const {
     screen,
     activeMissionId,
+    activeTutorialId,
+    tutorialStepIndex,
     dialogueQueue,
     lastGrade,
     activeProfileId,
@@ -137,6 +141,7 @@ export function App() {
     resetProfile,
     chooseCampaignBranch,
     startMission,
+    startTutorial,
     returnToRealmMap,
     dismissDialogue,
     quicksaveBattle,
@@ -155,6 +160,7 @@ export function App() {
     endTurn,
     toggleAuras,
     toggleDangerZone,
+    selectNextReadyUnit,
     undoLastMove,
     toggleSfx,
     toggleBgm,
@@ -268,7 +274,7 @@ export function App() {
     }
     cameraTargetRef.current = null;
     setZoomPct(Math.round(cameraRef.current.zoom * 100));
-  }, [screen, mapId, activeMissionId]);
+  }, [screen, mapId, activeMissionId, activeTutorialId]);
 
   // Smoothly glide camera to focusCoord (CPU actions / battle events)
   useEffect(() => {
@@ -347,6 +353,12 @@ export function App() {
             viewHeight: vh,
             selectedUnitId: store.selectedUnitId,
             inspectedEnemyId: store.inspectedEnemyId,
+            tutorialTargetCoord: (() => {
+              if (!store.activeTutorialId || store.dialogueQueue.length > 0) return null;
+              const l = getTutorialLessonById(store.activeTutorialId);
+              const s = l?.steps[store.tutorialStepIndex];
+              return s?.action.type === 'click_tile' ? s.action.coord : null;
+            })(),
             reachable: store.reachable,
             pendingMoveTo: store.pendingMoveTo,
             unloadCargoId: store.unloadCargoId,
@@ -394,7 +406,14 @@ export function App() {
         keysPressedRef.current.add(k);
         if (k.startsWith('arrow')) e.preventDefault();
       }
-      if (e.key === 'Escape') cancelSelection();
+      if (e.key === 'Escape') {
+        setConfirmEndTurnOpen(false);
+        cancelSelection();
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        selectNextReadyUnit();
+      }
       if (e.key === 'Enter' && pendingMoveTo) confirmWait();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
@@ -410,7 +429,7 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [screen, cancelSelection, confirmWait, undoLastMove, pendingMoveTo]);
+  }, [screen, cancelSelection, confirmWait, selectNextReadyUnit, undoLastMove, pendingMoveTo]);
 
   // --- SCREEN 1: CAMPAIGN REALM MAP HUB ---
   if (screen === 'realm_map') {
@@ -438,6 +457,7 @@ export function App() {
           onChooseBranch={(b) => void chooseCampaignBranch(b)}
           onOpenWarRoom={() => setWarRoomOpen(true)}
           onOpenCodex={() => setCodexOpen(true)}
+          onStartTutorial={() => startTutorial('tut_1')}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}
         />
@@ -691,6 +711,24 @@ export function App() {
   const irnHeroDef = HERO_DEFS[ironhold.heroId];
   const currentMap = MAP_REGISTRY[mapId];
   const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
+  const activeTutorial = activeTutorialId ? getTutorialLessonById(activeTutorialId) : undefined;
+  const activeTutStep = activeTutorial?.steps[tutorialStepIndex];
+
+  // Live economy & army summary for both realms
+  let solIncome = 0;
+  let irnIncome = 0;
+  for (let y = 0; y < game.height; y++) {
+    for (let x = 0; x < game.width; x++) {
+      const t = game.tiles[y][x];
+      if (t.owner === 'solaria') solIncome += TERRAIN_DEFS[t.terrain].income;
+      else if (t.owner === 'ironhold') irnIncome += TERRAIN_DEFS[t.terrain].income;
+    }
+  }
+  const solUnitCount = game.units.filter((u) => u.owner === 'solaria').length;
+  const irnUnitCount = game.units.filter((u) => u.owner === 'ironhold').length;
+  const readyUnitCount = activeIsHuman
+    ? game.units.filter((u) => u.owner === game.activeRealm && !u.acted).length
+    : 0;
   const canPopPower =
     !cpuBusy &&
     dialogueQueue.length === 0 &&
@@ -761,7 +799,13 @@ export function App() {
             ← <span className="desktop-only">Realm Map</span>
           </button>
           <div className="brand">
-            <h1>{activeMission ? `M${activeMission.number}: ${activeMission.title}` : currentMap.name}</h1>
+            <h1>
+              {activeTutorial
+                ? `🎓 Lesson ${activeTutorial.number}: ${activeTutorial.title}`
+                : activeMission
+                  ? `M${activeMission.number}: ${activeMission.title}`
+                  : currentMap.name}
+            </h1>
             <span className="subtitle desktop-only">
               {isHotseatMatch ? '👥 2P Pass & Play' : `${AI_PROFILES[cpuDifficulty].name} CPU`} • {currentMap.sizeLabel}
             </span>
@@ -777,16 +821,24 @@ export function App() {
         </div>
 
         <div className="realm-stats">
-          <div className="stat-pill solaria">
+          <div
+            className="stat-pill solaria"
+            title={`Solaria: ${solaria.gold.toLocaleString()}G (+${solIncome.toLocaleString()}G/turn) • ${solUnitCount} units`}
+          >
             <span className="label desktop-only">Solaria</span>
             <strong>{solaria.gold.toLocaleString()}G</strong>
+            <span className="income-tag desktop-only">+{solIncome / 1000}k</span>
             <div className="valor-wrap desktop-only" title={`${solHeroDef.name} Valor: ${solaria.valor}/100`}>
               <div className="valor-fill" style={{ width: `${solaria.valor}%` }} />
             </div>
           </div>
-          <div className="stat-pill ironhold">
+          <div
+            className="stat-pill ironhold"
+            title={`Ironhold: ${ironhold.gold.toLocaleString()}G (+${irnIncome.toLocaleString()}G/turn) • ${irnUnitCount} units`}
+          >
             <span className="label desktop-only">Ironhold</span>
             <strong>{ironhold.gold.toLocaleString()}G</strong>
+            <span className="income-tag desktop-only">+{irnIncome / 1000}k</span>
             <div className="valor-wrap desktop-only" title={`${irnHeroDef.name} Valor: ${ironhold.valor}/100`}>
               <div className="valor-fill enemy" style={{ width: `${ironhold.valor}%` }} />
             </div>
@@ -794,8 +846,18 @@ export function App() {
         </div>
 
         <div className="top-actions">
+          {readyUnitCount > 0 && (
+            <button
+              className="btn ghost"
+              disabled={cpuBusy || dialogueQueue.length > 0 || Boolean(game.winner)}
+              onClick={selectNextReadyUnit}
+              title="Jump to next ready unit (Tab)"
+            >
+              ➤ <span className="desktop-only">Next</span> ({readyUnitCount})
+            </button>
+          )}
           <button
-            className={`btn power ${canPopPower ? 'ready' : ''}`}
+            className={`btn power ${canPopPower ? 'ready' : ''} ${activeTutStep?.action.type === 'hero_power' ? 'tutorial-pulse' : ''}`}
             disabled={!canPopPower}
             onClick={activateHeroPower}
             title={activeHeroDef.powerDescription}
@@ -885,11 +947,15 @@ export function App() {
             ⚙
           </button>
           <button
-            className="btn primary"
+            className={`btn primary ${activeTutStep?.action.type === 'end_turn' ? 'tutorial-pulse' : ''}`}
             disabled={cpuBusy || dialogueQueue.length > 0 || Boolean(game.winner)}
             onClick={() => {
               setMobileMenuOpen(false);
-              setConfirmEndTurnOpen(true);
+              if (activeTutorial) {
+                endTurn();
+              } else {
+                setConfirmEndTurnOpen(true);
+              }
             }}
           >
             End Turn
@@ -978,6 +1044,14 @@ export function App() {
             </div>
           </div>
 
+          {activeTutorial && activeTutStep && dialogueQueue.length === 0 && !game.winner && (
+            <TutorialCoachBar
+              lesson={activeTutorial}
+              step={activeTutStep}
+              stepIndex={tutorialStepIndex}
+            />
+          )}
+
           <div className="canvas-viewport-wrap" ref={stageWrapRef}>
             <canvas
               ref={canvasRef}
@@ -1003,16 +1077,22 @@ export function App() {
           {selectedUnit && pendingMoveTo && (
             <div className="mobile-action-bar">
               {canStagedCapture && (
-                <button className="btn gold" onClick={confirmCapture}>
+                <button
+                  className={`btn gold ${activeTutStep?.action.type === 'confirm_capture' ? 'tutorial-pulse' : ''}`}
+                  onClick={confirmCapture}
+                >
                   ⚑ Capture
                 </button>
               )}
               {stagedEnemies.map((enemy) => {
                 const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
+                const isTutTarget =
+                  activeTutStep?.action.type === 'confirm_attack' &&
+                  activeTutStep.action.targetUnitId === enemy.id;
                 return (
                   <button
                     key={enemy.id}
-                    className="btn danger"
+                    className={`btn danger ${isTutTarget ? 'tutorial-pulse' : ''}`}
                     onClick={() => confirmAttackUnit(enemy.id)}
                   >
                     ⚔ {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected}
@@ -1080,6 +1160,11 @@ export function App() {
               gold={activePlayer.gold}
               owner={game.activeRealm}
               options={recruitOptions}
+              requiredUnitType={
+                activeTutStep?.action.type === 'recruit_unit'
+                  ? activeTutStep.action.unitType
+                  : undefined
+              }
               onRecruit={recruitUnit}
               onClose={cancelSelection}
             />
@@ -1138,7 +1223,36 @@ export function App() {
             </div>
           )}
 
-          {game.winner && dialogueQueue.length === 0 && (
+          {game.winner && dialogueQueue.length === 0 && activeTutorial && (
+            <div className="victory-overlay">
+              <div className="victory-card">
+                <h2>🎓 Lesson {activeTutorial.number} Complete!</h2>
+                <p className="muted">{activeTutorial.title} — {activeTutorial.subtitle}</p>
+                <div className="confirm-actions" style={{ justifyContent: 'center', marginTop: 14 }}>
+                  <button className="btn ghost" onClick={returnToRealmMap}>
+                    ← Realm Map
+                  </button>
+                  {activeTutorial.nextLessonId ? (
+                    <button
+                      className="btn gold"
+                      onClick={() => startTutorial(activeTutorial.nextLessonId!)}
+                    >
+                      Next Lesson →
+                    </button>
+                  ) : (
+                    <button
+                      className="btn gold"
+                      onClick={() => startMission(ALL_CAMPAIGN_MISSIONS[0])}
+                    >
+                      ⚔ Start Mission 1: Border Keep!
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {game.winner && dialogueQueue.length === 0 && !activeTutorial && (
             <VictoryRankModal
               winner={game.winner}
               winReason={game.winReason}
@@ -1186,16 +1300,22 @@ export function App() {
               <h3>{UNIT_DEFS[selectedUnit.type].name} Orders</h3>
               <div className="action-buttons">
                 {canStagedCapture && (
-                  <button className="btn gold" onClick={confirmCapture}>
+                  <button
+                    className={`btn gold ${activeTutStep?.action.type === 'confirm_capture' ? 'tutorial-pulse' : ''}`}
+                    onClick={confirmCapture}
+                  >
                     ⚑ Capture Property
                   </button>
                 )}
                 {stagedEnemies.map((enemy) => {
                   const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
+                  const isTutTarget =
+                    activeTutStep?.action.type === 'confirm_attack' &&
+                    activeTutStep.action.targetUnitId === enemy.id;
                   return (
                     <button
                       key={enemy.id}
-                      className="btn danger"
+                      className={`btn danger ${isTutTarget ? 'tutorial-pulse' : ''}`}
                       onClick={() => confirmAttackUnit(enemy.id)}
                     >
                       ⚔ Attack {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected} dmg)

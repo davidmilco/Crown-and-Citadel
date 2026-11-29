@@ -40,6 +40,7 @@ interface RealmMapScreenProps {
   onChooseBranch: (branch: CampaignBranch) => void;
   onOpenWarRoom: () => void;
   onOpenCodex: () => void;
+  onStartTutorial: () => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
 }
@@ -58,6 +59,7 @@ export function RealmMapScreen({
   onChooseBranch,
   onOpenWarRoom,
   onOpenCodex,
+  onStartTutorial,
   bgmOn,
   onToggleBgm,
 }: RealmMapScreenProps) {
@@ -214,6 +216,13 @@ export function RealmMapScreen({
                 : ''}
             </button>
           )}
+          <button
+            className="btn ghost"
+            onClick={onStartTutorial}
+            title="Play the 3-part guided Courtyard War-Games tutorial"
+          >
+            🎓 Tutorial
+          </button>
           <button className="btn gold" onClick={onOpenWarRoom}>
             ⚔ War Room
           </button>

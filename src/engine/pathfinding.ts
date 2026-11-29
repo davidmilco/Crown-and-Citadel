@@ -146,6 +146,26 @@ export function getLoadableTransports(
   );
 }
 
+export function canMergeUnits(mover: Unit, target: Unit): boolean {
+  if (mover.id === target.id) return false;
+  if (mover.owner !== target.owner || mover.type !== target.type) return false;
+  if (mover.heroId || target.heroId) return false;
+  if ((mover.cargo?.length ?? 0) > 0 || (target.cargo?.length ?? 0) > 0) return false;
+  if (target.hp >= 100) return false;
+  return true;
+}
+
+export function getMergeableAllies(
+  state: GameState,
+  unit: Unit,
+  reachable: ReachableMap
+): Unit[] {
+  return state.units.filter(
+    (other) =>
+      canMergeUnits(unit, other) && reachable.costByKey.has(coordKey(other))
+  );
+}
+
 export function getUnloadableTiles(
   state: GameState,
   transport: Unit,

@@ -17,6 +17,7 @@ import {
 } from '@/engine/heroes';
 import {
   canBoardTransport,
+  canMergeUnits,
   computeReachableTiles,
   coordKey,
   getUnloadableTiles,
@@ -454,6 +455,51 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         transportId: transport.id,
         cargoUnitId: cargoUnit.id,
         to: action.unloadTo,
+      });
+      break;
+    }
+
+    case 'MERGE_UNITS': {
+      const mover = state.units.find((u) => u.id === action.unitId);
+      const target = state.units.find((u) => u.id === action.targetUnitId);
+      if (!mover || mover.owner !== activeRealm || mover.acted) {
+        throw new Error(`Invalid unit for MERGE_UNITS: ${action.unitId}`);
+      }
+      if (!target || !canMergeUnits(mover, target)) {
+        throw new Error(`Cannot merge ${action.unitId} into ${action.targetUnitId}`);
+      }
+      const reachable = computeReachableTiles(state, mover);
+      const path = reconstructPath(reachable, target);
+      if (!path) {
+        throw new Error(`Merge target ${target.id} out of movement range`);
+      }
+
+      resetTileCaptureIfNeeded(state, { x: mover.x, y: mover.y });
+      const totalHp = mover.hp + target.hp;
+      const newHp = Math.min(100, totalHp);
+      const overflow = Math.max(0, totalHp - 100);
+      const unitCost = UNIT_DEFS[mover.type].cost;
+      const refundGold = overflow > 0 ? Math.floor((overflow / 100) * unitCost) : 0;
+
+      target.hp = newHp;
+      target.acted = true;
+      if (refundGold > 0) {
+        state.players[activeRealm].gold += refundGold;
+      }
+      state.units = state.units.filter((u) => u.id !== mover.id);
+
+      const name = UNIT_DEFS[mover.type].name;
+      state.log.push(
+        `${state.players[activeRealm].name} merged ${name} (${newHp} HP${refundGold > 0 ? `, +${refundGold}G refund` : ''}).`
+      );
+      events.push({ type: 'move', unitId: mover.id, path });
+      events.push({
+        type: 'unit_merged',
+        moverId: mover.id,
+        targetId: target.id,
+        coord: { x: target.x, y: target.y },
+        newHp,
+        refundGold,
       });
       break;
     }

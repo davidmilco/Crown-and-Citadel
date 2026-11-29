@@ -259,6 +259,11 @@ Each phase ends with a **working, playable build** and automated tests — no mo
   - **5-Theater Visual Biomes** (`src/renderer/biomes.ts`): Distinct map palettes across all 25 maps — sunlit *Solaria Heartland*, snowy *Sunspire Peaks*, tropical *Shattered Archipelago*, volcanic *Cinder Coast*, and dark basalt *Obsidian Citadel*.
   - **Mobile, Tablet & PWA Support** (`index.html`, `public/manifest.webmanifest`, `public/icon.svg`, `App.tsx`, `index.css`): 1-finger drag-to-pan, 2-finger pinch-to-zoom, thumb-friendly bottom Action Bar (with inline damage & counter-damage), collapsible `🗺 Info` sidebar drawer, responsive modals, and "Add to Home Screen" full-screen PWA icon.
   - **Per-Profile Trophy Room & Medals** (`TrophyModal.tsx`, `persistence.ts`): Tracks lifetime S-Ranks, battles won, enemies defeated, Dragons slain, Castle Gates breached, favorite sister, and 8 unlockable milestone badges per daughter.
+- **Phase 9.5 — Tactical Clarity, Audio & Turn Flow Polish** ✅ *Completed*
+  - **Next Ready Unit (`➤ Next (N)` / `Tab`)** & **Start-of-Turn Camera Return**: Smoothly cycles unacted units and glides the camera back to your Field Hero when your turn starts.
+  - **On-Map Tactical Clarity**: Added matchup advantage pips (**`▲`** strong / **`▼`** weak) when a unit is selected, click-to-inspect enemy movement/attack ranges, visible **`⚑`** capture progress badges on partially captured properties, floating **`+2 HP`** turn-start repair numbers, off-screen map pan chevrons, and **`+Nk`** income-per-turn readouts.
+  - **Classic Unit Merging (`MERGE_UNITS`)**: Combine two wounded same-type allied units into one healthy squad with proportional gold refunds for overflow HP.
+  - **Warm 64-Step Biome Soundtrack & End Turn Confirmation**: Upgraded `bgm.ts` to 8 low-pass filtered 18–20s fantasy compositions with `⏭` track cycling, plus an **End Turn confirmation dialog** warning about unacted units and ready Hero Powers.
 - **Phase 10 — Map Forge (Custom Map Editor) & Optional Challenge Modifiers** 🔄 *Planned Next*
   - **Built-In Map Forge**: Tile-painting editor to create custom castles, islands, and armies, save them locally into the War Room, and share them as `.json` map files.
   - **Optional War Room Modifiers**: Toggleable **Fog of War**, **Weather** (Clear / Rain / Snow), and **Starting Gold** presets.

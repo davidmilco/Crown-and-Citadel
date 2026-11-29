@@ -249,4 +249,36 @@ describe('Pure Rules Engine — Unit Tests', () => {
     const afterCpu = runCpuTurn(state);
     expect(afterCpu.state.activeRealm).toBe('ironhold');
   });
+
+  it('merges two wounded same-type allies and refunds overflow HP as gold', () => {
+    const state = createBorderKeepState(99, false);
+    const custom: GameState = structuredClone(state);
+    const swd1 = custom.units.find((u) => u.id === 'sol-swd-1')!;
+    const swd2: GameState['units'][number] = {
+      id: 'sol-swd-extra',
+      type: 'swordsmen',
+      owner: 'solaria',
+      x: swd1.x + 1,
+      y: swd1.y,
+      hp: 60,
+      acted: false,
+    };
+    swd1.hp = 60;
+    custom.units.push(swd2);
+    const goldBefore = custom.players.solaria.gold;
+
+    const merged = executeAction(custom, {
+      type: 'MERGE_UNITS',
+      unitId: swd1.id,
+      targetUnitId: swd2.id,
+    });
+
+    const survivor = merged.state.units.find((u) => u.id === swd2.id)!;
+    expect(survivor.hp).toBe(100);
+    expect(survivor.acted).toBe(true);
+    expect(merged.state.units.find((u) => u.id === swd1.id)).toBeUndefined();
+    // 20 overflow HP of a 1000G Swordsmen = 200G refund
+    expect(merged.state.players.solaria.gold).toBe(goldBefore + 200);
+    expect(merged.events.some((e) => e.type === 'unit_merged' && e.refundGold === 200)).toBe(true);
+  });
 });

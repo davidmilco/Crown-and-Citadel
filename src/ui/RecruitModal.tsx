@@ -8,6 +8,7 @@ interface RecruitModalProps {
   gold: number;
   owner: RealmId;
   options: UnitTypeId[];
+  requiredUnitType?: UnitTypeId;
   onRecruit: (unitType: UnitTypeId) => void;
   onClose: () => void;
 }
@@ -36,6 +37,7 @@ export function RecruitModal({
   gold,
   owner,
   options,
+  requiredUnitType,
   onRecruit,
   onClose,
 }: RecruitModalProps) {
@@ -78,7 +80,9 @@ export function RecruitModal({
         <div className={`recruit-grid ${colsClass}`}>
           {options.map((uType) => {
             const def = UNIT_DEFS[uType];
-            const affordable = gold >= def.cost;
+            const isRequired = requiredUnitType === uType;
+            const blockedByTutorial = Boolean(requiredUnitType && !isRequired);
+            const affordable = gold >= def.cost && !blockedByTutorial;
             const rangeText =
               def.transportCapacity > 0
                 ? `Carry ${def.transportCapacity}`
@@ -89,7 +93,7 @@ export function RecruitModal({
             return (
               <button
                 key={uType}
-                className={`recruit-card ${affordable ? 'affordable' : 'locked'}`}
+                className={`recruit-card ${affordable ? 'affordable' : 'locked'} ${isRequired ? 'tutorial-pulse' : ''}`}
                 disabled={!affordable}
                 onClick={() => onRecruit(uType)}
               >

@@ -134,6 +134,7 @@ export type GameAction =
       cargoUnitId: string;
       unloadTo: Coord;
     }
+  | { type: 'MERGE_UNITS'; unitId: string; targetUnitId: string }
   | { type: 'ACTIVATE_HERO_POWER' }
   | { type: 'RECRUIT'; barracksCoord: Coord; unitType: UnitTypeId }
   | { type: 'RESUMMON_HERO' }
@@ -165,6 +166,14 @@ export type ActionEvent =
   | { type: 'property_captured'; coord: Coord; newOwner: RealmId; terrain: TerrainType }
   | { type: 'unit_loaded'; unitId: string; transportId: string; coord: Coord }
   | { type: 'unit_unloaded'; transportId: string; cargoUnitId: string; to: Coord }
+  | {
+      type: 'unit_merged';
+      moverId: string;
+      targetId: string;
+      coord: Coord;
+      newHp: number;
+      refundGold: number;
+    }
   | { type: 'hero_power'; heroId: HeroId; realm: RealmId; powerName: string; affectedUnitIds: string[] }
   | { type: 'recruit'; unitId: string; unitType: UnitTypeId; coord: Coord; cost: number }
   | { type: 'resummon_hero'; unitId: string; heroId: HeroId; coord: Coord }

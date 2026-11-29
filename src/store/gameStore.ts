@@ -23,6 +23,7 @@ import {
 import { getMissionById } from '@/data/campaign';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY, type MapId } from '@/data/maps';
+import { getTutorialLessonById, type TutorialStep } from '@/data/tutorial';
 import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
 import { executeAction } from '@/engine/actions';
@@ -63,6 +64,7 @@ import {
 import {
   computeReachableTiles,
   getLoadableTransports,
+  getMergeableAllies,
   getUnloadableTiles,
   getUnitAt,
   reconstructPath,
@@ -123,6 +125,8 @@ export type CutsceneMode = 'player' | 'all' | 'off';
 interface GameStore {
   screen: 'realm_map' | 'battle';
   activeMissionId: string | null;
+  activeTutorialId: string | null;
+  tutorialStepIndex: number;
   firedTriggerIds: string[];
   missionStats: MissionStats;
   dialogueQueue: DialogueLine[];
@@ -172,6 +176,7 @@ interface GameStore {
     heroOverride?: HeroId,
     difficultyOverride?: AiDifficulty
   ) => void;
+  startTutorial: (lessonId: string) => void;
   returnToRealmMap: () => void;
   dismissDialogue: () => void;
   quicksaveBattle: () => Promise<void>;
@@ -190,6 +195,7 @@ interface GameStore {
   endTurn: () => void;
   toggleAuras: () => void;
   toggleDangerZone: () => void;
+  selectNextReadyUnit: () => void;
   undoLastMove: () => void;
   toggleSfx: () => void;
   toggleBgm: () => void;
@@ -283,6 +289,29 @@ function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] 
         color: '#b9f6ca',
         createdAt: now,
       });
+    } else if (ev.type === 'unit_merged') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: ev.refundGold > 0 ? `MERGED +${ev.refundGold}G` : 'MERGED!',
+        color: '#34d399',
+        createdAt: now,
+      });
+    } else if (ev.type === 'turn_start') {
+      for (const uid of ev.healedUnitIds) {
+        const u = stateAfter.units.find((unit) => unit.id === uid);
+        if (u) {
+          out.push({
+            id: fxSeq++,
+            x: u.x,
+            y: u.y,
+            text: '+2 HP',
+            color: '#4ade80',
+            createdAt: now,
+          });
+        }
+      }
     } else if (ev.type === 'hero_power') {
       for (const uid of ev.affectedUnitIds) {
         const u = stateAfter.units.find((unit) => unit.id === uid);
@@ -582,6 +611,16 @@ export const useGameStore = create<GameStore>((set, get) => {
           }
         : null;
 
+    // On human turn start, smoothly glide camera back to the player's Field Hero (or first ready unit)
+    let turnStartFocus: Coord | null = null;
+    if (turnEv && turnEv.type === 'turn_start' && !nextState.players[turnEv.realm].isCpu) {
+      const hero =
+        nextState.units.find((u) => u.owner === turnEv.realm && u.heroId !== undefined) ??
+        nextState.units.find((u) => u.owner === turnEv.realm);
+      if (hero) turnStartFocus = { x: hero.x, y: hero.y };
+    }
+    const finalFocus = focus ?? turnStartFocus;
+
     // Smooth tile-by-tile movement animation + movement SFX
     // (Skip replaying the walk if the player already staged and walked to pendingMoveTo)
     const alreadyStagedAtDest =
@@ -655,8 +694,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       activeMoveAnim: nextMoveAnim ?? s.activeMoveAnim,
       undoSnapshot: nextUndoSnapshot,
       turnBanner: nextTurnBanner ?? s.turnBanner,
-      focusCoord: focus ?? s.focusCoord,
-      focusSeq: focus ? s.focusSeq + 1 : s.focusSeq,
+      focusCoord: finalFocus ?? s.focusCoord,
+      focusSeq: finalFocus ? s.focusSeq + 1 : s.focusSeq,
     }));
 
     if (nextTurnBanner && typeof window !== 'undefined') {
@@ -727,6 +766,8 @@ export const useGameStore = create<GameStore>((set, get) => {
   return {
     screen: 'realm_map',
     activeMissionId: null,
+    activeTutorialId: null,
+    tutorialStepIndex: 0,
     firedTriggerIds: [],
     missionStats: { enemiesDefeated: 0, alliesLost: 0 },
     dialogueQueue: [],
@@ -827,6 +868,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       set((s) => ({
         screen: 'battle',
         activeMissionId: mission.id,
+        activeTutorialId: null,
+        tutorialStepIndex: 0,
         firedTriggerIds: [],
         missionStats: { enemiesDefeated: 0, alliesLost: 0 },
         dialogueQueue: [...mission.introDialogue],
@@ -853,7 +896,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     returnToRealmMap: () =>
       set({
         screen: 'realm_map',
+        activeTutorialId: null,
+        tutorialStepIndex: 0,
         selectedUnitId: null,
+        inspectedEnemyId: null,
         reachable: null,
         pendingMoveTo: null,
         unloadCargoId: null,
@@ -861,6 +907,41 @@ export const useGameStore = create<GameStore>((set, get) => {
         dialogueQueue: [],
         cpuBusy: false,
       }),
+
+    startTutorial: (lessonId) => {
+      const lesson = getTutorialLessonById(lessonId);
+      if (!lesson) return;
+      const nextGame = lesson.createState();
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: null,
+        activeTutorialId: lesson.id,
+        tutorialStepIndex: 0,
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [...lesson.introDialogue],
+        lastGrade: null,
+        mapId: 'border_keep',
+        solariaHeroId: nextGame.players.solaria.heroId,
+        ironholdHeroId: nextGame.players.ironhold.heroId,
+        cpuDifficulty: 'squire',
+        game: nextGame,
+        selectedUnitId: null,
+        inspectedEnemyId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        activeMoveAnim: null,
+        undoSnapshot: null,
+        focusCoord: { x: Math.floor(nextGame.width / 2), y: Math.floor(nextGame.height / 2) },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
 
     dismissDialogue: () => {
       set({ dialogueQueue: [] });
@@ -933,7 +1014,8 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     hoverTile: (coord) => set({ hoveredTile: coord }),
 
-    cancelSelection: () =>
+    cancelSelection: () => {
+      if (get().activeTutorialId) return;
       set({
         selectedUnitId: null,
         inspectedEnemyId: null,
@@ -941,11 +1023,54 @@ export const useGameStore = create<GameStore>((set, get) => {
         pendingMoveTo: null,
         unloadCargoId: null,
         recruitBarracks: null,
-      }),
+      });
+    },
 
     clickTile: (coord) => {
-      const { game, selectedUnitId, reachable, pendingMoveTo, unloadCargoId, cpuBusy } = get();
+      const st = get();
+      const { game, selectedUnitId, reachable, pendingMoveTo, unloadCargoId, cpuBusy } = st;
       if (cpuBusy || game.winner || game.players[game.activeRealm].isCpu) return;
+
+      // Strict Tutorial Guardrail: only allow the exact scripted tile click
+      const tutLesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      const tutStep: TutorialStep | undefined = tutLesson?.steps[st.tutorialStepIndex];
+      if (tutLesson) {
+        if (
+          !tutStep ||
+          tutStep.action.type !== 'click_tile' ||
+          tutStep.action.coord.x !== coord.x ||
+          tutStep.action.coord.y !== coord.y
+        ) {
+          return;
+        }
+      }
+
+      const advanceTutorialAfterTile = () => {
+        if (!tutLesson) return;
+        const nextIdx = get().tutorialStepIndex + 1;
+        const nextStep = tutLesson.steps[nextIdx];
+        // If next step is confirm_capture on the unit's current tile, auto-stage pendingMoveTo
+        if (
+          nextStep?.action.type === 'confirm_capture' &&
+          get().selectedUnitId &&
+          !get().pendingMoveTo
+        ) {
+          set({ pendingMoveTo: coord });
+        }
+        if (nextIdx >= tutLesson.steps.length) {
+          set((s) => ({
+            tutorialStepIndex: nextIdx,
+            game: {
+              ...s.game,
+              winner: 'solaria',
+              winReason: `${tutLesson.title} Complete!`,
+            },
+            dialogueQueue: [...s.dialogueQueue, ...tutLesson.outroDialogue],
+          }));
+        } else {
+          set({ tutorialStepIndex: nextIdx });
+        }
+      };
 
       const clickedUnit = getUnitAt(game, coord.x, coord.y);
       const clickedTile = game.tiles[coord.y][coord.x];
@@ -1033,11 +1158,12 @@ export const useGameStore = create<GameStore>((set, get) => {
                 to: { x: unit.x, y: unit.y },
                 gateCoord: coord,
               });
+              advanceTutorialAfterTile();
               return;
             }
           }
 
-          // Board an allied transport if clicked directly while within movement range
+          // Board an allied transport OR merge into a wounded same-type ally if clicked directly
           if (clickedUnit && clickedUnit.owner === unit.owner && clickedUnit.id !== unit.id) {
             const loadable = getLoadableTransports(game, unit, reachable);
             if (loadable.some((t) => t.id === clickedUnit.id)) {
@@ -1045,6 +1171,15 @@ export const useGameStore = create<GameStore>((set, get) => {
                 type: 'LOAD_INTO_TRANSPORT',
                 unitId: unit.id,
                 transportId: clickedUnit.id,
+              });
+              return;
+            }
+            const mergeable = getMergeableAllies(game, unit, reachable);
+            if (mergeable.some((a) => a.id === clickedUnit.id)) {
+              dispatch({
+                type: 'MERGE_UNITS',
+                unitId: unit.id,
+                targetUnitId: clickedUnit.id,
               });
               return;
             }
@@ -1112,6 +1247,7 @@ export const useGameStore = create<GameStore>((set, get) => {
               }
               set({ pendingMoveTo: coord, activeMoveAnim: stagedAnim });
             }
+            advanceTutorialAfterTile();
             return;
           }
         }
@@ -1128,6 +1264,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           unloadCargoId: null,
           recruitBarracks: null,
         });
+        advanceTutorialAfterTile();
         return;
       }
 
@@ -1159,6 +1296,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           unloadCargoId: null,
           recruitBarracks: coord,
         });
+        advanceTutorialAfterTile();
         return;
       }
 
@@ -1173,19 +1311,68 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     confirmWait: () => {
-      const { selectedUnitId, pendingMoveTo } = get();
+      const st = get();
+      if (st.activeTutorialId) {
+        const lesson = getTutorialLessonById(st.activeTutorialId);
+        const step = lesson?.steps[st.tutorialStepIndex];
+        if (!step || step.action.type !== 'confirm_wait') return;
+      }
+      const { selectedUnitId, pendingMoveTo } = st;
       if (!selectedUnitId || !pendingMoveTo) return;
       dispatch({ type: 'MOVE_AND_WAIT', unitId: selectedUnitId, to: pendingMoveTo });
+      if (st.activeTutorialId) {
+        const lesson = getTutorialLessonById(st.activeTutorialId)!;
+        const nextIdx = st.tutorialStepIndex + 1;
+        if (nextIdx >= lesson.steps.length) {
+          set((s) => ({
+            tutorialStepIndex: nextIdx,
+            game: { ...s.game, winner: 'solaria', winReason: `${lesson.title} Complete!` },
+            dialogueQueue: [...s.dialogueQueue, ...lesson.outroDialogue],
+          }));
+        } else {
+          set({ tutorialStepIndex: nextIdx });
+        }
+      }
     },
 
     confirmCapture: () => {
-      const { selectedUnitId, pendingMoveTo } = get();
+      const st = get();
+      const lesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      if (lesson) {
+        const step = lesson.steps[st.tutorialStepIndex];
+        if (!step || step.action.type !== 'confirm_capture') return;
+      }
+      const { selectedUnitId, pendingMoveTo } = st;
       if (!selectedUnitId || !pendingMoveTo) return;
       dispatch({ type: 'MOVE_AND_CAPTURE', unitId: selectedUnitId, to: pendingMoveTo });
+      if (lesson) {
+        const nextIdx = st.tutorialStepIndex + 1;
+        if (nextIdx >= lesson.steps.length) {
+          set((s) => ({
+            tutorialStepIndex: nextIdx,
+            game: { ...s.game, winner: 'solaria', winReason: `${lesson.title} Complete!` },
+            dialogueQueue: [...s.dialogueQueue, ...lesson.outroDialogue],
+          }));
+        } else {
+          set({ tutorialStepIndex: nextIdx });
+        }
+      }
     },
 
     confirmAttackUnit: (targetUnitId) => {
-      const { selectedUnitId, pendingMoveTo } = get();
+      const st = get();
+      const lesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      if (lesson) {
+        const step = lesson.steps[st.tutorialStepIndex];
+        if (
+          !step ||
+          step.action.type !== 'confirm_attack' ||
+          step.action.targetUnitId !== targetUnitId
+        ) {
+          return;
+        }
+      }
+      const { selectedUnitId, pendingMoveTo } = st;
       if (!selectedUnitId || !pendingMoveTo) return;
       dispatch({
         type: 'MOVE_AND_ATTACK',
@@ -1193,10 +1380,41 @@ export const useGameStore = create<GameStore>((set, get) => {
         to: pendingMoveTo,
         targetUnitId,
       });
+      if (lesson) {
+        const nextIdx = st.tutorialStepIndex + 1;
+        // Guarantee Valor hits 100% if the next tutorial step teaches Hero Power
+        const nextStep = lesson.steps[nextIdx];
+        if (nextStep?.action.type === 'hero_power') {
+          set((s) => ({
+            game: {
+              ...s.game,
+              players: {
+                ...s.game.players,
+                solaria: { ...s.game.players.solaria, valor: 100 },
+              },
+            },
+          }));
+        }
+        if (nextIdx >= lesson.steps.length) {
+          set((s) => ({
+            tutorialStepIndex: nextIdx,
+            game: { ...s.game, winner: 'solaria', winReason: `${lesson.title} Complete!` },
+            dialogueQueue: [...s.dialogueQueue, ...lesson.outroDialogue],
+          }));
+        } else {
+          set({ tutorialStepIndex: nextIdx });
+        }
+      }
     },
 
     confirmAttackGate: (gateCoord) => {
-      const { selectedUnitId, pendingMoveTo } = get();
+      const st = get();
+      const lesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      if (lesson) {
+        const step = lesson.steps[st.tutorialStepIndex];
+        if (!step || step.action.type !== 'confirm_gate') return;
+      }
+      const { selectedUnitId, pendingMoveTo } = st;
       if (!selectedUnitId || !pendingMoveTo) return;
       dispatch({
         type: 'MOVE_AND_ATTACK_GATE',
@@ -1204,20 +1422,53 @@ export const useGameStore = create<GameStore>((set, get) => {
         to: pendingMoveTo,
         gateCoord,
       });
+      if (lesson) {
+        const nextIdx = st.tutorialStepIndex + 1;
+        set({ tutorialStepIndex: nextIdx });
+      }
     },
 
     startUnloadCargo: (cargoUnitId) => set({ unloadCargoId: cargoUnitId }),
 
     recruitUnit: (unitType) => {
-      const { recruitBarracks } = get();
+      const st = get();
+      const lesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      if (lesson) {
+        const step = lesson.steps[st.tutorialStepIndex];
+        if (!step || step.action.type !== 'recruit_unit' || step.action.unitType !== unitType) {
+          return;
+        }
+      }
+      const { recruitBarracks } = st;
       if (!recruitBarracks) return;
       dispatch({ type: 'RECRUIT', barracksCoord: recruitBarracks, unitType });
+      if (lesson) {
+        set({ tutorialStepIndex: st.tutorialStepIndex + 1 });
+      }
     },
 
     activateHeroPower: () => {
-      const { game, cpuBusy } = get();
+      const st = get();
+      const lesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      if (lesson) {
+        const step = lesson.steps[st.tutorialStepIndex];
+        if (!step || step.action.type !== 'hero_power') return;
+      }
+      const { game, cpuBusy } = st;
       if (cpuBusy || !canActivateHeroPower(game, game.activeRealm)) return;
       dispatch({ type: 'ACTIVATE_HERO_POWER' });
+      if (lesson) {
+        const nextIdx = st.tutorialStepIndex + 1;
+        if (nextIdx >= lesson.steps.length) {
+          set((s) => ({
+            tutorialStepIndex: nextIdx,
+            game: { ...s.game, winner: 'solaria', winReason: `${lesson.title} Complete!` },
+            dialogueQueue: [...s.dialogueQueue, ...lesson.outroDialogue],
+          }));
+        } else {
+          set({ tutorialStepIndex: nextIdx });
+        }
+      }
     },
 
     resummonHero: () => {
@@ -1227,8 +1478,23 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     endTurn: () => {
-      const { game, cpuBusy } = get();
+      const st = get();
+      const { game, cpuBusy } = st;
       if (cpuBusy || game.winner) return;
+      const lesson = st.activeTutorialId ? getTutorialLessonById(st.activeTutorialId) : undefined;
+      if (lesson) {
+        const step = lesson.steps[st.tutorialStepIndex];
+        if (!step || step.action.type !== 'end_turn') return;
+        dispatch({ type: 'END_TURN' });
+        set({ cpuBusy: true });
+        // Practice squad passively passes turn right back so the scripted lesson stays 100% deterministic
+        const nextIdx = st.tutorialStepIndex + 1;
+        window.setTimeout(() => {
+          dispatch({ type: 'END_TURN' });
+          set({ cpuBusy: false, tutorialStepIndex: nextIdx });
+        }, 480);
+        return;
+      }
       const { state: nextState } = dispatch({ type: 'END_TURN' });
       if (!nextState.winner && nextState.players[nextState.activeRealm].isCpu) {
         set({ cpuBusy: true });
@@ -1239,6 +1505,26 @@ export const useGameStore = create<GameStore>((set, get) => {
     toggleAuras: () => set((s) => ({ showAuras: !s.showAuras })),
 
     toggleDangerZone: () => set((s) => ({ showDangerZone: !s.showDangerZone })),
+
+    selectNextReadyUnit: () => {
+      const { game, selectedUnitId, cpuBusy } = get();
+      if (cpuBusy || game.winner || game.players[game.activeRealm].isCpu) return;
+      const ready = game.units.filter((u) => u.owner === game.activeRealm && !u.acted);
+      if (ready.length === 0) return;
+      const curIdx = selectedUnitId ? ready.findIndex((u) => u.id === selectedUnitId) : -1;
+      const next = ready[(curIdx + 1) % ready.length];
+      const reach = computeReachableTiles(game, next);
+      set((s) => ({
+        selectedUnitId: next.id,
+        inspectedEnemyId: null,
+        reachable: reach,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        recruitBarracks: null,
+        focusCoord: { x: next.x, y: next.y },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
 
     undoLastMove: () => {
       const snap = get().undoSnapshot;
