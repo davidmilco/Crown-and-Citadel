@@ -9,9 +9,11 @@ import {
   playGateHitSfx,
   playHeroPowerSfx,
   playKoSfx,
+  playMoveSfx,
   playTransportSfx,
   setSfxEnabled,
 } from '@/audio/sfx';
+import type { MoveAnim } from '@/renderer/pixelRenderer';
 import {
   spawnCaptureConfetti,
   spawnCombatSparks,
@@ -62,6 +64,7 @@ import {
   getLoadableTransports,
   getUnloadableTiles,
   getUnitAt,
+  reconstructPath,
   type ReachableMap,
 } from '@/engine/pathfinding';
 import type {
@@ -141,6 +144,7 @@ interface GameStore {
   hoveredTile: Coord | null;
   recruitBarracks: Coord | null;
   showAuras: boolean;
+  showDangerZone: boolean;
   sfxOn: boolean;
   bgmOn: boolean;
   cutsceneMode: CutsceneMode;
@@ -148,6 +152,12 @@ interface GameStore {
   cpuBusy: boolean;
   fxList: FloatingFx[];
   activeClash: CombatClash | null;
+  activeMoveAnim: MoveAnim | null;
+  undoSnapshot: {
+    game: GameState;
+    missionStats: MissionStats;
+    firedTriggerIds: string[];
+  } | null;
   focusCoord: Coord | null;
   focusSeq: number;
 
@@ -177,6 +187,8 @@ interface GameStore {
   resummonHero: () => void;
   endTurn: () => void;
   toggleAuras: () => void;
+  toggleDangerZone: () => void;
+  undoLastMove: () => void;
   toggleSfx: () => void;
   toggleBgm: () => void;
   cycleCutsceneMode: () => void;
@@ -188,6 +200,7 @@ interface GameStore {
     solariaHeroId: HeroId;
     ironholdHeroId: HeroId;
     cpuDifficulty: AiDifficulty;
+    isHotseat?: boolean;
   }) => void;
   resetBattle: () => void;
 }
@@ -536,6 +549,61 @@ export const useGameStore = create<GameStore>((set, get) => {
           }
         : null;
 
+    // Smooth tile-by-tile movement animation + movement SFX
+    // (Skip replaying the walk if the player already staged and walked to pendingMoveTo)
+    const alreadyStagedAtDest =
+      prevStore.pendingMoveTo !== null &&
+      prevStore.selectedUnitId !== null &&
+      res.events.some(
+        (e) =>
+          e.type === 'move' &&
+          e.unitId === prevStore.selectedUnitId &&
+          e.path.length > 0 &&
+          e.path[e.path.length - 1].x === prevStore.pendingMoveTo!.x &&
+          e.path[e.path.length - 1].y === prevStore.pendingMoveTo!.y
+      );
+
+    const moveEv = res.events.find((e) => e.type === 'move');
+    let nextMoveAnim: MoveAnim | null = null;
+    if (!alreadyStagedAtDest && moveEv && moveEv.type === 'move' && moveEv.path.length >= 2) {
+      const movedUnit = nextState.units.find((u) => u.id === moveEv.unitId)
+        ?? prev.units.find((u) => u.id === moveEv.unitId);
+      const stepMs = 82;
+      nextMoveAnim = {
+        unitId: moveEv.unitId,
+        path: moveEv.path,
+        startedAt: now,
+        stepMs,
+      };
+      if (movedUnit) {
+        playMoveSfx(UNIT_DEFS[movedUnit.type].moveType, moveEv.path.length - 1);
+      }
+      const animStarted = now;
+      const totalDuration = (moveEv.path.length - 1) * stepMs + 45;
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          if (get().activeMoveAnim?.startedAt === animStarted) {
+            set({ activeMoveAnim: null });
+          }
+        }, totalDuration);
+      }
+    }
+
+    // Save 1-step Undo snapshot only for human non-combat moves (prevents RNG save-scumming)
+    const isHumanAction = !prev.players[prev.activeRealm].isCpu;
+    const isUndoableMove =
+      isHumanAction &&
+      (action.type === 'MOVE_AND_WAIT' ||
+        action.type === 'LOAD_INTO_TRANSPORT' ||
+        action.type === 'MOVE_AND_UNLOAD');
+    const nextUndoSnapshot = isUndoableMove
+      ? {
+          game: prev,
+          missionStats: prevStore.missionStats,
+          firedTriggerIds: prevStore.firedTriggerIds,
+        }
+      : null;
+
     set((s) => ({
       game: nextState,
       firedTriggerIds: nextFired,
@@ -550,6 +618,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       recruitBarracks: null,
       fxList: [...keptFx, ...newFx],
       activeClash: clash ?? s.activeClash,
+      activeMoveAnim: nextMoveAnim ?? s.activeMoveAnim,
+      undoSnapshot: nextUndoSnapshot,
       turnBanner: nextTurnBanner ?? s.turnBanner,
       focusCoord: focus ?? s.focusCoord,
       focusSeq: focus ? s.focusSeq + 1 : s.focusSeq,
@@ -645,6 +715,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     hoveredTile: null,
     recruitBarracks: null,
     showAuras: true,
+    showDangerZone: false,
     sfxOn: isSfxEnabled(),
     bgmOn: isBgmEnabled(),
     cutsceneMode: 'player',
@@ -652,6 +723,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     cpuBusy: false,
     fxList: [],
     activeClash: null,
+    activeMoveAnim: null,
+    undoSnapshot: null,
     focusCoord: initialHero ? { x: initialHero.x, y: initialHero.y } : { x: 0, y: 0 },
     focusSeq: 1,
 
@@ -979,7 +1052,29 @@ export const useGameStore = create<GameStore>((set, get) => {
             if (enemies.length === 0 && gates.length === 0 && !canCap && !hasUnload) {
               dispatch({ type: 'MOVE_AND_WAIT', unitId: unit.id, to: coord });
             } else {
-              set({ pendingMoveTo: coord });
+              // Walk smoothly to the staged destination so every unit animates along its path
+              const path = reconstructPath(reachable, coord);
+              const now = performance.now();
+              const stepMs = 82;
+              let stagedAnim: MoveAnim | null = null;
+              if (path && path.length >= 2) {
+                stagedAnim = {
+                  unitId: unit.id,
+                  path,
+                  startedAt: now,
+                  stepMs,
+                };
+                playMoveSfx(UNIT_DEFS[unit.type].moveType, path.length - 1);
+                const totalDuration = (path.length - 1) * stepMs + 45;
+                if (typeof window !== 'undefined') {
+                  window.setTimeout(() => {
+                    if (get().activeMoveAnim?.startedAt === now) {
+                      set({ activeMoveAnim: null });
+                    }
+                  }, totalDuration);
+                }
+              }
+              set({ pendingMoveTo: coord, activeMoveAnim: stagedAnim });
             }
             return;
           }
@@ -1090,6 +1185,25 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     toggleAuras: () => set((s) => ({ showAuras: !s.showAuras })),
 
+    toggleDangerZone: () => set((s) => ({ showDangerZone: !s.showDangerZone })),
+
+    undoLastMove: () => {
+      const snap = get().undoSnapshot;
+      if (!snap || get().cpuBusy) return;
+      set({
+        game: snap.game,
+        missionStats: snap.missionStats,
+        firedTriggerIds: snap.firedTriggerIds,
+        undoSnapshot: null,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        recruitBarracks: null,
+        activeMoveAnim: null,
+      });
+    },
+
     toggleSfx: () =>
       set((s) => {
         const next = !s.sfxOn;
@@ -1160,10 +1274,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startSkirmish: ({ mapId, solariaHeroId, ironholdHeroId, cpuDifficulty }) => {
+    startSkirmish: ({ mapId, solariaHeroId, ironholdHeroId, cpuDifficulty, isHotseat = false }) => {
       const nextGame = MAP_REGISTRY[mapId].create(
         Date.now() & 0x7fffffff,
-        true,
+        !isHotseat,
         solariaHeroId,
         ironholdHeroId
       );
@@ -1189,19 +1303,26 @@ export const useGameStore = create<GameStore>((set, get) => {
         cpuBusy: false,
         fxList: [],
         activeClash: null,
+        activeMoveAnim: null,
+        undoSnapshot: null,
         focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
         focusSeq: s.focusSeq + 1,
       }));
     },
 
     resetBattle: () => {
-      const { activeMissionId, mapId, solariaHeroId, ironholdHeroId } = get();
+      const { activeMissionId, mapId, solariaHeroId, ironholdHeroId, game } = get();
       const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
       if (activeMission) {
         get().startMission(activeMission);
         return;
       }
-      const nextGame = MAP_REGISTRY[mapId].create(undefined, true, solariaHeroId, ironholdHeroId);
+      const nextGame = MAP_REGISTRY[mapId].create(
+        undefined,
+        game.players.ironhold.isCpu,
+        solariaHeroId,
+        ironholdHeroId
+      );
       const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
       set((s) => ({
         firedTriggerIds: [],

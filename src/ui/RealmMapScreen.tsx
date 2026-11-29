@@ -38,6 +38,7 @@ interface RealmMapScreenProps {
   onResumeQuicksave: () => void;
   onChooseBranch: (branch: CampaignBranch) => void;
   onOpenWarRoom: () => void;
+  onOpenCodex: () => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
 }
@@ -55,6 +56,7 @@ export function RealmMapScreen({
   onResumeQuicksave,
   onChooseBranch,
   onOpenWarRoom,
+  onOpenCodex,
   bgmOn,
   onToggleBgm,
 }: RealmMapScreenProps) {
@@ -205,6 +207,9 @@ export function RealmMapScreen({
           )}
           <button className="btn gold" onClick={onOpenWarRoom}>
             ⚔ War Room
+          </button>
+          <button className="btn ghost" onClick={onOpenCodex} title="Open Unit, Hero & Terrain Codex">
+            📖 Codex
           </button>
           <button
             className="btn ghost"

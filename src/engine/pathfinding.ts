@@ -1,6 +1,6 @@
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
-import type { Coord, GameState, Unit } from '@/engine/types';
+import type { Coord, GameState, RealmId, Unit } from '@/engine/types';
 
 export function coordKey(c: Coord): string {
   return `${c.x},${c.y}`;
@@ -175,4 +175,53 @@ export function getUnloadableTiles(
     }
   }
   return results;
+}
+
+/**
+ * Computes every tile key (`"x,y"`) that any living enemy unit in `enemyRealm`
+ * can attack on its next turn (used by the Enemy Danger Zone overlay).
+ */
+export function computeDangerZone(
+  state: GameState,
+  enemyRealm: RealmId
+): Set<string> {
+  const danger = new Set<string>();
+
+  for (const unit of state.units) {
+    if (unit.owner !== enemyRealm) continue;
+    const def = UNIT_DEFS[unit.type];
+    if (def.maxRange <= 0) continue; // pure transports cannot attack
+
+    const origins: Coord[] = [];
+    if (def.canMoveAndAttack) {
+      const reach = computeReachableTiles(state, unit);
+      for (const key of reach.costByKey.keys()) {
+        const [xs, ys] = key.split(',');
+        const x = Number(xs);
+        const y = Number(ys);
+        const occ = getUnitAt(state, x, y);
+        if (!occ || occ.id === unit.id) {
+          origins.push({ x, y });
+        }
+      }
+    } else {
+      origins.push({ x: unit.x, y: unit.y });
+    }
+
+    for (const orig of origins) {
+      for (let dy = -def.maxRange; dy <= def.maxRange; dy++) {
+        const rem = def.maxRange - Math.abs(dy);
+        for (let dx = -rem; dx <= rem; dx++) {
+          const dist = Math.abs(dx) + Math.abs(dy);
+          if (dist < def.minRange || dist > def.maxRange) continue;
+          const tx = orig.x + dx;
+          const ty = orig.y + dy;
+          if (!inBounds(state, tx, ty)) continue;
+          danger.add(`${tx},${ty}`);
+        }
+      }
+    }
+  }
+
+  return danger;
 }

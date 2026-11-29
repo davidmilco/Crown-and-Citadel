@@ -164,3 +164,23 @@ export function playHeroPowerSfx(): void {
     playTone(n, n, i === 3 ? 0.34 : 0.11, 'triangle', 0.16, i * 0.085);
   });
 }
+
+export function playMoveSfx(moveType: string, steps: number): void {
+  const count = Math.min(5, Math.max(1, steps));
+  for (let i = 0; i < count; i++) {
+    const delay = i * 0.065;
+    if (moveType === 'air') {
+      playNoiseBurst(0.055, 0.05, delay, 1400);
+      playTone(320, 440, 0.055, 'triangle', 0.04, delay);
+    } else if (moveType === 'ship' || moveType === 'lander') {
+      playNoiseBurst(0.07, 0.05, delay, 600);
+      playTone(180, 140, 0.06, 'sine', 0.045, delay);
+    } else if (moveType === 'horse') {
+      playTone(210 + (i % 2) * 35, 130, 0.045, 'triangle', 0.07, delay);
+    } else if (moveType === 'heavy' || moveType === 'wheel') {
+      playTone(125, 75, 0.055, 'square', 0.05, delay);
+    } else {
+      playTone(260 + (i % 2) * 30, 170, 0.04, 'triangle', 0.055, delay);
+    }
+  }
+}

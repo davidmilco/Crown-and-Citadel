@@ -2,6 +2,7 @@ import { MAX_CAPTURE_POINTS, MAX_GATE_HP } from '@/data/terrain';
 import { displayedHp, getAttackableEnemyGates, getAttackableEnemyUnits } from '@/engine/combat';
 import { getCommandAuraTiles, isInCommandAura } from '@/engine/heroes';
 import {
+  computeDangerZone,
   getLoadableTransports,
   getUnloadableTiles,
   reconstructPath,
@@ -29,6 +30,13 @@ const REALM_COLORS: Record<RealmId, { primary: string; dark: string; light: stri
   },
 };
 
+export interface MoveAnim {
+  unitId: string;
+  path: Coord[];
+  startedAt: number;
+  stepMs: number;
+}
+
 export interface RenderContextState {
   game: GameState;
   camera: Camera;
@@ -40,6 +48,8 @@ export interface RenderContextState {
   unloadCargoId: string | null;
   hoveredTile: Coord | null;
   showAuras: boolean;
+  showDangerZone?: boolean;
+  moveAnim?: MoveAnim | null;
   fxList: FloatingFx[];
   activeClash: CombatClash | null;
   timeMs: number;
@@ -61,6 +71,8 @@ export function renderBattleCanvas(
     unloadCargoId,
     hoveredTile,
     showAuras,
+    showDangerZone = false,
+    moveAnim = null,
     fxList,
     activeClash,
     timeMs,
@@ -168,6 +180,41 @@ export function renderBattleCanvas(
     }
   }
 
+  // 3b. Enemy Danger Zone Overlay (all tiles threatened by the opposing realm)
+  if (showDangerZone) {
+    const enemyRealm: RealmId = game.activeRealm === 'solaria' ? 'ironhold' : 'solaria';
+    const dangerSet = computeDangerZone(game, enemyRealm);
+    const pulse = 0.22 + Math.sin(timeMs / 280) * 0.06;
+    ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+    for (const key of dangerSet) {
+      const [xs, ys] = key.split(',');
+      const tx = Number(xs);
+      const ty = Number(ys);
+      ctx.fillRect(tx * TILE_SIZE + 1, ty * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+    }
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
+    ctx.lineWidth = 2;
+    for (const key of dangerSet) {
+      const [xs, ys] = key.split(',');
+      const tx = Number(xs);
+      const ty = Number(ys);
+      const px = tx * TILE_SIZE;
+      const py = ty * TILE_SIZE;
+      if (!dangerSet.has(`${tx},${ty - 1}`)) {
+        ctx.beginPath(); ctx.moveTo(px, py + 1); ctx.lineTo(px + TILE_SIZE, py + 1); ctx.stroke();
+      }
+      if (!dangerSet.has(`${tx},${ty + 1}`)) {
+        ctx.beginPath(); ctx.moveTo(px, py + TILE_SIZE - 1); ctx.lineTo(px + TILE_SIZE, py + TILE_SIZE - 1); ctx.stroke();
+      }
+      if (!dangerSet.has(`${tx - 1},${ty}`)) {
+        ctx.beginPath(); ctx.moveTo(px + 1, py); ctx.lineTo(px + 1, py + TILE_SIZE); ctx.stroke();
+      }
+      if (!dangerSet.has(`${tx + 1},${ty}`)) {
+        ctx.beginPath(); ctx.moveTo(px + TILE_SIZE - 1, py); ctx.lineTo(px + TILE_SIZE - 1, py + TILE_SIZE); ctx.stroke();
+      }
+    }
+  }
+
   // 4. Movement & Attack Highlights
   const selectedUnit = selectedUnitId
     ? game.units.find((u) => u.id === selectedUnitId) ?? null
@@ -243,21 +290,51 @@ export function renderBattleCanvas(
     }
   }
 
-  // 6. Draw Units (with combat lunge offset + ghost preview at pendingMoveTo)
+  // 6. Draw Units (with smooth tile-by-tile walk + combat lunge + staged preview)
+  const computeWalkOffset = (unitId: string, anchorX: number, anchorY: number) => {
+    if (!moveAnim || moveAnim.unitId !== unitId || moveAnim.path.length < 2) {
+      return { dx: 0, dy: 0 };
+    }
+    const totalSteps = moveAnim.path.length - 1;
+    const elapsed = Math.max(0, timeMs - moveAnim.startedAt);
+    const progress = Math.min(totalSteps, elapsed / moveAnim.stepMs);
+    const segIdx = Math.min(totalSteps - 1, Math.floor(progress));
+    const frac = progress - segIdx;
+    const a = moveAnim.path[segIdx];
+    const b = moveAnim.path[segIdx + 1];
+    const interpX = a.x + (b.x - a.x) * frac;
+    const interpY = a.y + (b.y - a.y) * frac;
+    return {
+      dx: (interpX - anchorX) * TILE_SIZE,
+      dy: (interpY - anchorY) * TILE_SIZE,
+    };
+  };
+
   for (const unit of game.units) {
     const isMovingGhost = selectedUnit?.id === unit.id && pendingMoveTo !== null;
     const lunge = computeUnitLungeOffset(unit, activeClash, timeMs);
-    drawUnit(ctx, game, unit, timeMs, isMovingGhost ? 0.35 : 1, lunge.dx, lunge.dy);
+    const walk = isMovingGhost ? { dx: 0, dy: 0 } : computeWalkOffset(unit.id, unit.x, unit.y);
+
+    drawUnit(
+      ctx,
+      game,
+      unit,
+      timeMs,
+      isMovingGhost ? 0.3 : 1,
+      lunge.dx + walk.dx,
+      lunge.dy + walk.dy
+    );
   }
   if (selectedUnit && pendingMoveTo) {
+    const stagedWalk = computeWalkOffset(selectedUnit.id, pendingMoveTo.x, pendingMoveTo.y);
     drawUnit(
       ctx,
       game,
       { ...selectedUnit, x: pendingMoveTo.x, y: pendingMoveTo.y },
       timeMs,
       0.95,
-      0,
-      0
+      stagedWalk.dx,
+      stagedWalk.dy
     );
   }
 

@@ -1724,3 +1724,117 @@ body {
   letter-spacing: 0.08em;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
 }
+
+/* ============================================================
+   Phase 8 — Danger Zone Button, Codex Modal & Hotseat Grid
+   ============================================================ */
+
+.btn.danger-active {
+  border-color: #ef4444;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.22);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.35);
+}
+
+.wr-grid.modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.codex-modal {
+  width: min(980px, 95vw);
+  max-height: 88vh;
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  border: 2px solid #475569;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.85);
+}
+
+.codex-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.codex-body {
+  overflow-y: auto;
+  padding-right: 4px;
+  flex: 1;
+  min-height: 0;
+}
+
+.codex-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.codex-group h3 {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #facc15;
+}
+
+.codex-card {
+  cursor: default;
+}
+
+.codex-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.codex-hero-card {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #162033;
+  border: 1px solid #334155;
+  border-radius: 10px;
+}
+
+.codex-hero-card.solaria {
+  border-left: 3px solid #3b82f6;
+}
+
+.codex-hero-card.ironhold {
+  border-left: 3px solid #ef4444;
+}
+
+.codex-hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.codex-rules {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+}
+
+.codex-terrain-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.codex-terrain-card {
+  padding: 8px 10px;
+  background: #162033;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

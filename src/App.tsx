@@ -30,6 +30,7 @@ import {
 import { minimapPointToTile, renderMinimap } from '@/renderer/minimap';
 import { renderBattleCanvas } from '@/renderer/pixelRenderer';
 import { useGameStore } from '@/store/gameStore';
+import { CodexModal } from '@/ui/CodexModal';
 import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
@@ -68,6 +69,7 @@ export function App() {
   const miniDragRef = useRef(false);
   const [zoomPct, setZoomPct] = useState(100);
   const [warRoomOpen, setWarRoomOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
 
   const {
     screen,
@@ -90,10 +92,12 @@ export function App() {
     hoveredTile,
     recruitBarracks,
     showAuras,
+    showDangerZone,
     sfxOn,
     bgmOn,
     cutsceneMode,
     activeClash,
+    undoSnapshot,
     turnBanner,
     cpuBusy,
     focusCoord,
@@ -120,6 +124,8 @@ export function App() {
     resummonHero,
     endTurn,
     toggleAuras,
+    toggleDangerZone,
+    undoLastMove,
     toggleSfx,
     toggleBgm,
     cycleCutsceneMode,
@@ -297,6 +303,8 @@ export function App() {
             unloadCargoId: store.unloadCargoId,
             hoveredTile: store.hoveredTile,
             showAuras: store.showAuras,
+            showDangerZone: store.showDangerZone,
+            moveAnim: store.activeMoveAnim,
             fxList: store.fxList,
             activeClash: store.activeClash,
             timeMs,
@@ -339,6 +347,10 @@ export function App() {
       }
       if (e.key === 'Escape') cancelSelection();
       if (e.key === 'Enter' && pendingMoveTo) confirmWait();
+      if ((e.ctrlKey || e.metaKey) && k === 'z') {
+        e.preventDefault();
+        undoLastMove();
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       keysPressedRef.current.delete(e.key.toLowerCase());
@@ -349,7 +361,7 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [screen, cancelSelection, confirmWait, pendingMoveTo]);
+  }, [screen, cancelSelection, confirmWait, undoLastMove, pendingMoveTo]);
 
   // --- SCREEN 1: CAMPAIGN REALM MAP HUB ---
   if (screen === 'realm_map') {
@@ -376,6 +388,7 @@ export function App() {
           onResumeQuicksave={resumeQuicksave}
           onChooseBranch={(b) => void chooseCampaignBranch(b)}
           onOpenWarRoom={() => setWarRoomOpen(true)}
+          onOpenCodex={() => setCodexOpen(true)}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}
         />
@@ -389,6 +402,7 @@ export function App() {
             onClose={() => setWarRoomOpen(false)}
           />
         )}
+        {codexOpen && <CodexModal onClose={() => setCodexOpen(false)} />}
       </>
     );
   }
@@ -520,19 +534,24 @@ export function App() {
 
   const solaria = game.players.solaria;
   const ironhold = game.players.ironhold;
+  const isHotseatMatch = !ironhold.isCpu;
+  const activePlayer = game.players[game.activeRealm];
+  const activeIsHuman = !activePlayer.isCpu;
+  const activeHeroDef = HERO_DEFS[activePlayer.heroId];
   const solHeroDef = HERO_DEFS[solaria.heroId];
+  const irnHeroDef = HERO_DEFS[ironhold.heroId];
   const currentMap = MAP_REGISTRY[mapId];
   const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
   const canPopPower =
     !cpuBusy &&
     dialogueQueue.length === 0 &&
-    game.activeRealm === 'solaria' &&
-    canActivateHeroPower(game, 'solaria');
+    activeIsHuman &&
+    canActivateHeroPower(game, game.activeRealm);
   const canResummon =
     !cpuBusy &&
     dialogueQueue.length === 0 &&
-    game.activeRealm === 'solaria' &&
-    canResummonHero(game, 'solaria');
+    activeIsHuman &&
+    canResummonHero(game, game.activeRealm);
 
   const selectedUnit = selectedUnitId
     ? game.units.find((u) => u.id === selectedUnitId) ?? null
@@ -595,7 +614,7 @@ export function App() {
           <div className="brand">
             <h1>{activeMission ? `Mission ${activeMission.number}: ${activeMission.title}` : currentMap.name}</h1>
             <span className="subtitle">
-              {AI_PROFILES[cpuDifficulty].name} CPU • {currentMap.sizeLabel}
+              {isHotseatMatch ? '👥 2P Pass & Play' : `${AI_PROFILES[cpuDifficulty].name} CPU`} • {currentMap.sizeLabel}
             </span>
           </div>
         </div>
@@ -619,7 +638,7 @@ export function App() {
           <div className="stat-pill ironhold">
             <span className="label">Ironhold</span>
             <strong>{ironhold.gold.toLocaleString()}G</strong>
-            <div className="valor-wrap" title={`Enemy Valor: ${ironhold.valor}/100`}>
+            <div className="valor-wrap" title={`${irnHeroDef.name} Valor: ${ironhold.valor}/100`}>
               <div className="valor-fill enemy" style={{ width: `${ironhold.valor}%` }} />
             </div>
           </div>
@@ -630,17 +649,37 @@ export function App() {
             className={`btn power ${canPopPower ? 'ready' : ''}`}
             disabled={!canPopPower}
             onClick={activateHeroPower}
-            title={solHeroDef.powerDescription}
+            title={activeHeroDef.powerDescription}
           >
-            ★ {solHeroDef.powerName} ({solaria.valor}%)
+            ★ {activeHeroDef.powerName} ({activePlayer.valor}%)
           </button>
           {canResummon && (
             <button className="btn gold" onClick={resummonHero}>
-              Summon {solHeroDef.name} (-{solHeroDef.resummonCost}G)
+              Summon {activeHeroDef.name} (-{activeHeroDef.resummonCost}G)
             </button>
           )}
+          {undoSnapshot && (
+            <button
+              className="btn ghost"
+              disabled={cpuBusy || Boolean(game.winner)}
+              onClick={undoLastMove}
+              title="Undo last non-combat move (Ctrl+Z)"
+            >
+              ↩ Undo
+            </button>
+          )}
+          <button
+            className={`btn ghost ${showDangerZone ? 'danger-active' : ''}`}
+            onClick={toggleDangerZone}
+            title="Highlight every tile enemy units can attack next turn"
+          >
+            ⚠ Danger
+          </button>
           <button className="btn ghost" onClick={toggleAuras}>
             Auras: {showAuras ? 'ON' : 'OFF'}
+          </button>
+          <button className="btn ghost" onClick={() => setCodexOpen(true)} title="Open Unit, Hero & Terrain Codex">
+            📖 Codex
           </button>
           <button className="btn ghost" onClick={toggleSfx}>
             SFX: {sfxOn ? 'ON' : 'OFF'}
@@ -742,13 +781,15 @@ export function App() {
           {recruitBarracks && recruitTile && recruitDomain && dialogueQueue.length === 0 && !game.winner && (
             <RecruitModal
               buildingName={TERRAIN_DEFS[recruitTile.terrain].name}
-              gold={solaria.gold}
-              owner="solaria"
+              gold={activePlayer.gold}
+              owner={game.activeRealm}
               options={recruitOptions}
               onRecruit={recruitUnit}
               onClose={cancelSelection}
             />
           )}
+
+          {codexOpen && <CodexModal onClose={() => setCodexOpen(false)} />}
 
           {game.winner && dialogueQueue.length === 0 && (
             <VictoryRankModal

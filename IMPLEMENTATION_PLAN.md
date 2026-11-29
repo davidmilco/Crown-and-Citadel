@@ -245,7 +245,23 @@ Each phase ends with a **working, playable build** and automated tests — no mo
 - **Phase 7 — Split-Screen Combat Cutscenes, Save Portability & Static Web Deployment** ✅ *Completed*
   - Added classic toggleable split-screen animated battle cutscenes (`CombatCutsceneOverlay.tsx` with `Player / All / Off` toggle and click-to-skip).
   - Added `.json` Save Export / Import inside `ProfileModal.tsx` (`exportAllProfilesJson` / `importAllProfilesJson`) for moving progress between devices.
-  - Configured relative static deployment (`base: './'` in `vite.config.ts`), `dist/` production bundle, and quick-start deployment guide ([DEPLOY.md](file:///c:/Users/david/OneDrive/Desktop/tactical-wars/DEPLOY.md)) for Netlify Drop, GitHub Pages, Cloudflare Pages, and home Wi-Fi LAN play.
+  - Configured relative static deployment (`base: './'` in `vite.config.ts`), `dist/` production bundle, GitHub Pages auto-deploy workflow (`.github/workflows/deploy.yml`), and quick-start deployment guide ([DEPLOY.md](file:///c:/Users/david/OneDrive/Desktop/tactical-wars/DEPLOY.md)) for Netlify Drop, GitHub Pages, Cloudflare Pages, and home Wi-Fi LAN play.
+
+### Post-Launch Expansion Roadmap (Phases 8–10)
+
+- **Phase 8 — Tactile Gameplay & Family Play** ✅ *Completed*
+  - **Smooth Tile-by-Tile Unit Movement**: Units smoothly walk, gallop, fly, or sail along their movement path with terrain-matched movement SFX (`playMoveSfx`).
+  - **Enemy Danger Zone Overlay**: Added `computeDangerZone` in `pathfinding.ts` + toggleable **`⚠ Danger`** crimson hazard overlay in the Battle top bar.
+  - **Undo Last Move ("Oops!" Button)**: Added safe 1-step **`↩ Undo`** (`Ctrl+Z`) for non-combat moves (`WAIT`, `LOAD`, `UNLOAD`).
+  - **In-Game Unit Codex & Counter Guide**: Built tabbed `CodexModal.tsx` (**📖 Codex**) with live pixel sprites, portraits, terrain stars, and rules.
+  - **Pass-and-Play 2-Player Hotseat (War Room)**: Added **`👥 2P Pass & Play (Hotseat)`** in `WarRoomModal.tsx` where Player 2 can pick any Sister or Commander and both players share full HUD/recruitment/Hero Power controls.
+- **Phase 9 — Theater Biomes, Tablet Ergonomics & Trophy Room** 🔄 *Planned Next*
+  - **5-Theater Visual Biomes**: Distinct map palettes per campaign region — sunlit *Solaria*, snowy *Sunspire Peaks*, tropical *Archipelago*, volcanic/ashen *Cinder Coast*, and dark basalt *Obsidian Citadel*.
+  - **Touch & Tablet Polish**: One-finger drag-to-pan, pinch-to-zoom, tap-to-inspect, and a collapsible sidebar drawer so iPads and touchscreens feel native.
+  - **Per-Profile Trophy Room & Medals**: Lifetime stats and unlockable badges per family profile (S-Rank count, Dragons slain, Gates breached, favorite sister).
+- **Phase 10 — Map Forge (Custom Map Editor) & Optional Challenge Modifiers**
+  - **Built-In Map Forge**: Tile-painting editor to create custom castles, islands, and armies, save them locally into the War Room, and share them as `.json` map files.
+  - **Optional War Room Modifiers**: Toggleable **Fog of War**, **Weather** (Clear / Rain / Snow), and **Starting Gold** presets.
 
 ---
 

@@ -14,6 +14,7 @@ interface WarRoomModalProps {
     solariaHeroId: HeroId;
     ironholdHeroId: HeroId;
     cpuDifficulty: AiDifficulty;
+    isHotseat: boolean;
   }) => void;
   onClose: () => void;
 }
@@ -30,6 +31,11 @@ export function WarRoomModal({
   const [solHero, setSolHero] = useState<HeroId>(initialSolariaHero);
   const [irnHero, setIrnHero] = useState<HeroId>(initialIronholdHero);
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
+  const [isHotseat, setIsHotseat] = useState(false);
+
+  const p2Heroes: HeroId[] = isHotseat
+    ? [...SOLARIA_HEROES, ...IRONHOLD_HEROES]
+    : IRONHOLD_HEROES;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -44,6 +50,41 @@ export function WarRoomModal({
           <button className="btn ghost" onClick={onClose}>
             ✕ Close
           </button>
+        </div>
+
+        <div className="wr-section">
+          <h3>Match Mode</h3>
+          <div className="wr-grid modes">
+            <button
+              className={`wr-card ${!isHotseat ? 'selected' : ''}`}
+              onClick={() => {
+                setIsHotseat(false);
+                if (!IRONHOLD_HEROES.includes(irnHero)) {
+                  setIrnHero('garrick');
+                }
+              }}
+            >
+              <div className="wr-card-top">
+                <strong>🤖 1P vs. Fair CPU</strong>
+                <span className="wr-size">Solo Skirmish</span>
+              </div>
+              <p className="muted small">
+                Challenge Squire, Captain, Tactician, or Grandmaster CPU with zero resource cheating.
+              </p>
+            </button>
+            <button
+              className={`wr-card ${isHotseat ? 'selected' : ''}`}
+              onClick={() => setIsHotseat(true)}
+            >
+              <div className="wr-card-top">
+                <strong>👥 2P Pass &amp; Play (Hotseat)</strong>
+                <span className="wr-size">Sister vs. Sister!</span>
+              </div>
+              <p className="muted small">
+                Two human players take turns on the same device — Player 2 can pick any Sister or Commander!
+              </p>
+            </button>
+          </div>
         </div>
 
         <div className="wr-section">
@@ -102,9 +143,11 @@ export function WarRoomModal({
           </div>
 
           <div className="wr-section">
-            <h3>3. Enemy Hero (Ironhold)</h3>
+            <h3>
+              {isHotseat ? '3. Player 2 Hero (Ironhold Side — Any Hero!)' : '3. Enemy Hero (Ironhold)'}
+            </h3>
             <div className="wr-list">
-              {IRONHOLD_HEROES.map((hid) => {
+              {p2Heroes.map((hid) => {
                 const h = HERO_DEFS[hid];
                 return (
                   <button
@@ -126,24 +169,26 @@ export function WarRoomModal({
           </div>
         </div>
 
-        <div className="wr-section">
-          <h3>4. CPU Tactical Difficulty</h3>
-          <div className="wr-grid diffs">
-            {AI_DIFFICULTY_LIST.map((p) => (
-              <button
-                key={p.id}
-                className={`wr-card ${difficulty === p.id ? 'selected' : ''}`}
-                onClick={() => setDifficulty(p.id)}
-              >
-                <div className="wr-card-top">
-                  <strong>{p.name}</strong>
-                  <span className="wr-size">{p.tagline}</span>
-                </div>
-                <p className="muted small">{p.description}</p>
-              </button>
-            ))}
+        {!isHotseat && (
+          <div className="wr-section">
+            <h3>4. CPU Tactical Difficulty</h3>
+            <div className="wr-grid diffs">
+              {AI_DIFFICULTY_LIST.map((p) => (
+                <button
+                  key={p.id}
+                  className={`wr-card ${difficulty === p.id ? 'selected' : ''}`}
+                  onClick={() => setDifficulty(p.id)}
+                >
+                  <div className="wr-card-top">
+                    <strong>{p.name}</strong>
+                    <span className="wr-size">{p.tagline}</span>
+                  </div>
+                  <p className="muted small">{p.description}</p>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="wr-footer">
           <button className="btn ghost" onClick={onClose}>
@@ -157,11 +202,12 @@ export function WarRoomModal({
                 solariaHeroId: solHero,
                 ironholdHeroId: irnHero,
                 cpuDifficulty: difficulty,
+                isHotseat,
               });
               onClose();
             }}
           >
-            ⚔ Launch Skirmish
+            {isHotseat ? '👥 Launch 2P Hotseat' : '⚔ Launch Skirmish'}
           </button>
         </div>
       </div>
