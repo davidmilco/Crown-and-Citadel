@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { runCpuTurn } from '@/ai/basicAI';
+import { createBorderKeepState } from '@/data/maps/borderKeep';
+import { createIronValleyState } from '@/data/maps/ironValley';
+import { executeAction } from '@/engine/actions';
+import { computeCombatPreview, computeRawDamage, displayedHp } from '@/engine/combat';
+import { canActivateHeroPower, canResummonHero, isInCommandAura } from '@/engine/heroes';
+import { computeReachableTiles } from '@/engine/pathfinding';
+import { rollInt } from '@/engine/rng';
+import type { GameState } from '@/engine/types';
+import { centerCameraOnTile, clampCamera, screenToTile } from '@/renderer/camera';
+import { minimapPointToTile } from '@/renderer/minimap';
+
+describe('Pure Rules Engine — Unit Tests', () => {
+  it('produces identical rolls for the same PRNG seed', () => {
+    const r1 = rollInt(12345, 0, 9);
+    const r2 = rollInt(12345, 0, 9);
+    expect(r1).toEqual(r2);
+    expect(r1.value).toBeGreaterThanOrEqual(0);
+    expect(r1.value).toBeLessThanOrEqual(9);
+  });
+
+  it('enforces terrain movement rules, enemy gates, and unit blocking', () => {
+    const state = createBorderKeepState(42, false);
+
+    // Knights at (3,2) can cross bridge (4,2) but cannot step onto river (4,3) or mountain (0,0)
+    const knights = state.units.find((u) => u.id === 'sol-knt-1')!;
+    const kntReach = computeReachableTiles(state, knights);
+    expect(kntReach.destinations).toContainEqual({ x: 4, y: 2 }); // bridge
+    expect(kntReach.destinations).not.toContainEqual({ x: 4, y: 3 }); // river
+
+    // Swordsmen at (3,3) CAN ford river at (4,3)
+    const swords = state.units.find((u) => u.id === 'sol-swd-1')!;
+    const swdReach = computeReachableTiles(state, swords);
+    expect(swdReach.destinations).toContainEqual({ x: 4, y: 3 });
+
+    // Place a Solaria knight directly west of the Ironhold Gate at (9,3) -> cannot pass through intact enemy gate (10,3)
+    const custom: GameState = structuredClone(state);
+    custom.units = custom.units.filter((u) => u.id !== 'irn-swd-1');
+    const testKnight = custom.units.find((u) => u.id === 'sol-knt-1')!;
+    testKnight.x = 9;
+    testKnight.y = 3;
+    const gateReach = computeReachableTiles(custom, testKnight);
+    expect(gateReach.destinations).not.toContainEqual({ x: 10, y: 3 });
+    expect(gateReach.destinations).not.toContainEqual({ x: 11, y: 3 });
+  });
+
+  it('applies transparent combat formula, terrain stars, and reduced-HP counterattacks', () => {
+    const basePlains = computeRawDamage({
+      baseDamage: 55,
+      attackerHp: 100,
+      defenderHp: 100,
+      attackerOffense: 100,
+      defenderDefense: 100,
+      defenderTerrainStars: 1,
+      luck: 0,
+    });
+    const baseMountain = computeRawDamage({
+      baseDamage: 55,
+      attackerHp: 100,
+      defenderHp: 100,
+      attackerOffense: 100,
+      defenderDefense: 100,
+      defenderTerrainStars: 4,
+      luck: 0,
+    });
+    expect(basePlains).toBe(49); // floor(55 * 0.9)
+    expect(baseMountain).toBe(33); // floor(55 * 0.6)
+    expect(displayedHp(1)).toBe(1);
+    expect(displayedHp(10)).toBe(1);
+    expect(displayedHp(11)).toBe(2);
+    expect(displayedHp(100)).toBe(10);
+  });
+
+  it('applies Hero Command Aura bonus inside radius 2 and omits it outside', () => {
+    const state = createBorderKeepState(99, false);
+    // Sir Aldric starts at (2,3). Knights at (3,2) are distance 2 -> inside aura.
+    expect(isInCommandAura(state, 'solaria', { x: 3, y: 2 })).toBe(true);
+    // Battle Mage at (3,7) is distance 5 -> outside aura.
+    expect(isInCommandAura(state, 'solaria', { x: 3, y: 7 })).toBe(false);
+
+    // Compare preview damage with and without Aldric nearby
+    const custom: GameState = structuredClone(state);
+    const knt = custom.units.find((u) => u.id === 'sol-knt-1')!;
+    const enemy = custom.units.find((u) => u.id === 'irn-swd-1')!;
+    knt.x = 3;
+    knt.y = 3;
+    enemy.x = 4;
+    enemy.y = 3;
+    custom.units = custom.units.filter((u) => u.id !== 'sol-swd-1');
+
+    const withAura = computeCombatPreview(custom, knt, { x: 3, y: 3 }, enemy);
+    expect(withAura.attackerInAura).toBe(true);
+
+    // Move Aldric far away
+    const aldric = custom.units.find((u) => u.id === 'sol-hero')!;
+    aldric.x = 0;
+    aldric.y = 9;
+    const withoutAura = computeCombatPreview(custom, knt, { x: 3, y: 3 }, enemy);
+    expect(withoutAura.attackerInAura).toBe(false);
+    expect(withAura.attackerDamageExpected).toBeGreaterThan(withoutAura.attackerDamageExpected);
+  });
+
+  it('prevents Ballista from moving and firing, and receives no counterattack', () => {
+    const state = createBorderKeepState(7, false);
+    const custom: GameState = structuredClone(state);
+    const bal = custom.units.find((u) => u.id === 'sol-bal-1')!;
+    const enemy = custom.units.find((u) => u.id === 'irn-swd-1')!;
+    bal.x = 5;
+    bal.y = 2;
+    enemy.x = 7;
+    enemy.y = 2;
+
+    // Cannot move and fire
+    expect(() =>
+      executeAction(custom, {
+        type: 'MOVE_AND_ATTACK',
+        unitId: bal.id,
+        to: { x: 6, y: 2 },
+        targetUnitId: enemy.id,
+      })
+    ).toThrow();
+
+    // Can fire from stationary position at range 2 with zero counterattack
+    const res = executeAction(custom, {
+      type: 'MOVE_AND_ATTACK',
+      unitId: bal.id,
+      to: { x: 5, y: 2 },
+      targetUnitId: enemy.id,
+    });
+    expect(res.events.some((e) => e.type === 'attack')).toBe(true);
+    expect(res.events.some((e) => e.type === 'counterattack')).toBe(false);
+    expect(res.state.units.find((u) => u.id === bal.id)!.hp).toBe(100);
+  });
+
+  it('breaches a Castle Gate into a passable road once gateHp reaches 0', () => {
+    const state = createBorderKeepState(7, false);
+    const custom: GameState = structuredClone(state);
+    custom.units = custom.units.filter((u) => u.id !== 'irn-swd-1');
+    const hero = custom.units.find((u) => u.id === 'sol-hero')!;
+    hero.x = 9;
+    hero.y = 3;
+
+    // Strike 1
+    const r1 = executeAction(custom, {
+      type: 'MOVE_AND_ATTACK_GATE',
+      unitId: hero.id,
+      to: { x: 9, y: 3 },
+      gateCoord: { x: 10, y: 3 },
+    });
+    expect(r1.state.tiles[3][10].terrain).toBe('gate');
+    expect(r1.state.tiles[3][10].gateHp).toBeLessThan(100);
+
+    // Refresh hero for Strike 2
+    r1.state.units.find((u) => u.id === hero.id)!.acted = false;
+    const r2 = executeAction(r1.state, {
+      type: 'MOVE_AND_ATTACK_GATE',
+      unitId: hero.id,
+      to: { x: 9, y: 3 },
+      gateCoord: { x: 10, y: 3 },
+    });
+    expect(r2.events.some((e) => e.type === 'gate_breached')).toBe(true);
+    expect(r2.state.tiles[3][10].terrain).toBe('road');
+
+    // Hero can now pass straight through (10,3) into the castle!
+    r2.state.units.find((u) => u.id === hero.id)!.acted = false;
+    const reachAfter = computeReachableTiles(r2.state, r2.state.units.find((u) => u.id === hero.id)!);
+    expect(reachAfter.destinations).toContainEqual({ x: 10, y: 3 });
+  });
+
+  it('activates Hero Power Sanctuary to heal nearby allies and handles Hero retreat + re-summon', () => {
+    const state = createBorderKeepState(55, false);
+    const custom: GameState = structuredClone(state);
+    custom.players.solaria.valor = 100;
+    const knt = custom.units.find((u) => u.id === 'sol-knt-1')!;
+    knt.hp = 60;
+
+    expect(canActivateHeroPower(custom, 'solaria')).toBe(true);
+    const powerRes = executeAction(custom, { type: 'ACTIVATE_HERO_POWER' });
+    expect(powerRes.state.players.solaria.heroPowerActive).toBe(true);
+    expect(powerRes.state.players.solaria.valor).toBe(0);
+    expect(powerRes.state.units.find((u) => u.id === 'sol-knt-1')!.hp).toBe(90); // +30 heal
+
+    // Simulate Hero defeated -> cooldown 2 -> ticks down -> re-summon at Citadel
+    const fallenState = structuredClone(powerRes.state);
+    fallenState.units = fallenState.units.filter((u) => u.id !== 'sol-hero');
+    fallenState.players.solaria.heroCooldown = 1;
+    fallenState.players.solaria.gold = 5000;
+    expect(canResummonHero(fallenState, 'solaria')).toBe(false);
+
+    // End Solaria turn, End Ironhold turn -> Solaria turn starts, cooldown ticks to 0
+    const t1 = executeAction(fallenState, { type: 'END_TURN' }).state;
+    const t2 = executeAction(t1, { type: 'END_TURN' }).state;
+    expect(t2.players.solaria.heroCooldown).toBe(0);
+    expect(canResummonHero(t2, 'solaria')).toBe(true);
+
+    const resummon = executeAction(t2, { type: 'RESUMMON_HERO' });
+    const returnedHero = resummon.state.units.find((u) => u.heroId === 'wren');
+    expect(returnedHero).toBeDefined();
+    expect(returnedHero!.x).toBe(0);
+    expect(returnedHero!.y).toBe(3); // Solaria Citadel
+  });
+
+  it('resets partial capture progress if the capturing unit moves off the tile', () => {
+    const state = createBorderKeepState(12, false);
+    const custom: GameState = structuredClone(state);
+    const swd = custom.units.find((u) => u.id === 'sol-swd-1')!;
+    swd.x = 7;
+    swd.y = 4; // neutral village
+
+    const cap1 = executeAction(custom, {
+      type: 'MOVE_AND_CAPTURE',
+      unitId: swd.id,
+      to: { x: 7, y: 4 },
+    });
+    expect(cap1.state.tiles[4][7].capturePoints).toBe(10);
+
+    // Move away on next action -> resets capturePoints back to 20
+    cap1.state.units.find((u) => u.id === swd.id)!.acted = false;
+    const moveAway = executeAction(cap1.state, {
+      type: 'MOVE_AND_WAIT',
+      unitId: swd.id,
+      to: { x: 7, y: 3 },
+    });
+    expect(moveAway.state.tiles[4][7].capturePoints).toBe(20);
+  });
+
+  it('loads the 26x18 Iron Valley map cleanly and supports camera/minimap coordinate mapping', () => {
+    const state = createIronValleyState(101, true);
+    expect(state.width).toBe(26);
+    expect(state.height).toBe(18);
+    expect(state.tiles.length).toBe(18);
+    expect(state.tiles.every((r) => r.length === 26)).toBe(true);
+
+    // Camera centering & clamping on a large map
+    const cam = centerCameraOnTile({ x: 0, y: 0, zoom: 1 }, { x: 25, y: 17 }, 26, 18, 816, 560);
+    expect(cam.x).toBeGreaterThan(0);
+    expect(cam.y).toBeGreaterThan(0);
+    const clamped = clampCamera({ x: -500, y: -500, zoom: 1 }, 26, 18, 816, 560);
+    expect(clamped.x).toBe(0);
+    expect(clamped.y).toBe(0);
+
+    // Screen-to-tile & minimap-to-tile conversion
+    expect(screenToTile(24, 24, clamped, 26, 18)).toEqual({ x: 0, y: 0 });
+    expect(minimapPointToTile(142, 86, 284, 172, 26, 18)).toEqual({ x: 13, y: 9 });
+
+    // Headless CPU turn runs cleanly on the 26x18 map
+    state.players.solaria.isCpu = true;
+    const afterCpu = runCpuTurn(state);
+    expect(afterCpu.state.activeRealm).toBe('ironhold');
+  });
+});

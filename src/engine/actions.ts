@@ -1,0 +1,596 @@
+import { HERO_DEFS } from '@/data/heroes';
+import { MAX_CAPTURE_POINTS, TERRAIN_DEFS } from '@/data/terrain';
+import { BASE_DAMAGE, UNIT_DEFS } from '@/data/units';
+import {
+  canUnitAttackCoord,
+  computeGateDamage,
+  computeRawDamage,
+  displayedHp,
+} from '@/engine/combat';
+import {
+  canActivateHeroPower,
+  canResummonHero,
+  getCombatModifiers,
+  getRealmCitadel,
+  getRealmHero,
+  manhattan,
+} from '@/engine/heroes';
+import {
+  canBoardTransport,
+  computeReachableTiles,
+  coordKey,
+  getUnloadableTiles,
+  getUnitAt,
+  reconstructPath,
+} from '@/engine/pathfinding';
+import { rollInt } from '@/engine/rng';
+import type {
+  ActionEvent,
+  ActionResult,
+  Coord,
+  GameAction,
+  GameState,
+  RealmId,
+  Unit,
+} from '@/engine/types';
+
+function cloneState(state: GameState): GameState {
+  return {
+    ...state,
+    tiles: state.tiles.map((row) => row.map((tile) => ({ ...tile }))),
+    units: state.units.map((u) => ({
+      ...u,
+      cargo: u.cargo ? u.cargo.map((c) => ({ ...c })) : undefined,
+    })),
+    players: {
+      solaria: { ...state.players.solaria },
+      ironhold: { ...state.players.ironhold },
+    },
+    log: [...state.log],
+  };
+}
+
+function resetTileCaptureIfNeeded(state: GameState, coord: Coord): void {
+  const tile = state.tiles[coord.y][coord.x];
+  if (TERRAIN_DEFS[tile.terrain].capturable && tile.capturePoints !== MAX_CAPTURE_POINTS) {
+    tile.capturePoints = MAX_CAPTURE_POINTS;
+  }
+}
+
+function addValor(state: GameState, realm: RealmId, amount: number): void {
+  const player = state.players[realm];
+  if (!player.heroPowerActive) {
+    player.valor = Math.min(100, player.valor + Math.round(amount));
+  }
+}
+
+function checkRoutVictory(state: GameState, events: ActionEvent[]): void {
+  if (state.winner) return;
+  for (const realm of state.turnOrder) {
+    const remaining = state.units.filter((u) => u.owner === realm);
+    if (remaining.length === 0) {
+      const winner = state.turnOrder.find((r) => r !== realm)!;
+      state.winner = winner;
+      state.winReason = `All ${state.players[realm].name} forces routed!`;
+      state.log.push(`${state.players[winner].name} wins: ${state.winReason}`);
+      events.push({ type: 'victory', winner, reason: state.winReason });
+      return;
+    }
+  }
+}
+
+function moveUnitInternal(
+  state: GameState,
+  unit: Unit,
+  to: Coord,
+  events: ActionEvent[]
+): void {
+  const reachable = computeReachableTiles(state, unit);
+  const path = reconstructPath(reachable, to);
+  const validDest = reachable.destinations.some((d) => d.x === to.x && d.y === to.y);
+  if (!path || !validDest) {
+    throw new Error(`Illegal move for ${unit.id} to (${to.x},${to.y})`);
+  }
+  const moved = unit.x !== to.x || unit.y !== to.y;
+  if (moved) {
+    resetTileCaptureIfNeeded(state, { x: unit.x, y: unit.y });
+    unit.x = to.x;
+    unit.y = to.y;
+  }
+  events.push({ type: 'move', unitId: unit.id, path });
+}
+
+function handleUnitDestruction(
+  state: GameState,
+  unit: Unit,
+  events: ActionEvent[]
+): void {
+  resetTileCaptureIfNeeded(state, { x: unit.x, y: unit.y });
+  state.units = state.units.filter((u) => u.id !== unit.id);
+  events.push({ type: 'unit_destroyed', unitId: unit.id, coord: { x: unit.x, y: unit.y } });
+
+  if (unit.heroId) {
+    const heroDef = HERO_DEFS[unit.heroId];
+    const player = state.players[unit.owner];
+    player.heroCooldown = heroDef.resummonCooldown;
+    player.valor = 0;
+    player.heroPowerActive = false;
+    state.log.push(`${heroDef.name} retreated to the Citadel!`);
+    events.push({ type: 'hero_retreated', heroId: unit.heroId, realm: unit.owner });
+  }
+}
+
+export function executeAction(prevState: GameState, action: GameAction): ActionResult {
+  if (prevState.winner) {
+    throw new Error('Cannot execute actions after battle has ended');
+  }
+
+  const state = cloneState(prevState);
+  const events: ActionEvent[] = [];
+  const activeRealm = state.activeRealm;
+
+  switch (action.type) {
+    case 'MOVE_AND_WAIT': {
+      const unit = state.units.find((u) => u.id === action.unitId);
+      if (!unit || unit.owner !== activeRealm || unit.acted) {
+        throw new Error(`Invalid unit for MOVE_AND_WAIT: ${action.unitId}`);
+      }
+      moveUnitInternal(state, unit, action.to, events);
+      unit.acted = true;
+      break;
+    }
+
+    case 'MOVE_AND_ATTACK': {
+      const attacker = state.units.find((u) => u.id === action.unitId);
+      const defender = state.units.find((u) => u.id === action.targetUnitId);
+      if (!attacker || attacker.owner !== activeRealm || attacker.acted) {
+        throw new Error(`Invalid attacker: ${action.unitId}`);
+      }
+      if (!defender || defender.owner === activeRealm) {
+        throw new Error(`Invalid defender: ${action.targetUnitId}`);
+      }
+      if (BASE_DAMAGE[attacker.type][defender.type] <= 0) {
+        throw new Error(`${attacker.type} cannot attack ${defender.type}`);
+      }
+      if (!canUnitAttackCoord(attacker, action.to, defender)) {
+        throw new Error(`Target ${defender.id} out of range from (${action.to.x},${action.to.y})`);
+      }
+
+      moveUnitInternal(state, attacker, action.to, events);
+
+      // Compute primary attack
+      const luckRoll = rollInt(state.rngState, 0, 9);
+      state.rngState = luckRoll.nextState;
+
+      const atkMods = getCombatModifiers(state, attacker.owner, attacker);
+      const defMods = getCombatModifiers(state, defender.owner, defender);
+      const defTerrainStars =
+        TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
+
+      const dmg = computeRawDamage({
+        baseDamage: BASE_DAMAGE[attacker.type][defender.type],
+        attackerHp: attacker.hp,
+        defenderHp: defender.hp,
+        attackerOffense: atkMods.offense,
+        defenderDefense: defMods.defense,
+        defenderTerrainStars: defTerrainStars,
+        luck: luckRoll.value,
+      });
+
+      const appliedDmg = Math.min(defender.hp, dmg);
+      defender.hp -= appliedDmg;
+
+      // Valor charge: attacker gains valor for damage dealt; defender gains valor for damage taken
+      addValor(state, attacker.owner, appliedDmg * 0.35 + (atkMods.inAura ? 5 : 0));
+      addValor(state, defender.owner, appliedDmg * 0.55);
+
+      events.push({
+        type: 'attack',
+        attackerId: attacker.id,
+        defenderId: defender.id,
+        damage: appliedDmg,
+        luck: luckRoll.value,
+        attackerAura: atkMods.inAura,
+        defenderAura: defMods.inAura,
+      });
+      state.log.push(
+        `${UNIT_DEFS[attacker.type].name} dealt ${appliedDmg} dmg to ${UNIT_DEFS[defender.type].name}.`
+      );
+
+      if (defender.hp <= 0) {
+        handleUnitDestruction(state, defender, events);
+      } else {
+        // Counterattack for direct-combat units that can target the attacker
+        const atkDef = UNIT_DEFS[attacker.type];
+        const defDef = UNIT_DEFS[defender.type];
+        const dist = manhattan(attacker, defender);
+        if (
+          atkDef.minRange === 1 &&
+          atkDef.maxRange === 1 &&
+          defDef.minRange === 1 &&
+          defDef.maxRange === 1 &&
+          BASE_DAMAGE[defender.type][attacker.type] > 0 &&
+          dist === 1
+        ) {
+          const counterLuck = rollInt(state.rngState, 0, 9);
+          state.rngState = counterLuck.nextState;
+
+          const atkTerrainStars =
+            TERRAIN_DEFS[state.tiles[attacker.y][attacker.x].terrain].defenseStars;
+
+          const cDmg = computeRawDamage({
+            baseDamage: BASE_DAMAGE[defender.type][attacker.type],
+            attackerHp: defender.hp,
+            defenderHp: attacker.hp,
+            attackerOffense: defMods.offense,
+            defenderDefense: atkMods.defense,
+            defenderTerrainStars: atkTerrainStars,
+            luck: counterLuck.value,
+          });
+          const appliedCDmg = Math.min(attacker.hp, cDmg);
+          attacker.hp -= appliedCDmg;
+
+          addValor(state, defender.owner, appliedCDmg * 0.35);
+          addValor(state, attacker.owner, appliedCDmg * 0.55);
+
+          events.push({
+            type: 'counterattack',
+            attackerId: defender.id,
+            defenderId: attacker.id,
+            damage: appliedCDmg,
+            luck: counterLuck.value,
+          });
+
+          if (attacker.hp <= 0) {
+            handleUnitDestruction(state, attacker, events);
+          }
+        }
+      }
+
+      if (attacker.hp > 0) {
+        attacker.acted = true;
+      }
+
+      checkRoutVictory(state, events);
+      break;
+    }
+
+    case 'MOVE_AND_ATTACK_GATE': {
+      const attacker = state.units.find((u) => u.id === action.unitId);
+      if (!attacker || attacker.owner !== activeRealm || attacker.acted) {
+        throw new Error(`Invalid attacker for gate attack: ${action.unitId}`);
+      }
+      const gateTile = state.tiles[action.gateCoord.y]?.[action.gateCoord.x];
+      if (!gateTile || gateTile.terrain !== 'gate' || gateTile.owner === activeRealm) {
+        throw new Error('Target tile is not an enemy Castle Gate');
+      }
+      if (!canUnitAttackCoord(attacker, action.to, action.gateCoord)) {
+        throw new Error('Castle Gate is out of range');
+      }
+
+      moveUnitInternal(state, attacker, action.to, events);
+
+      const dmg = computeGateDamage(state, attacker, attacker);
+      const currentHp = gateTile.gateHp ?? 100;
+      const nextHp = Math.max(0, currentHp - dmg);
+      gateTile.gateHp = nextHp;
+
+      addValor(state, attacker.owner, Math.min(currentHp, dmg) * 0.3);
+
+      events.push({
+        type: 'gate_attack',
+        attackerId: attacker.id,
+        gateCoord: action.gateCoord,
+        damage: Math.min(currentHp, dmg),
+        remainingHp: nextHp,
+      });
+
+      if (nextHp <= 0) {
+        gateTile.terrain = 'road';
+        gateTile.owner = undefined;
+        gateTile.gateHp = undefined;
+        state.log.push(`${UNIT_DEFS[attacker.type].name} breached the Castle Gate!`);
+        events.push({ type: 'gate_breached', gateCoord: action.gateCoord });
+      } else {
+        state.log.push(
+          `${UNIT_DEFS[attacker.type].name} struck the Castle Gate (${nextHp} HP left).`
+        );
+      }
+
+      attacker.acted = true;
+      break;
+    }
+
+    case 'MOVE_AND_CAPTURE': {
+      const unit = state.units.find((u) => u.id === action.unitId);
+      if (!unit || unit.owner !== activeRealm || unit.acted) {
+        throw new Error(`Invalid unit for capture: ${action.unitId}`);
+      }
+      if (!UNIT_DEFS[unit.type].canCapture) {
+        throw new Error(`${unit.type} cannot capture properties`);
+      }
+
+      moveUnitInternal(state, unit, action.to, events);
+
+      const tile = state.tiles[unit.y][unit.x];
+      const terrainDef = TERRAIN_DEFS[tile.terrain];
+      if (!terrainDef.capturable || tile.owner === activeRealm) {
+        throw new Error('Target tile is not capturable');
+      }
+
+      const prevPoints = tile.capturePoints ?? MAX_CAPTURE_POINTS;
+      const nextPoints = Math.max(0, prevPoints - displayedHp(unit.hp));
+      tile.capturePoints = nextPoints;
+      unit.acted = true;
+
+      if (nextPoints <= 0) {
+        tile.owner = activeRealm;
+        tile.capturePoints = MAX_CAPTURE_POINTS;
+        addValor(state, activeRealm, 15);
+        state.log.push(
+          `${state.players[activeRealm].name} captured ${terrainDef.name} at (${tile.x},${tile.y})!`
+        );
+        events.push({
+          type: 'property_captured',
+          coord: { x: tile.x, y: tile.y },
+          newOwner: activeRealm,
+          terrain: tile.terrain,
+        });
+
+        if (tile.terrain === 'citadel') {
+          state.winner = activeRealm;
+          state.winReason = 'Enemy Citadel captured!';
+          state.log.push(`${state.players[activeRealm].name} wins: ${state.winReason}`);
+          events.push({ type: 'victory', winner: activeRealm, reason: state.winReason });
+        }
+      } else {
+        events.push({
+          type: 'capture_progress',
+          unitId: unit.id,
+          coord: { x: tile.x, y: tile.y },
+          remainingPoints: nextPoints,
+        });
+      }
+      break;
+    }
+
+    case 'ACTIVATE_HERO_POWER': {
+      if (!canActivateHeroPower(state, activeRealm)) {
+        throw new Error('Hero Power cannot be activated right now');
+      }
+      const player = state.players[activeRealm];
+      const hero = getRealmHero(state, activeRealm)!;
+      const heroDef = HERO_DEFS[player.heroId];
+
+      player.valor = 0;
+      player.heroPowerActive = true;
+
+      const affectedUnitIds: string[] = [];
+      if (heroDef.powerHealAmount > 0) {
+        for (const u of state.units) {
+          if (u.owner === activeRealm && manhattan(hero, u) <= heroDef.powerHealRadius) {
+            u.hp = Math.min(100, u.hp + heroDef.powerHealAmount);
+            affectedUnitIds.push(u.id);
+          }
+        }
+      } else {
+        for (const u of state.units) {
+          if (u.owner === activeRealm) affectedUnitIds.push(u.id);
+        }
+      }
+
+      state.log.push(`${heroDef.name} unleashed ${heroDef.powerName}!`);
+      events.push({
+        type: 'hero_power',
+        heroId: heroDef.id,
+        realm: activeRealm,
+        powerName: heroDef.powerName,
+        affectedUnitIds,
+      });
+      break;
+    }
+
+    case 'LOAD_INTO_TRANSPORT': {
+      const unit = state.units.find((u) => u.id === action.unitId);
+      const transport = state.units.find((u) => u.id === action.transportId);
+      if (!unit || unit.owner !== activeRealm || unit.acted) {
+        throw new Error(`Invalid unit to load: ${action.unitId}`);
+      }
+      if (!transport || !canBoardTransport(unit, transport)) {
+        throw new Error(`Unit ${action.unitId} cannot board transport ${action.transportId}`);
+      }
+      const reachable = computeReachableTiles(state, unit);
+      if (!reachable.costByKey.has(coordKey(transport))) {
+        throw new Error(`Transport ${transport.id} is out of movement range`);
+      }
+      const path = reconstructPath(reachable, transport) ?? [{ x: unit.x, y: unit.y }, { x: transport.x, y: transport.y }];
+      resetTileCaptureIfNeeded(state, { x: unit.x, y: unit.y });
+      state.units = state.units.filter((u) => u.id !== unit.id);
+      unit.x = transport.x;
+      unit.y = transport.y;
+      unit.acted = true;
+      transport.cargo = [...(transport.cargo ?? []), unit];
+
+      state.log.push(`${UNIT_DEFS[unit.type].name} boarded ${UNIT_DEFS[transport.type].name}.`);
+      events.push({ type: 'move', unitId: unit.id, path });
+      events.push({
+        type: 'unit_loaded',
+        unitId: unit.id,
+        transportId: transport.id,
+        coord: { x: transport.x, y: transport.y },
+      });
+      break;
+    }
+
+    case 'MOVE_AND_UNLOAD': {
+      const transport = state.units.find((u) => u.id === action.unitId);
+      if (!transport || transport.owner !== activeRealm || transport.acted) {
+        throw new Error(`Invalid transport for unload: ${action.unitId}`);
+      }
+      const cargoUnit = transport.cargo?.find((c) => c.id === action.cargoUnitId);
+      if (!cargoUnit) {
+        throw new Error(`Cargo unit ${action.cargoUnitId} not found in ${transport.id}`);
+      }
+
+      moveUnitInternal(state, transport, action.to, events);
+
+      const validUnload = getUnloadableTiles(state, transport, action.to, cargoUnit);
+      if (!validUnload.some((c) => c.x === action.unloadTo.x && c.y === action.unloadTo.y)) {
+        throw new Error(`Illegal unload destination (${action.unloadTo.x},${action.unloadTo.y})`);
+      }
+
+      transport.cargo = (transport.cargo ?? []).filter((c) => c.id !== cargoUnit.id);
+      cargoUnit.x = action.unloadTo.x;
+      cargoUnit.y = action.unloadTo.y;
+      cargoUnit.acted = true;
+      state.units.push(cargoUnit);
+      transport.acted = true;
+
+      state.log.push(
+        `${UNIT_DEFS[transport.type].name} unloaded ${UNIT_DEFS[cargoUnit.type].name}.`
+      );
+      events.push({
+        type: 'unit_unloaded',
+        transportId: transport.id,
+        cargoUnitId: cargoUnit.id,
+        to: action.unloadTo,
+      });
+      break;
+    }
+
+    case 'RECRUIT': {
+      const { barracksCoord, unitType } = action;
+      const tile = state.tiles[barracksCoord.y]?.[barracksCoord.x];
+      const terrainDef = tile ? TERRAIN_DEFS[tile.terrain] : undefined;
+      if (!tile || !terrainDef?.recruitsDomain || tile.owner !== activeRealm) {
+        throw new Error('Selected tile is not an allied recruitment building');
+      }
+      if (getUnitAt(state, barracksCoord.x, barracksCoord.y)) {
+        throw new Error('Recruitment tile is occupied');
+      }
+      const def = UNIT_DEFS[unitType];
+      if (!def.recruitable || def.domain !== terrainDef.recruitsDomain) {
+        throw new Error(`${unitType} cannot be recruited at ${terrainDef.name}`);
+      }
+      const player = state.players[activeRealm];
+      if (player.gold < def.cost) {
+        throw new Error('Not enough gold');
+      }
+
+      player.gold -= def.cost;
+      const newUnit: Unit = {
+        id: `${activeRealm}-${unitType}-${state.nextUnitSeq++}`,
+        type: unitType,
+        owner: activeRealm,
+        x: barracksCoord.x,
+        y: barracksCoord.y,
+        hp: 100,
+        acted: true,
+      };
+      state.units.push(newUnit);
+      state.log.push(`${player.name} recruited ${def.name} (-${def.cost}G).`);
+      events.push({
+        type: 'recruit',
+        unitId: newUnit.id,
+        unitType,
+        coord: barracksCoord,
+        cost: def.cost,
+      });
+      break;
+    }
+
+    case 'RESUMMON_HERO': {
+      if (!canResummonHero(state, activeRealm)) {
+        throw new Error('Cannot re-summon Hero right now');
+      }
+      const player = state.players[activeRealm];
+      const heroDef = HERO_DEFS[player.heroId];
+      const citadel = getRealmCitadel(state, activeRealm)!;
+
+      player.gold -= heroDef.resummonCost;
+      const heroUnit: Unit = {
+        id: `${activeRealm}-hero-${state.nextUnitSeq++}`,
+        type: heroDef.unitType,
+        owner: activeRealm,
+        x: citadel.x,
+        y: citadel.y,
+        hp: 100,
+        acted: true,
+        heroId: heroDef.id,
+      };
+      state.units.push(heroUnit);
+      state.log.push(`${heroDef.name} returned to the battlefield!`);
+      events.push({
+        type: 'resummon_hero',
+        unitId: heroUnit.id,
+        heroId: heroDef.id,
+        coord: citadel,
+      });
+      break;
+    }
+
+    case 'END_TURN': {
+      const currentIdx = state.turnOrder.indexOf(activeRealm);
+      const nextIdx = (currentIdx + 1) % state.turnOrder.length;
+      const nextRealm = state.turnOrder[nextIdx];
+      if (nextIdx === 0) {
+        state.turn += 1;
+      }
+      state.activeRealm = nextRealm;
+
+      const nextPlayer = state.players[nextRealm];
+      nextPlayer.heroPowerActive = false;
+      if (nextPlayer.heroCooldown > 0) {
+        nextPlayer.heroCooldown -= 1;
+      }
+
+      // Collect gold income from owned properties
+      let income = 0;
+      for (let y = 0; y < state.height; y++) {
+        for (let x = 0; x < state.width; x++) {
+          const tile = state.tiles[y][x];
+          if (tile.owner === nextRealm) {
+            income += TERRAIN_DEFS[tile.terrain].income;
+          }
+        }
+      }
+      nextPlayer.gold += income;
+
+      // Refresh units & heal units standing on matching allied properties
+      const healedUnitIds: string[] = [];
+      for (const u of state.units) {
+        if (u.owner === nextRealm) {
+          u.acted = false;
+          const tile = state.tiles[u.y][u.x];
+          const healsDomain = TERRAIN_DEFS[tile.terrain].healsDomain;
+          if (
+            tile.owner === nextRealm &&
+            healsDomain === UNIT_DEFS[u.type].domain &&
+            u.hp < 100
+          ) {
+            const healPts = Math.min(20, 100 - u.hp);
+            const unitCost = UNIT_DEFS[u.type].cost || 4000;
+            const repairCost = Math.floor(unitCost * (healPts / 100) * 0.5);
+            if (nextPlayer.gold >= repairCost) {
+              nextPlayer.gold -= repairCost;
+              u.hp += healPts;
+              healedUnitIds.push(u.id);
+            }
+          }
+        }
+      }
+
+      state.log.push(`Turn ${state.turn}: ${nextPlayer.name} (+${income}G).`);
+      events.push({
+        type: 'turn_start',
+        turn: state.turn,
+        realm: nextRealm,
+        income,
+        healedUnitIds,
+      });
+      break;
+    }
+  }
+
+  return { state, events };
+}

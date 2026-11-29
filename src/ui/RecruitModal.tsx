@@ -1,0 +1,120 @@
+import { useEffect, useRef } from 'react';
+import { UNIT_DEFS } from '@/data/units';
+import type { RealmId, UnitTypeId } from '@/engine/types';
+import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
+
+interface RecruitModalProps {
+  buildingName: string;
+  gold: number;
+  owner: RealmId;
+  options: UnitTypeId[];
+  onRecruit: (unitType: UnitTypeId) => void;
+  onClose: () => void;
+}
+
+function UnitSpriteThumb({ type, owner }: { type: UnitTypeId; owner: RealmId }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (ctx) renderUnitSpriteIcon(ctx, type, owner);
+  }, [type, owner]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={TILE_SIZE}
+      height={TILE_SIZE}
+      className="recruit-sprite"
+    />
+  );
+}
+
+export function RecruitModal({
+  buildingName,
+  gold,
+  owner,
+  options,
+  onRecruit,
+  onClose,
+}: RecruitModalProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const colsClass = options.length <= 4 ? 'cols-2' : 'cols-3';
+
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="recruit-modal" role="dialog" aria-label={`Recruit at ${buildingName}`}>
+        <div className="recruit-modal-head">
+          <div>
+            <h2>Recruit at {buildingName}</h2>
+            <p className="muted small">
+              Select a unit to deploy immediately on this tile (acts next turn).
+            </p>
+          </div>
+          <div className="recruit-head-right">
+            <div className="recruit-gold-pill">
+              <span className="muted small">Treasury</span>
+              <strong>{gold.toLocaleString()}G</strong>
+            </div>
+            <button className="btn ghost" onClick={onClose} title="Close (Esc)">
+              ✕ Close
+            </button>
+          </div>
+        </div>
+
+        <div className={`recruit-grid ${colsClass}`}>
+          {options.map((uType) => {
+            const def = UNIT_DEFS[uType];
+            const affordable = gold >= def.cost;
+            const rangeText =
+              def.transportCapacity > 0
+                ? `Carry ${def.transportCapacity}`
+                : def.minRange === def.maxRange
+                  ? `Rng ${def.minRange}`
+                  : `Rng ${def.minRange}–${def.maxRange}`;
+
+            return (
+              <button
+                key={uType}
+                className={`recruit-card ${affordable ? 'affordable' : 'locked'}`}
+                disabled={!affordable}
+                onClick={() => onRecruit(uType)}
+              >
+                <div className="recruit-card-top">
+                  <div className="recruit-sprite-wrap">
+                    <UnitSpriteThumb type={uType} owner={owner} />
+                  </div>
+                  <div className="recruit-card-title">
+                    <strong>{def.name}</strong>
+                    <div className="recruit-badges">
+                      <span>Move {def.move}</span>
+                      <span>{rangeText}</span>
+                      {def.canCapture && <span className="cap-tag">⚑ Cap</span>}
+                    </div>
+                  </div>
+                  <span className={`recruit-cost ${affordable ? '' : 'too-high'}`}>
+                    {def.cost.toLocaleString()}G
+                  </span>
+                </div>
+                <p className="recruit-desc">{def.description}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

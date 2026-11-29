@@ -1,0 +1,166 @@
+import type { UnitTypeId } from '@/engine/types';
+
+let audioCtx: AudioContext | null = null;
+let sfxEnabled = true;
+
+function getCtx(): AudioContext | null {
+  if (!sfxEnabled || typeof window === 'undefined') return null;
+  if (!audioCtx) {
+    const Ctor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return null;
+    audioCtx = new Ctor();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+export function setSfxEnabled(enabled: boolean): void {
+  sfxEnabled = enabled;
+}
+
+export function isSfxEnabled(): boolean {
+  return sfxEnabled;
+}
+
+function playTone(
+  freqStart: number,
+  freqEnd: number,
+  durationSec: number,
+  type: OscillatorType,
+  gainPeak: number,
+  delaySec = 0
+): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const t0 = ctx.currentTime + delaySec;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, t0);
+  if (freqEnd !== freqStart) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + durationSec);
+  }
+
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + durationSec + 0.02);
+}
+
+function playNoiseBurst(durationSec: number, gainPeak: number, delaySec = 0, highpassHz = 900): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+  const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+  }
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = highpassHz;
+
+  const gain = ctx.createGain();
+  const t0 = ctx.currentTime + delaySec;
+  gain.gain.setValueAtTime(gainPeak, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(t0);
+}
+
+export function playAttackSfx(unitType: UnitTypeId, isCounter = false, delaySec = 0): void {
+  const pitchShift = isCounter ? 1.18 : 1.0;
+
+  if (unitType === 'battle_mage' || unitType === 'hero_stormmage') {
+    // Shimmering arcane bolt zap
+    playTone(740 * pitchShift, 260 * pitchShift, 0.22, 'sawtooth', 0.14, delaySec);
+    playTone(1120 * pitchShift, 480 * pitchShift, 0.18, 'triangle', 0.12, delaySec + 0.03);
+    return;
+  }
+
+  if (unitType === 'dragon') {
+    // Roaring fire breath
+    playNoiseBurst(0.32, 0.2, delaySec, 320);
+    playTone(220 * pitchShift, 68, 0.3, 'sawtooth', 0.16, delaySec);
+    return;
+  }
+
+  if (unitType === 'gryphon_riders' || unitType === 'wind_drakes' || unitType === 'hero_gryphon') {
+    // Aerial wing-swoop + talon/wind strike
+    playTone(880 * pitchShift, 340 * pitchShift, 0.16, 'triangle', 0.14, delaySec);
+    playNoiseBurst(0.12, 0.14, delaySec + 0.04, 1600);
+    return;
+  }
+
+  if (unitType === 'ballista' || unitType === 'trebuchet' || unitType === 'galleon') {
+    // Heavy siege / cannonade launch + impact
+    playTone(unitType === 'galleon' ? 180 : 320 * pitchShift, 85, 0.18, 'triangle', 0.18, delaySec);
+    playNoiseBurst(0.16, 0.2, delaySec + 0.1, 240);
+    playTone(120, 48, 0.18, 'square', 0.14, delaySec + 0.1);
+    return;
+  }
+
+  if (unitType === 'war_golem' || unitType === 'hero_warlord') {
+    // Heavy seismic crush
+    playTone(140 * pitchShift, 42, 0.24, 'sawtooth', 0.2, delaySec);
+    playNoiseBurst(0.18, 0.18, delaySec + 0.02, 220);
+    return;
+  }
+
+  // Steel clash (Swordsmen, Pikemen, Outriders, Knights, Paladin Hero, War Galley)
+  playNoiseBurst(0.11, 0.16, delaySec, 1400);
+  playTone(620 * pitchShift, 220 * pitchShift, 0.14, 'square', 0.11, delaySec);
+  playTone(980 * pitchShift, 440 * pitchShift, 0.09, 'triangle', 0.09, delaySec + 0.02);
+}
+
+export function playTransportSfx(isUnload: boolean): void {
+  playTone(isUnload ? 480 : 340, isUnload ? 320 : 520, 0.12, 'triangle', 0.12, 0);
+}
+
+export function playGateHitSfx(breached: boolean): void {
+  playTone(160, 55, 0.2, 'square', 0.18, 0);
+  playNoiseBurst(0.16, 0.2, 0.02, 350);
+  if (breached) {
+    playTone(110, 36, 0.38, 'sawtooth', 0.22, 0.14);
+    playNoiseBurst(0.32, 0.24, 0.14, 180);
+  }
+}
+
+export function playKoSfx(delaySec = 0.18): void {
+  playTone(280, 70, 0.28, 'sawtooth', 0.14, delaySec);
+  playNoiseBurst(0.22, 0.15, delaySec, 400);
+}
+
+export function playCaptureSfx(completed: boolean): void {
+  if (completed) {
+    playTone(523.25, 523.25, 0.11, 'triangle', 0.15, 0);
+    playTone(659.25, 659.25, 0.11, 'triangle', 0.15, 0.1);
+    playTone(783.99, 783.99, 0.24, 'triangle', 0.17, 0.2);
+  } else {
+    playTone(440, 523.25, 0.12, 'triangle', 0.11, 0);
+  }
+}
+
+export function playHeroPowerSfx(): void {
+  const notes = [392.0, 523.25, 659.25, 783.99];
+  notes.forEach((n, i) => {
+    playTone(n, n, i === 3 ? 0.34 : 0.11, 'triangle', 0.16, i * 0.085);
+  });
+}

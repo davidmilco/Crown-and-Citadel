@@ -1,0 +1,178 @@
+import { TERRAIN_DEFS } from '@/data/terrain';
+import { UNIT_DEFS } from '@/data/units';
+import type { Coord, GameState, Unit } from '@/engine/types';
+
+export function coordKey(c: Coord): string {
+  return `${c.x},${c.y}`;
+}
+
+export function inBounds(state: GameState, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < state.width && y < state.height;
+}
+
+export function getUnitAt(state: GameState, x: number, y: number): Unit | undefined {
+  return state.units.find((u) => u.x === x && u.y === y);
+}
+
+const DIRS: Coord[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+];
+
+export interface ReachableMap {
+  /** Coordinates the unit can legally stop on (excludes tiles occupied by other units) */
+  destinations: Coord[];
+  /** Best movement cost to reach each visited tile key */
+  costByKey: Map<string, number>;
+  /** Parent tile key for shortest path reconstruction */
+  parentByKey: Map<string, string | null>;
+}
+
+/**
+ * Dijkstra movement calculation.
+ * - Enemy units block movement.
+ * - Enemy Castle Gates block movement until breached.
+ * - Allied units can be passed through, but you cannot stop on an occupied tile.
+ */
+export function computeReachableTiles(state: GameState, unit: Unit): ReachableMap {
+  const def = UNIT_DEFS[unit.type];
+  const startKey = coordKey(unit);
+  const costByKey = new Map<string, number>([[startKey, 0]]);
+  const parentByKey = new Map<string, string | null>([[startKey, null]]);
+
+  const queue: Array<{ x: number; y: number; cost: number }> = [
+    { x: unit.x, y: unit.y, cost: 0 },
+  ];
+
+  while (queue.length > 0) {
+    // Small grids (< 25x25): simple min extraction is fast and zero-dependency
+    let bestIdx = 0;
+    for (let i = 1; i < queue.length; i++) {
+      if (queue[i].cost < queue[bestIdx].cost) bestIdx = i;
+    }
+    const current = queue.splice(bestIdx, 1)[0];
+    const currentKey = coordKey(current);
+
+    if (current.cost > (costByKey.get(currentKey) ?? Infinity)) {
+      continue;
+    }
+
+    for (const dir of DIRS) {
+      const nx = current.x + dir.x;
+      const ny = current.y + dir.y;
+      if (!inBounds(state, nx, ny)) continue;
+
+      const tile = state.tiles[ny][nx];
+      // Enemy Castle Gates block enemy ground movement until destroyed (Air units fly over!)
+      if (
+        def.moveType !== 'air' &&
+        tile.terrain === 'gate' &&
+        tile.owner &&
+        tile.owner !== unit.owner
+      ) {
+        continue;
+      }
+
+      const terrainDef = TERRAIN_DEFS[tile.terrain];
+      const stepCost = terrainDef.moveCost[def.moveType];
+      if (stepCost === null) continue;
+
+      const occupant = getUnitAt(state, nx, ny);
+      if (occupant && occupant.owner !== unit.owner) {
+        continue;
+      }
+
+      const newCost = current.cost + stepCost;
+      if (newCost > def.move) continue;
+
+      const nKey = `${nx},${ny}`;
+      if (newCost < (costByKey.get(nKey) ?? Infinity)) {
+        costByKey.set(nKey, newCost);
+        parentByKey.set(nKey, currentKey);
+        queue.push({ x: nx, y: ny, cost: newCost });
+      }
+    }
+  }
+
+  const destinations: Coord[] = [];
+  for (const key of costByKey.keys()) {
+    const [xs, ys] = key.split(',');
+    const x = Number(xs);
+    const y = Number(ys);
+    const occupant = getUnitAt(state, x, y);
+    if (!occupant || occupant.id === unit.id) {
+      destinations.push({ x, y });
+    }
+  }
+
+  return { destinations, costByKey, parentByKey };
+}
+
+export function reconstructPath(reachable: ReachableMap, target: Coord): Coord[] | null {
+  const targetKey = coordKey(target);
+  if (!reachable.costByKey.has(targetKey)) return null;
+
+  const path: Coord[] = [];
+  let cursor: string | null = targetKey;
+  while (cursor !== null) {
+    const [xs, ys] = cursor.split(',');
+    path.push({ x: Number(xs), y: Number(ys) });
+    cursor = reachable.parentByKey.get(cursor) ?? null;
+  }
+  path.reverse();
+  return path;
+}
+
+export function canBoardTransport(passenger: Unit, transport: Unit): boolean {
+  if (passenger.id === transport.id || passenger.owner !== transport.owner) return false;
+  const tDef = UNIT_DEFS[transport.type];
+  const pDef = UNIT_DEFS[passenger.type];
+  if (tDef.transportCapacity <= 0 || pDef.transportCapacity > 0) return false;
+  const currentCargo = transport.cargo?.length ?? 0;
+  if (currentCargo >= tDef.transportCapacity) return false;
+  return Boolean(tDef.canCarryMoveTypes?.includes(pDef.moveType));
+}
+
+export function getLoadableTransports(
+  state: GameState,
+  unit: Unit,
+  reachable: ReachableMap
+): Unit[] {
+  return state.units.filter(
+    (other) =>
+      canBoardTransport(unit, other) && reachable.costByKey.has(coordKey(other))
+  );
+}
+
+export function getUnloadableTiles(
+  state: GameState,
+  transport: Unit,
+  atCoord: Coord,
+  cargoUnit: Unit
+): Coord[] {
+  const cDef = UNIT_DEFS[cargoUnit.type];
+  const results: Coord[] = [];
+  for (const dir of DIRS) {
+    const nx = atCoord.x + dir.x;
+    const ny = atCoord.y + dir.y;
+    if (!inBounds(state, nx, ny)) continue;
+    const occupant = getUnitAt(state, nx, ny);
+    if (occupant && occupant.id !== transport.id) continue;
+    const tile = state.tiles[ny][nx];
+    if (
+      cDef.moveType !== 'air' &&
+      tile.terrain === 'gate' &&
+      tile.owner &&
+      tile.owner !== cargoUnit.owner
+    ) {
+      continue;
+    }
+    const stepCost = TERRAIN_DEFS[tile.terrain].moveCost[cDef.moveType];
+    if (stepCost !== null) {
+      results.push({ x: nx, y: ny });
+    }
+  }
+  return results;
+}

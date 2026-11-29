@@ -1,0 +1,306 @@
+import type { AiDifficulty } from '@/ai/profiles';
+import type { MapId } from '@/data/maps';
+import type { MissionRank, MissionStats, PortraitId } from '@/engine/campaign';
+import type { GameState, HeroId } from '@/engine/types';
+
+export type PlayerProfileId = 'wren' | 'percy' | 'mona' | 'tilly' | 'guest';
+
+export interface PlayerProfileMeta {
+  id: PlayerProfileId;
+  name: string;
+  subtitle: string;
+  portrait?: PortraitId;
+}
+
+export const PLAYER_PROFILES: PlayerProfileMeta[] = [
+  { id: 'wren', name: 'Wren', subtitle: 'Paladin-Knight', portrait: 'wren' },
+  { id: 'percy', name: 'Percy', subtitle: 'Gryphon Lord', portrait: 'percy' },
+  { id: 'mona', name: 'Mona', subtitle: 'Sun-Arcane Archmage', portrait: 'mona' },
+  { id: 'tilly', name: 'Tilly', subtitle: 'Storm-Cavalry Champion', portrait: 'tilly' },
+  { id: 'guest', name: 'Dad / Guest', subtitle: 'Shared Bonus Slot' },
+];
+
+export interface ProfileSummary {
+  profileId: PlayerProfileId;
+  clearedCount: number;
+  chosenBranch?: CampaignBranch;
+  hasQuicksave: boolean;
+  quicksaveTurn?: number;
+}
+
+export interface MissionRecord {
+  missionId: string;
+  bestRank: MissionRank;
+  bestScore: number;
+  bestTurns: number;
+  completedAt: number;
+}
+
+export type CampaignBranch = 'vanguard' | 'bulwark';
+
+export interface CampaignProgress {
+  completed: Record<string, MissionRecord>;
+  chosenBranch?: CampaignBranch;
+}
+
+export interface QuicksaveData {
+  savedAt: number;
+  mapId: MapId;
+  missionId: string | null;
+  solariaHeroId: HeroId;
+  ironholdHeroId: HeroId;
+  cpuDifficulty: AiDifficulty;
+  game: GameState;
+  firedTriggerIds: string[];
+  missionStats: MissionStats;
+}
+
+const DB_NAME = 'crown-and-citadel-db';
+const DB_VERSION = 1;
+const STORE_NAME = 'saves';
+const KEY_ACTIVE_PROFILE = 'active_profile_id';
+const LEGACY_KEY_PROGRESS = 'campaign_progress';
+const LEGACY_KEY_QUICKSAVE = 'quicksave';
+
+function progressKey(profileId: PlayerProfileId): string {
+  return `campaign_progress:${profileId}`;
+}
+
+function quicksaveKey(profileId: PlayerProfileId): string {
+  return `quicksave:${profileId}`;
+}
+
+const memoryFallback = new Map<string, unknown>();
+
+function openDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function idbGet<T>(key: string): Promise<T | null> {
+  const db = await openDb();
+  if (!db) {
+    return (memoryFallback.get(key) as T | undefined) ?? null;
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.get(key);
+    req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function idbSet<T>(key: string, value: T): Promise<void> {
+  const db = await openDb();
+  if (!db) {
+    memoryFallback.set(key, structuredClone(value));
+    return;
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
+async function idbDelete(key: string): Promise<void> {
+  const db = await openDb();
+  if (!db) {
+    memoryFallback.delete(key);
+    return;
+  }
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
+const RANK_ORDER: Record<MissionRank, number> = { C: 1, B: 2, A: 3, S: 4 };
+
+export async function loadActiveProfileId(): Promise<PlayerProfileId> {
+  const saved = await idbGet<PlayerProfileId>(KEY_ACTIVE_PROFILE);
+  if (saved && PLAYER_PROFILES.some((p) => p.id === saved)) {
+    return saved;
+  }
+  return 'wren';
+}
+
+export async function saveActiveProfileId(profileId: PlayerProfileId): Promise<void> {
+  await idbSet(KEY_ACTIVE_PROFILE, profileId);
+}
+
+export async function loadCampaignProgress(
+  profileId: PlayerProfileId = 'wren'
+): Promise<CampaignProgress> {
+  const saved = await idbGet<CampaignProgress>(progressKey(profileId));
+  if (saved) return saved;
+
+  // Seamless one-time migration from pre-profile single-slot saves into 'wren'
+  if (profileId === 'wren') {
+    const legacy = await idbGet<CampaignProgress>(LEGACY_KEY_PROGRESS);
+    if (legacy) {
+      await idbSet(progressKey('wren'), legacy);
+      await idbDelete(LEGACY_KEY_PROGRESS);
+      return legacy;
+    }
+  }
+  return { completed: {} };
+}
+
+export async function recordMissionCompletion(
+  profileId: PlayerProfileId,
+  missionId: string,
+  rank: MissionRank,
+  score: number,
+  turns: number
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const prev = progress.completed[missionId];
+  const nextRecord: MissionRecord = {
+    missionId,
+    bestRank: prev && RANK_ORDER[prev.bestRank] > RANK_ORDER[rank] ? prev.bestRank : rank,
+    bestScore: prev ? Math.max(prev.bestScore, score) : score,
+    bestTurns: prev ? Math.min(prev.bestTurns, turns) : turns,
+    completedAt: Date.now(),
+  };
+  progress.completed[missionId] = nextRecord;
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function saveCampaignBranch(
+  profileId: PlayerProfileId,
+  branch: CampaignBranch
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  progress.chosenBranch = branch;
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function saveQuicksave(
+  profileId: PlayerProfileId,
+  data: QuicksaveData
+): Promise<void> {
+  await idbSet(quicksaveKey(profileId), data);
+}
+
+export async function loadQuicksave(
+  profileId: PlayerProfileId = 'wren'
+): Promise<QuicksaveData | null> {
+  const saved = await idbGet<QuicksaveData>(quicksaveKey(profileId));
+  if (saved) return saved;
+
+  if (profileId === 'wren') {
+    const legacy = await idbGet<QuicksaveData>(LEGACY_KEY_QUICKSAVE);
+    if (legacy) {
+      await idbSet(quicksaveKey('wren'), legacy);
+      await idbDelete(LEGACY_KEY_QUICKSAVE);
+      return legacy;
+    }
+  }
+  return null;
+}
+
+export async function clearQuicksave(profileId: PlayerProfileId = 'wren'): Promise<void> {
+  await idbDelete(quicksaveKey(profileId));
+}
+
+export async function resetProfileSave(profileId: PlayerProfileId): Promise<void> {
+  await idbDelete(progressKey(profileId));
+  await idbDelete(quicksaveKey(profileId));
+}
+
+export async function loadAllProfileSummaries(): Promise<
+  Record<PlayerProfileId, ProfileSummary>
+> {
+  const entries = await Promise.all(
+    PLAYER_PROFILES.map(async (meta) => {
+      const [prog, qs] = await Promise.all([
+        loadCampaignProgress(meta.id),
+        loadQuicksave(meta.id),
+      ]);
+      const summary: ProfileSummary = {
+        profileId: meta.id,
+        clearedCount: Object.keys(prog.completed).length,
+        chosenBranch: prog.chosenBranch,
+        hasQuicksave: Boolean(qs),
+        quicksaveTurn: qs?.game.turn,
+      };
+      return [meta.id, summary] as const;
+    })
+  );
+  return Object.fromEntries(entries) as Record<PlayerProfileId, ProfileSummary>;
+}
+
+export interface FamilySaveBackup {
+  version: 1;
+  exportedAt: number;
+  profiles: Record<
+    PlayerProfileId,
+    {
+      progress: CampaignProgress;
+      quicksave: QuicksaveData | null;
+    }
+  >;
+}
+
+export async function exportAllProfilesJson(): Promise<string> {
+  const entries = await Promise.all(
+    PLAYER_PROFILES.map(async (meta) => {
+      const [progress, quicksave] = await Promise.all([
+        loadCampaignProgress(meta.id),
+        loadQuicksave(meta.id),
+      ]);
+      return [meta.id, { progress, quicksave }] as const;
+    })
+  );
+  const backup: FamilySaveBackup = {
+    version: 1,
+    exportedAt: Date.now(),
+    profiles: Object.fromEntries(entries) as FamilySaveBackup['profiles'],
+  };
+  return JSON.stringify(backup, null, 2);
+}
+
+export async function importAllProfilesJson(rawJson: string): Promise<boolean> {
+  try {
+    const parsed = JSON.parse(rawJson) as Partial<FamilySaveBackup>;
+    if (parsed.version !== 1 || !parsed.profiles || typeof parsed.profiles !== 'object') {
+      return false;
+    }
+    for (const meta of PLAYER_PROFILES) {
+      const slot = parsed.profiles[meta.id];
+      if (!slot) continue;
+      if (slot.progress && typeof slot.progress.completed === 'object') {
+        await idbSet(progressKey(meta.id), slot.progress);
+      }
+      if (slot.quicksave) {
+        await idbSet(quicksaveKey(meta.id), slot.quicksave);
+      } else {
+        await idbDelete(quicksaveKey(meta.id));
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

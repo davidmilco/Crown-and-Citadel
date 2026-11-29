@@ -1,0 +1,1226 @@
+import { create } from 'zustand';
+import type { AiDifficulty } from '@/ai/profiles';
+import { requestAiAction } from '@/ai/workerClient';
+import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
+import {
+  isSfxEnabled,
+  playAttackSfx,
+  playCaptureSfx,
+  playGateHitSfx,
+  playHeroPowerSfx,
+  playKoSfx,
+  playTransportSfx,
+  setSfxEnabled,
+} from '@/audio/sfx';
+import {
+  spawnCaptureConfetti,
+  spawnCombatSparks,
+  spawnExplosion,
+  spawnHeroPowerBurst,
+} from '@/renderer/particles';
+import { getMissionById } from '@/data/campaign';
+import { HERO_DEFS } from '@/data/heroes';
+import { MAP_REGISTRY, type MapId } from '@/data/maps';
+import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
+import { UNIT_DEFS } from '@/data/units';
+import { executeAction } from '@/engine/actions';
+import {
+  computeMissionGrade,
+  evaluateMissionTriggers,
+  type DialogueLine,
+  type MissionDef,
+  type MissionGrade,
+  type MissionStats,
+} from '@/engine/campaign';
+import {
+  clearQuicksave,
+  loadActiveProfileId,
+  loadAllProfileSummaries,
+  loadCampaignProgress,
+  loadQuicksave,
+  recordMissionCompletion,
+  resetProfileSave,
+  saveActiveProfileId,
+  saveCampaignBranch,
+  saveQuicksave,
+  type CampaignBranch,
+  type CampaignProgress,
+  type PlayerProfileId,
+  type ProfileSummary,
+  type QuicksaveData,
+} from '@/store/persistence';
+import {
+  getAttackableEnemyGates,
+  getAttackableEnemyUnits,
+} from '@/engine/combat';
+import {
+  canActivateHeroPower,
+  canResummonHero,
+} from '@/engine/heroes';
+import {
+  computeReachableTiles,
+  getLoadableTransports,
+  getUnloadableTiles,
+  getUnitAt,
+  type ReachableMap,
+} from '@/engine/pathfinding';
+import type {
+  ActionEvent,
+  Coord,
+  GameAction,
+  GameState,
+  HeroId,
+  RealmId,
+  UnitTypeId,
+} from '@/engine/types';
+
+export interface FloatingFx {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  createdAt: number;
+}
+
+export interface CombatClash {
+  id: number;
+  createdAt: number;
+  durationMs: number;
+  attackerId: string;
+  attackerName: string;
+  attackerType: UnitTypeId;
+  attackerOwner: RealmId;
+  attackerCoord: Coord;
+  attackerHpBefore: number;
+  attackerHpAfter: number;
+  attackerAura: boolean;
+
+  defenderId?: string;
+  defenderName: string;
+  defenderType?: UnitTypeId;
+  defenderOwner?: RealmId;
+  defenderCoord: Coord;
+  defenderHpBefore: number;
+  defenderHpAfter: number;
+  defenderAura: boolean;
+  isGate: boolean;
+
+  damageDealt: number;
+  hasCounter: boolean;
+  counterDamage: number;
+  defenderKo: boolean;
+  attackerKo: boolean;
+  gateBreached: boolean;
+}
+
+export type CutsceneMode = 'player' | 'all' | 'off';
+
+interface GameStore {
+  screen: 'realm_map' | 'battle';
+  activeMissionId: string | null;
+  firedTriggerIds: string[];
+  missionStats: MissionStats;
+  dialogueQueue: DialogueLine[];
+  lastGrade: MissionGrade | null;
+  activeProfileId: PlayerProfileId;
+  profileSummaries: Partial<Record<PlayerProfileId, ProfileSummary>>;
+  campaignProgress: CampaignProgress;
+  quicksave: QuicksaveData | null;
+  toastMessage: string | null;
+
+  mapId: MapId;
+  solariaHeroId: HeroId;
+  ironholdHeroId: HeroId;
+  cpuDifficulty: AiDifficulty;
+  game: GameState;
+  selectedUnitId: string | null;
+  reachable: ReachableMap | null;
+  pendingMoveTo: Coord | null;
+  unloadCargoId: string | null;
+  hoveredTile: Coord | null;
+  recruitBarracks: Coord | null;
+  showAuras: boolean;
+  sfxOn: boolean;
+  bgmOn: boolean;
+  cutsceneMode: CutsceneMode;
+  turnBanner: { id: number; text: string; realm: RealmId } | null;
+  cpuBusy: boolean;
+  fxList: FloatingFx[];
+  activeClash: CombatClash | null;
+  focusCoord: Coord | null;
+  focusSeq: number;
+
+  hydratePersistence: () => Promise<void>;
+  switchProfile: (profileId: PlayerProfileId) => Promise<void>;
+  resetProfile: (profileId: PlayerProfileId) => Promise<void>;
+  chooseCampaignBranch: (branch: CampaignBranch) => Promise<void>;
+  startMission: (
+    mission: MissionDef,
+    heroOverride?: HeroId,
+    difficultyOverride?: AiDifficulty
+  ) => void;
+  returnToRealmMap: () => void;
+  dismissDialogue: () => void;
+  quicksaveBattle: () => Promise<void>;
+  resumeQuicksave: () => void;
+  clickTile: (coord: Coord) => void;
+  hoverTile: (coord: Coord | null) => void;
+  cancelSelection: () => void;
+  confirmWait: () => void;
+  confirmCapture: () => void;
+  confirmAttackUnit: (targetUnitId: string) => void;
+  confirmAttackGate: (gateCoord: Coord) => void;
+  startUnloadCargo: (cargoUnitId: string) => void;
+  recruitUnit: (unitType: UnitTypeId) => void;
+  activateHeroPower: () => void;
+  resummonHero: () => void;
+  endTurn: () => void;
+  toggleAuras: () => void;
+  toggleSfx: () => void;
+  toggleBgm: () => void;
+  cycleCutsceneMode: () => void;
+  dismissClash: () => void;
+  selectMap: (mapId: MapId) => void;
+  selectHero: (heroId: HeroId) => void;
+  startSkirmish: (config: {
+    mapId: MapId;
+    solariaHeroId: HeroId;
+    ironholdHeroId: HeroId;
+    cpuDifficulty: AiDifficulty;
+  }) => void;
+  resetBattle: () => void;
+}
+
+let fxSeq = 1;
+let clashSeq = 1;
+
+function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] {
+  const now = performance.now();
+  const out: FloatingFx[] = [];
+  for (const ev of events) {
+    if (ev.type === 'attack') {
+      const def = stateAfter.units.find((u) => u.id === ev.defenderId);
+      if (def) {
+        out.push({
+          id: fxSeq++,
+          x: def.x,
+          y: def.y,
+          text: `-${ev.damage}`,
+          color: '#ff5252',
+          createdAt: now,
+        });
+      }
+    } else if (ev.type === 'counterattack') {
+      const def = stateAfter.units.find((u) => u.id === ev.defenderId);
+      if (def) {
+        out.push({
+          id: fxSeq++,
+          x: def.x,
+          y: def.y,
+          text: `-${ev.damage}`,
+          color: '#ffab40',
+          createdAt: now,
+        });
+      }
+    } else if (ev.type === 'unit_destroyed') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: 'KO!',
+        color: '#ff1744',
+        createdAt: now,
+      });
+    } else if (ev.type === 'gate_attack') {
+      out.push({
+        id: fxSeq++,
+        x: ev.gateCoord.x,
+        y: ev.gateCoord.y,
+        text: `-${ev.damage}`,
+        color: '#ffd740',
+        createdAt: now,
+      });
+    } else if (ev.type === 'gate_breached') {
+      out.push({
+        id: fxSeq++,
+        x: ev.gateCoord.x,
+        y: ev.gateCoord.y,
+        text: 'BREACHED!',
+        color: '#ffe57f',
+        createdAt: now,
+      });
+    } else if (ev.type === 'property_captured') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: 'CAPTURED!',
+        color: '#69f0ae',
+        createdAt: now,
+      });
+    } else if (ev.type === 'capture_progress') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: `CAP ${ev.remainingPoints}`,
+        color: '#b9f6ca',
+        createdAt: now,
+      });
+    } else if (ev.type === 'hero_power') {
+      for (const uid of ev.affectedUnitIds) {
+        const u = stateAfter.units.find((unit) => unit.id === uid);
+        if (u) {
+          out.push({
+            id: fxSeq++,
+            x: u.x,
+            y: u.y,
+            text: ev.powerName.toUpperCase() + '!',
+            color: '#ffd740',
+            createdAt: now,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function getEventFocusCoord(state: GameState, events: ActionEvent[]): Coord | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const ev = events[i];
+    if (ev.type === 'attack') {
+      const def = state.units.find((u) => u.id === ev.defenderId);
+      if (def) return { x: def.x, y: def.y };
+    }
+    if (ev.type === 'gate_attack' || ev.type === 'gate_breached') return ev.gateCoord;
+    if (ev.type === 'property_captured' || ev.type === 'capture_progress') return ev.coord;
+    if (ev.type === 'recruit' || ev.type === 'resummon_hero') return ev.coord;
+    if (ev.type === 'move' && ev.path.length > 0) return ev.path[ev.path.length - 1];
+  }
+  return null;
+}
+
+function buildCombatClashAndSfx(
+  prevState: GameState,
+  nextState: GameState,
+  events: ActionEvent[]
+): CombatClash | null {
+  const now = performance.now();
+
+  // Trigger non-combat audio cues & celebratory particles cleanly
+  for (const ev of events) {
+    if (ev.type === 'hero_power') {
+      playHeroPowerSfx();
+      const coords = ev.affectedUnitIds
+        .map((uid) => nextState.units.find((u) => u.id === uid))
+        .filter((u): u is NonNullable<typeof u> => Boolean(u))
+        .map((u) => ({ x: u.x, y: u.y }));
+      spawnHeroPowerBurst(coords);
+    } else if (ev.type === 'property_captured') {
+      playCaptureSfx(true);
+      spawnCaptureConfetti(ev.coord, ev.newOwner);
+    } else if (ev.type === 'capture_progress') {
+      playCaptureSfx(false);
+    } else if (ev.type === 'unit_loaded') {
+      playTransportSfx(false);
+    } else if (ev.type === 'unit_unloaded') {
+      playTransportSfx(true);
+    } else if (ev.type === 'unit_destroyed') {
+      spawnExplosion(ev.coord);
+    }
+  }
+
+  const atkEv = events.find((e) => e.type === 'attack');
+  if (atkEv && atkEv.type === 'attack') {
+    const atkBefore = prevState.units.find((u) => u.id === atkEv.attackerId);
+    const defBefore = prevState.units.find((u) => u.id === atkEv.defenderId);
+    const atkAfter = nextState.units.find((u) => u.id === atkEv.attackerId);
+    const defAfter = nextState.units.find((u) => u.id === atkEv.defenderId);
+    const counterEv = events.find((e) => e.type === 'counterattack');
+    const moveEv = events.find((e) => e.type === 'move' && e.unitId === atkEv.attackerId);
+
+    if (atkBefore && defBefore) {
+      const attackerCoord =
+        moveEv && moveEv.type === 'move' && moveEv.path.length > 0
+          ? moveEv.path[moveEv.path.length - 1]
+          : { x: atkBefore.x, y: atkBefore.y };
+      const hasCounter = Boolean(counterEv && counterEv.type === 'counterattack');
+      const counterDamage =
+        counterEv && counterEv.type === 'counterattack' ? counterEv.damage : 0;
+      const defenderKo = !defAfter;
+      const attackerKo = !atkAfter;
+
+      playAttackSfx(atkBefore.type, false, 0.04);
+      const sparkKind =
+        atkBefore.type === 'dragon'
+          ? 'fire'
+          : atkBefore.type === 'battle_mage' || atkBefore.type === 'hero_stormmage'
+            ? 'arcane'
+            : 'steel';
+      spawnCombatSparks({ x: defBefore.x, y: defBefore.y }, sparkKind);
+      if (defenderKo) playKoSfx(0.24);
+      if (hasCounter) {
+        playAttackSfx(defBefore.type, true, 0.52);
+        if (typeof window !== 'undefined') {
+          window.setTimeout(() => {
+            spawnCombatSparks(attackerCoord, 'steel');
+          }, 540);
+        }
+        if (attackerKo) playKoSfx(0.74);
+      }
+
+      return {
+        id: clashSeq++,
+        createdAt: now,
+        durationMs: hasCounter ? 1200 : 820,
+        attackerId: atkBefore.id,
+        attackerName: atkBefore.heroId
+          ? HERO_DEFS[atkBefore.heroId].name
+          : UNIT_DEFS[atkBefore.type].name,
+        attackerType: atkBefore.type,
+        attackerOwner: atkBefore.owner,
+        attackerCoord,
+        attackerHpBefore: atkBefore.hp,
+        attackerHpAfter: atkAfter ? atkAfter.hp : 0,
+        attackerAura: atkEv.attackerAura,
+        defenderId: defBefore.id,
+        defenderName: defBefore.heroId
+          ? HERO_DEFS[defBefore.heroId].name
+          : UNIT_DEFS[defBefore.type].name,
+        defenderType: defBefore.type,
+        defenderOwner: defBefore.owner,
+        defenderCoord: { x: defBefore.x, y: defBefore.y },
+        defenderHpBefore: defBefore.hp,
+        defenderHpAfter: defAfter ? defAfter.hp : 0,
+        defenderAura: atkEv.defenderAura,
+        isGate: false,
+        damageDealt: atkEv.damage,
+        hasCounter,
+        counterDamage,
+        defenderKo,
+        attackerKo,
+        gateBreached: false,
+      };
+    }
+  }
+
+  const gateEv = events.find((e) => e.type === 'gate_attack');
+  if (gateEv && gateEv.type === 'gate_attack') {
+    const atkBefore = prevState.units.find((u) => u.id === gateEv.attackerId);
+    const moveEv = events.find((e) => e.type === 'move' && e.unitId === gateEv.attackerId);
+    const breached = events.some((e) => e.type === 'gate_breached');
+    const prevTile = prevState.tiles[gateEv.gateCoord.y]?.[gateEv.gateCoord.x];
+
+    if (atkBefore) {
+      const attackerCoord =
+        moveEv && moveEv.type === 'move' && moveEv.path.length > 0
+          ? moveEv.path[moveEv.path.length - 1]
+          : { x: atkBefore.x, y: atkBefore.y };
+      playGateHitSfx(breached);
+      spawnCombatSparks(gateEv.gateCoord, 'rubble');
+      if (breached) spawnExplosion(gateEv.gateCoord);
+
+      return {
+        id: clashSeq++,
+        createdAt: now,
+        durationMs: breached ? 950 : 780,
+        attackerId: atkBefore.id,
+        attackerName: atkBefore.heroId
+          ? HERO_DEFS[atkBefore.heroId].name
+          : UNIT_DEFS[atkBefore.type].name,
+        attackerType: atkBefore.type,
+        attackerOwner: atkBefore.owner,
+        attackerCoord,
+        attackerHpBefore: atkBefore.hp,
+        attackerHpAfter: atkBefore.hp,
+        attackerAura: false,
+        defenderName: 'Castle Gate',
+        defenderOwner: prevTile?.owner,
+        defenderCoord: gateEv.gateCoord,
+        defenderHpBefore: prevTile?.gateHp ?? MAX_GATE_HP,
+        defenderHpAfter: gateEv.remainingHp,
+        defenderAura: false,
+        isGate: true,
+        damageDealt: gateEv.damage,
+        hasCounter: false,
+        counterDamage: 0,
+        defenderKo: false,
+        attackerKo: false,
+        gateBreached: breached,
+      };
+    }
+  }
+
+  return null;
+}
+
+export const useGameStore = create<GameStore>((set, get) => {
+  function dispatch(action: GameAction, panCamera = false) {
+    const prevStore = get();
+    const prev = prevStore.game;
+    const res = executeAction(prev, action);
+    let nextState = res.state;
+
+    // Update mission combat stats (enemies defeated / allies lost)
+    const nextStats: MissionStats = { ...prevStore.missionStats };
+    for (const ev of res.events) {
+      if (ev.type === 'unit_destroyed') {
+        const lostUnit = prev.units.find((u) => u.id === ev.unitId);
+        if (lostUnit?.owner === 'solaria') nextStats.alliesLost += 1;
+        else if (lostUnit) nextStats.enemiesDefeated += 1;
+      }
+    }
+
+    // Evaluate mission triggers & custom objectives if playing a Campaign mission
+    let nextFired = prevStore.firedTriggerIds;
+    const newDialogue: DialogueLine[] = [];
+    const activeMission = prevStore.activeMissionId
+      ? getMissionById(prevStore.activeMissionId)
+      : undefined;
+
+    if (activeMission) {
+      const trig = evaluateMissionTriggers(
+        nextState,
+        activeMission,
+        res.events,
+        prevStore.firedTriggerIds
+      );
+      nextState = trig.state;
+      nextFired = trig.firedTriggerIds;
+      newDialogue.push(...trig.dialogue);
+    }
+
+    // Handle Victory grading & persistence
+    let grade: MissionGrade | null = prevStore.lastGrade;
+    if (nextState.winner && !prev.winner) {
+      if (nextState.winner === 'solaria' && activeMission) {
+        grade = computeMissionGrade(nextState.turn, activeMission.parTurns, nextStats);
+        if (activeMission.victoryDialogue.length > 0) {
+          newDialogue.push(...activeMission.victoryDialogue);
+        }
+        const g = grade;
+        const pid = get().activeProfileId;
+        void recordMissionCompletion(
+          pid,
+          activeMission.id,
+          g.rank,
+          g.totalScore,
+          g.turnsTaken
+        ).then(async (progress) => {
+          const summaries = await loadAllProfileSummaries();
+          set({ campaignProgress: progress, profileSummaries: summaries });
+        });
+      }
+      const pid = get().activeProfileId;
+      void clearQuicksave(pid).then(async () => {
+        const summaries = await loadAllProfileSummaries();
+        set({ quicksave: null, profileSummaries: summaries });
+      });
+    }
+
+    const newFx = eventsToFx(nextState, res.events);
+    const clash = buildCombatClashAndSfx(prev, nextState, res.events);
+    const now = performance.now();
+    const keptFx = prevStore.fxList.filter((f) => now - f.createdAt < 1400);
+    const focus = panCamera ? getEventFocusCoord(nextState, res.events) : null;
+
+    const turnEv = res.events.find((e) => e.type === 'turn_start');
+    const nextTurnBanner =
+      turnEv && turnEv.type === 'turn_start'
+        ? {
+            id: Math.round(now),
+            text: `${nextState.players[turnEv.realm].name.toUpperCase()} — TURN ${turnEv.turn}`,
+            realm: turnEv.realm,
+          }
+        : null;
+
+    set((s) => ({
+      game: nextState,
+      firedTriggerIds: nextFired,
+      missionStats: nextStats,
+      dialogueQueue:
+        newDialogue.length > 0 ? [...s.dialogueQueue, ...newDialogue] : s.dialogueQueue,
+      lastGrade: grade,
+      selectedUnitId: null,
+      reachable: null,
+      pendingMoveTo: null,
+      unloadCargoId: null,
+      recruitBarracks: null,
+      fxList: [...keptFx, ...newFx],
+      activeClash: clash ?? s.activeClash,
+      turnBanner: nextTurnBanner ?? s.turnBanner,
+      focusCoord: focus ?? s.focusCoord,
+      focusSeq: focus ? s.focusSeq + 1 : s.focusSeq,
+    }));
+
+    if (nextTurnBanner && typeof window !== 'undefined') {
+      const bid = nextTurnBanner.id;
+      window.setTimeout(() => {
+        if (get().turnBanner?.id === bid) {
+          set({ turnBanner: null });
+        }
+      }, 950);
+    }
+
+    if (clash) {
+      const clashId = clash.id;
+      const mode = get().cutsceneMode;
+      const showScene =
+        mode === 'all' || (mode === 'player' && clash.attackerOwner === 'solaria');
+      const clearAfterMs = showScene ? Math.max(1350, clash.durationMs + 500) : clash.durationMs + 350;
+      window.setTimeout(() => {
+        if (get().activeClash?.id === clashId) {
+          set({ activeClash: null });
+        }
+      }, clearAfterMs);
+    }
+
+    return { state: nextState, clash };
+  }
+
+  async function stepCpuTurn() {
+    const store = get();
+    const current = store.game;
+    if (
+      store.screen !== 'battle' ||
+      store.dialogueQueue.length > 0 ||
+      current.winner ||
+      !current.players[current.activeRealm].isCpu
+    ) {
+      set({ cpuBusy: false });
+      return;
+    }
+
+    const action = await requestAiAction(current, get().cpuDifficulty);
+    // Guard against map reset/switch while worker was thinking
+    if (get().game !== current) {
+      set({ cpuBusy: false });
+      return;
+    }
+
+    const { state: nextState, clash } = dispatch(action, true);
+
+    if (
+      !nextState.winner &&
+      nextState.players[nextState.activeRealm].isCpu &&
+      action.type !== 'END_TURN' &&
+      get().dialogueQueue.length === 0
+    ) {
+      const delayMs = clash ? clash.durationMs + 160 : 240;
+      window.setTimeout(() => {
+        void stepCpuTurn();
+      }, delayMs);
+    } else {
+      set({ cpuBusy: false });
+    }
+  }
+
+  const initialGame = MAP_REGISTRY.border_keep.create(undefined, true);
+  const initialHero = initialGame.units.find((u) => u.heroId === 'wren');
+
+  return {
+    screen: 'realm_map',
+    activeMissionId: null,
+    firedTriggerIds: [],
+    missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+    dialogueQueue: [],
+    lastGrade: null,
+    activeProfileId: 'wren',
+    profileSummaries: {},
+    campaignProgress: { completed: {} },
+    quicksave: null,
+    toastMessage: null,
+
+    mapId: 'border_keep',
+    solariaHeroId: 'wren',
+    ironholdHeroId: 'garrick',
+    cpuDifficulty: 'captain',
+    game: initialGame,
+    selectedUnitId: null,
+    reachable: null,
+    pendingMoveTo: null,
+    unloadCargoId: null,
+    hoveredTile: null,
+    recruitBarracks: null,
+    showAuras: true,
+    sfxOn: isSfxEnabled(),
+    bgmOn: isBgmEnabled(),
+    cutsceneMode: 'player',
+    turnBanner: null,
+    cpuBusy: false,
+    fxList: [],
+    activeClash: null,
+    focusCoord: initialHero ? { x: initialHero.x, y: initialHero.y } : { x: 0, y: 0 },
+    focusSeq: 1,
+
+    hydratePersistence: async () => {
+      const pid = await loadActiveProfileId();
+      const [progress, qs, summaries] = await Promise.all([
+        loadCampaignProgress(pid),
+        loadQuicksave(pid),
+        loadAllProfileSummaries(),
+      ]);
+      set({
+        activeProfileId: pid,
+        campaignProgress: progress,
+        quicksave: qs,
+        profileSummaries: summaries,
+      });
+    },
+
+    switchProfile: async (profileId) => {
+      await saveActiveProfileId(profileId);
+      const [progress, qs, summaries] = await Promise.all([
+        loadCampaignProgress(profileId),
+        loadQuicksave(profileId),
+        loadAllProfileSummaries(),
+      ]);
+      set({
+        activeProfileId: profileId,
+        campaignProgress: progress,
+        quicksave: qs,
+        profileSummaries: summaries,
+      });
+    },
+
+    resetProfile: async (profileId) => {
+      await resetProfileSave(profileId);
+      const summaries = await loadAllProfileSummaries();
+      if (get().activeProfileId === profileId) {
+        set({
+          campaignProgress: { completed: {} },
+          quicksave: null,
+          profileSummaries: summaries,
+        });
+      } else {
+        set({ profileSummaries: summaries });
+      }
+    },
+
+    chooseCampaignBranch: async (branch) => {
+      const pid = get().activeProfileId;
+      const updated = await saveCampaignBranch(pid, branch);
+      const summaries = await loadAllProfileSummaries();
+      set({ campaignProgress: updated, profileSummaries: summaries });
+    },
+
+    startMission: (mission, heroOverride, difficultyOverride) => {
+      const chosenHero = heroOverride ?? mission.solariaHero;
+      const chosenDiff = difficultyOverride ?? mission.difficulty;
+      const nextGame = MAP_REGISTRY[mission.mapId].create(
+        Date.now() & 0x7fffffff,
+        true,
+        chosenHero,
+        mission.ironholdHero
+      );
+      const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: mission.id,
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [...mission.introDialogue],
+        lastGrade: null,
+        mapId: mission.mapId,
+        solariaHeroId: chosenHero,
+        ironholdHeroId: mission.ironholdHero,
+        cpuDifficulty: chosenDiff,
+        game: nextGame,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    returnToRealmMap: () =>
+      set({
+        screen: 'realm_map',
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        recruitBarracks: null,
+        dialogueQueue: [],
+        cpuBusy: false,
+      }),
+
+    dismissDialogue: () => {
+      set({ dialogueQueue: [] });
+      const st = get();
+      if (
+        st.screen === 'battle' &&
+        !st.game.winner &&
+        st.game.players[st.game.activeRealm].isCpu &&
+        !st.cpuBusy
+      ) {
+        set({ cpuBusy: true });
+        window.setTimeout(() => {
+          void stepCpuTurn();
+        }, 250);
+      }
+    },
+
+    quicksaveBattle: async () => {
+      const s = get();
+      const payload: QuicksaveData = {
+        savedAt: Date.now(),
+        mapId: s.mapId,
+        missionId: s.activeMissionId,
+        solariaHeroId: s.solariaHeroId,
+        ironholdHeroId: s.ironholdHeroId,
+        cpuDifficulty: s.cpuDifficulty,
+        game: s.game,
+        firedTriggerIds: s.firedTriggerIds,
+        missionStats: s.missionStats,
+      };
+      await saveQuicksave(s.activeProfileId, payload);
+      const summaries = await loadAllProfileSummaries();
+      set({ quicksave: payload, profileSummaries: summaries, toastMessage: 'Quicksave stored!' });
+      window.setTimeout(() => {
+        if (get().toastMessage === 'Quicksave stored!') {
+          set({ toastMessage: null });
+        }
+      }, 2200);
+    },
+
+    resumeQuicksave: () => {
+      const qs = get().quicksave;
+      if (!qs) return;
+      const hero = qs.game.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: qs.missionId,
+        firedTriggerIds: qs.firedTriggerIds,
+        missionStats: qs.missionStats,
+        dialogueQueue: [],
+        lastGrade: null,
+        mapId: qs.mapId,
+        solariaHeroId: qs.solariaHeroId,
+        ironholdHeroId: qs.ironholdHeroId,
+        cpuDifficulty: qs.cpuDifficulty,
+        game: qs.game,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    hoverTile: (coord) => set({ hoveredTile: coord }),
+
+    cancelSelection: () =>
+      set({
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        recruitBarracks: null,
+      }),
+
+    clickTile: (coord) => {
+      const { game, selectedUnitId, reachable, pendingMoveTo, unloadCargoId, cpuBusy } = get();
+      if (cpuBusy || game.winner || game.players[game.activeRealm].isCpu) return;
+
+      const clickedUnit = getUnitAt(game, coord.x, coord.y);
+      const clickedTile = game.tiles[coord.y][coord.x];
+
+      // 0. If choosing an unload destination tile for a cargo unit
+      if (selectedUnitId && pendingMoveTo && unloadCargoId) {
+        const transport = game.units.find((u) => u.id === selectedUnitId);
+        const cargo = transport?.cargo?.find((c) => c.id === unloadCargoId);
+        if (transport && cargo) {
+          const validTiles = getUnloadableTiles(game, transport, pendingMoveTo, cargo);
+          if (validTiles.some((t) => t.x === coord.x && t.y === coord.y)) {
+            dispatch({
+              type: 'MOVE_AND_UNLOAD',
+              unitId: transport.id,
+              to: pendingMoveTo,
+              cargoUnitId: cargo.id,
+              unloadTo: coord,
+            });
+            return;
+          }
+        }
+        set({ unloadCargoId: null });
+        return;
+      }
+
+      // 1. If we already staged a destination (`pendingMoveTo`), clicking an enemy unit or gate attacks it!
+      if (selectedUnitId && pendingMoveTo) {
+        const unit = game.units.find((u) => u.id === selectedUnitId);
+        if (unit) {
+          const attackableEnemies = getAttackableEnemyUnits(game, unit, pendingMoveTo);
+          if (clickedUnit && attackableEnemies.some((e) => e.id === clickedUnit.id)) {
+            dispatch({
+              type: 'MOVE_AND_ATTACK',
+              unitId: unit.id,
+              to: pendingMoveTo,
+              targetUnitId: clickedUnit.id,
+            });
+            return;
+          }
+          const attackableGates = getAttackableEnemyGates(game, unit, pendingMoveTo);
+          if (attackableGates.some((g) => g.x === coord.x && g.y === coord.y)) {
+            dispatch({
+              type: 'MOVE_AND_ATTACK_GATE',
+              unitId: unit.id,
+              to: pendingMoveTo,
+              gateCoord: coord,
+            });
+            return;
+          }
+          // Clicking the same staged tile again confirms Wait
+          if (coord.x === pendingMoveTo.x && coord.y === pendingMoveTo.y) {
+            dispatch({ type: 'MOVE_AND_WAIT', unitId: unit.id, to: pendingMoveTo });
+            return;
+          }
+        }
+        // Otherwise cancel staged move
+        set({ pendingMoveTo: null });
+        return;
+      }
+
+      // 2. If a unit is selected, check if clicked tile is a valid destination or direct attack target
+      if (selectedUnitId && reachable) {
+        const unit = game.units.find((u) => u.id === selectedUnitId);
+        if (unit) {
+          // Direct attack without moving if enemy is already in range from current position
+          if (clickedUnit && clickedUnit.owner !== unit.owner) {
+            const directTargets = getAttackableEnemyUnits(game, unit, unit);
+            if (directTargets.some((t) => t.id === clickedUnit.id)) {
+              dispatch({
+                type: 'MOVE_AND_ATTACK',
+                unitId: unit.id,
+                to: { x: unit.x, y: unit.y },
+                targetUnitId: clickedUnit.id,
+              });
+              return;
+            }
+          }
+          // Direct gate attack if gate is already in range from current position
+          if (clickedTile.terrain === 'gate' && clickedTile.owner !== unit.owner) {
+            const directGates = getAttackableEnemyGates(game, unit, unit);
+            if (directGates.some((g) => g.x === coord.x && g.y === coord.y)) {
+              dispatch({
+                type: 'MOVE_AND_ATTACK_GATE',
+                unitId: unit.id,
+                to: { x: unit.x, y: unit.y },
+                gateCoord: coord,
+              });
+              return;
+            }
+          }
+
+          // Board an allied transport if clicked directly while within movement range
+          if (clickedUnit && clickedUnit.owner === unit.owner && clickedUnit.id !== unit.id) {
+            const loadable = getLoadableTransports(game, unit, reachable);
+            if (loadable.some((t) => t.id === clickedUnit.id)) {
+              dispatch({
+                type: 'LOAD_INTO_TRANSPORT',
+                unitId: unit.id,
+                transportId: clickedUnit.id,
+              });
+              return;
+            }
+          }
+
+          // Clicking the selected unit's own tile: open action menu if it can capture/attack/unload in place, otherwise deselect
+          if (coord.x === unit.x && coord.y === unit.y) {
+            const enemies = getAttackableEnemyUnits(game, unit, coord);
+            const gates = getAttackableEnemyGates(game, unit, coord);
+            const canCap =
+              UNIT_DEFS[unit.type].canCapture &&
+              TERRAIN_DEFS[clickedTile.terrain].capturable &&
+              clickedTile.owner !== unit.owner;
+            const hasUnload = (unit.cargo ?? []).some(
+              (c) => getUnloadableTiles(game, unit, coord, c).length > 0
+            );
+            if (enemies.length === 0 && gates.length === 0 && !canCap && !hasUnload) {
+              set({ selectedUnitId: null, reachable: null, pendingMoveTo: null, unloadCargoId: null });
+            } else {
+              set({ pendingMoveTo: coord });
+            }
+            return;
+          }
+
+          // Clicking a reachable destination tile stages the move
+          const isDest = reachable.destinations.some(
+            (d) => d.x === coord.x && d.y === coord.y
+          );
+          if (isDest) {
+            const enemies = getAttackableEnemyUnits(game, unit, coord);
+            const gates = getAttackableEnemyGates(game, unit, coord);
+            const canCap =
+              UNIT_DEFS[unit.type].canCapture &&
+              TERRAIN_DEFS[clickedTile.terrain].capturable &&
+              clickedTile.owner !== unit.owner;
+            const hasUnload = (unit.cargo ?? []).some(
+              (c) => getUnloadableTiles(game, unit, coord, c).length > 0
+            );
+
+            // If no actions are available at destination, wait immediately for snappy feel
+            if (enemies.length === 0 && gates.length === 0 && !canCap && !hasUnload) {
+              dispatch({ type: 'MOVE_AND_WAIT', unitId: unit.id, to: coord });
+            } else {
+              set({ pendingMoveTo: coord });
+            }
+            return;
+          }
+        }
+      }
+
+      // 3. Select an unacted friendly unit
+      if (clickedUnit && clickedUnit.owner === game.activeRealm && !clickedUnit.acted) {
+        const reach = computeReachableTiles(game, clickedUnit);
+        set({
+          selectedUnitId: clickedUnit.id,
+          reachable: reach,
+          pendingMoveTo: null,
+          unloadCargoId: null,
+          recruitBarracks: null,
+        });
+        return;
+      }
+
+      // 4. Open recruitment menu if clicking an empty allied Barracks, Aerie, or Harbor
+      if (
+        !clickedUnit &&
+        TERRAIN_DEFS[clickedTile.terrain].recruitsDomain &&
+        clickedTile.owner === game.activeRealm
+      ) {
+        set({
+          selectedUnitId: null,
+          reachable: null,
+          pendingMoveTo: null,
+          unloadCargoId: null,
+          recruitBarracks: coord,
+        });
+        return;
+      }
+
+      // 5. Deselect
+      set({
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        recruitBarracks: null,
+      });
+    },
+
+    confirmWait: () => {
+      const { selectedUnitId, pendingMoveTo } = get();
+      if (!selectedUnitId || !pendingMoveTo) return;
+      dispatch({ type: 'MOVE_AND_WAIT', unitId: selectedUnitId, to: pendingMoveTo });
+    },
+
+    confirmCapture: () => {
+      const { selectedUnitId, pendingMoveTo } = get();
+      if (!selectedUnitId || !pendingMoveTo) return;
+      dispatch({ type: 'MOVE_AND_CAPTURE', unitId: selectedUnitId, to: pendingMoveTo });
+    },
+
+    confirmAttackUnit: (targetUnitId) => {
+      const { selectedUnitId, pendingMoveTo } = get();
+      if (!selectedUnitId || !pendingMoveTo) return;
+      dispatch({
+        type: 'MOVE_AND_ATTACK',
+        unitId: selectedUnitId,
+        to: pendingMoveTo,
+        targetUnitId,
+      });
+    },
+
+    confirmAttackGate: (gateCoord) => {
+      const { selectedUnitId, pendingMoveTo } = get();
+      if (!selectedUnitId || !pendingMoveTo) return;
+      dispatch({
+        type: 'MOVE_AND_ATTACK_GATE',
+        unitId: selectedUnitId,
+        to: pendingMoveTo,
+        gateCoord,
+      });
+    },
+
+    startUnloadCargo: (cargoUnitId) => set({ unloadCargoId: cargoUnitId }),
+
+    recruitUnit: (unitType) => {
+      const { recruitBarracks } = get();
+      if (!recruitBarracks) return;
+      dispatch({ type: 'RECRUIT', barracksCoord: recruitBarracks, unitType });
+    },
+
+    activateHeroPower: () => {
+      const { game, cpuBusy } = get();
+      if (cpuBusy || !canActivateHeroPower(game, game.activeRealm)) return;
+      dispatch({ type: 'ACTIVATE_HERO_POWER' });
+    },
+
+    resummonHero: () => {
+      const { game, cpuBusy } = get();
+      if (cpuBusy || !canResummonHero(game, game.activeRealm)) return;
+      dispatch({ type: 'RESUMMON_HERO' });
+    },
+
+    endTurn: () => {
+      const { game, cpuBusy } = get();
+      if (cpuBusy || game.winner) return;
+      const { state: nextState } = dispatch({ type: 'END_TURN' });
+      if (!nextState.winner && nextState.players[nextState.activeRealm].isCpu) {
+        set({ cpuBusy: true });
+        window.setTimeout(stepCpuTurn, 320);
+      }
+    },
+
+    toggleAuras: () => set((s) => ({ showAuras: !s.showAuras })),
+
+    toggleSfx: () =>
+      set((s) => {
+        const next = !s.sfxOn;
+        setSfxEnabled(next);
+        return { sfxOn: next };
+      }),
+
+    toggleBgm: () =>
+      set((s) => {
+        const next = !s.bgmOn;
+        setBgmEnabled(next);
+        return { bgmOn: next };
+      }),
+
+    cycleCutsceneMode: () =>
+      set((s) => ({
+        cutsceneMode:
+          s.cutsceneMode === 'player'
+            ? 'all'
+            : s.cutsceneMode === 'all'
+              ? 'off'
+              : 'player',
+      })),
+
+    dismissClash: () => set({ activeClash: null }),
+
+    selectMap: (mapId) => {
+      const entry = MAP_REGISTRY[mapId];
+      const nextGame = entry.create(undefined, true, entry.defaultHero, entry.defaultEnemyHero);
+      const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        mapId,
+        solariaHeroId: entry.defaultHero,
+        ironholdHeroId: entry.defaultEnemyHero,
+        game: nextGame,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    selectHero: (heroId) => {
+      const { mapId, ironholdHeroId } = get();
+      const nextGame = MAP_REGISTRY[mapId].create(undefined, true, heroId, ironholdHeroId);
+      const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        solariaHeroId: heroId,
+        game: nextGame,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    startSkirmish: ({ mapId, solariaHeroId, ironholdHeroId, cpuDifficulty }) => {
+      const nextGame = MAP_REGISTRY[mapId].create(
+        Date.now() & 0x7fffffff,
+        true,
+        solariaHeroId,
+        ironholdHeroId
+      );
+      const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: null,
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [],
+        lastGrade: null,
+        mapId,
+        solariaHeroId,
+        ironholdHeroId,
+        cpuDifficulty,
+        game: nextGame,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    resetBattle: () => {
+      const { activeMissionId, mapId, solariaHeroId, ironholdHeroId } = get();
+      const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
+      if (activeMission) {
+        get().startMission(activeMission);
+        return;
+      }
+      const nextGame = MAP_REGISTRY[mapId].create(undefined, true, solariaHeroId, ironholdHeroId);
+      const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [],
+        lastGrade: null,
+        game: nextGame,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+  };
+});

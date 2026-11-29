@@ -1,0 +1,152 @@
+import { HERO_DEFS } from '@/data/heroes';
+import { MAX_CAPTURE_POINTS, MAX_GATE_HP } from '@/data/terrain';
+import { UNIT_DEFS } from '@/data/units';
+import type { GameState, HeroId, RealmId, TerrainType, Tile, Unit, UnitTypeId } from '@/engine/types';
+
+const FULL_LEGEND: Record<string, { terrain: TerrainType; owner?: RealmId }> = {
+  '.': { terrain: 'plains' },
+  'f': { terrain: 'woods' },
+  'm': { terrain: 'mountain' },
+  '=': { terrain: 'road' },
+  '~': { terrain: 'river' },
+  'B': { terrain: 'bridge' },
+  'W': { terrain: 'sea' },
+  'R': { terrain: 'reef' },
+  '_': { terrain: 'shoal' },
+  '#': { terrain: 'wall' },
+  'g': { terrain: 'gate', owner: 'solaria' },
+  'G': { terrain: 'gate', owner: 'ironhold' },
+  'v': { terrain: 'village' },
+  'b': { terrain: 'barracks' },
+  'a': { terrain: 'aerie' },
+  'h': { terrain: 'harbor' },
+  'S': { terrain: 'citadel', owner: 'solaria' },
+  's': { terrain: 'barracks', owner: 'solaria' },
+  'A': { terrain: 'aerie', owner: 'solaria' },
+  'H': { terrain: 'harbor', owner: 'solaria' },
+  '1': { terrain: 'village', owner: 'solaria' },
+  'I': { terrain: 'citadel', owner: 'ironhold' },
+  'i': { terrain: 'barracks', owner: 'ironhold' },
+  'E': { terrain: 'aerie', owner: 'ironhold' },
+  'P': { terrain: 'harbor', owner: 'ironhold' },
+  '2': { terrain: 'village', owner: 'ironhold' },
+};
+
+export interface UnitPlacement {
+  type: UnitTypeId;
+  owner: RealmId;
+  x: number;
+  y: number;
+  heroId?: HeroId;
+}
+
+export interface GridMapBlueprint {
+  rows: string[];
+  solariaHero: HeroId;
+  ironholdHero: HeroId;
+  solariaGold?: number;
+  ironholdGold?: number;
+  introLog: string;
+  units: UnitPlacement[];
+}
+
+export function buildGridMapState(
+  bp: GridMapBlueprint,
+  seed: number,
+  cpuOpponent = true,
+  solHeroOverride?: HeroId,
+  irnHeroOverride?: HeroId
+): GameState {
+  const height = bp.rows.length;
+  const width = bp.rows[0].length;
+  const solHero = solHeroOverride ?? bp.solariaHero;
+  const irnHero = irnHeroOverride ?? bp.ironholdHero;
+
+  const tiles: Tile[][] = bp.rows.map((row, y) =>
+    row.split('').map((ch, x) => {
+      const entry = FULL_LEGEND[ch] ?? { terrain: 'plains' as TerrainType };
+      const tile: Tile = {
+        x,
+        y,
+        terrain: entry.terrain,
+        owner: entry.owner,
+      };
+      if (
+        entry.terrain === 'citadel' ||
+        entry.terrain === 'village' ||
+        entry.terrain === 'barracks' ||
+        entry.terrain === 'aerie' ||
+        entry.terrain === 'harbor'
+      ) {
+        tile.capturePoints = MAX_CAPTURE_POINTS;
+      }
+      if (entry.terrain === 'gate') {
+        tile.gateHp = MAX_GATE_HP;
+      }
+      return tile;
+    })
+  );
+
+  let seq = 1;
+  const units: Unit[] = bp.units.map((u) => {
+    const resolvedHero =
+      u.heroId !== undefined
+        ? u.owner === 'solaria'
+          ? solHero
+          : irnHero
+        : undefined;
+    const resolvedType = resolvedHero ? HERO_DEFS[resolvedHero].unitType : u.type;
+    const isTransport = UNIT_DEFS[resolvedType].transportCapacity > 0;
+    return {
+      id: resolvedHero
+        ? `${u.owner === 'solaria' ? 'sol' : 'irn'}-hero`
+        : `${u.owner === 'solaria' ? 'sol' : 'irn'}-${resolvedType}-${seq++}`,
+      type: resolvedType,
+      owner: u.owner,
+      x: u.x,
+      y: u.y,
+      hp: 100,
+      acted: false,
+      heroId: resolvedHero,
+      cargo: isTransport ? [] : undefined,
+    };
+  });
+
+  return {
+    seed,
+    rngState: seed,
+    turn: 1,
+    activeRealm: 'solaria',
+    turnOrder: ['solaria', 'ironhold'],
+    width,
+    height,
+    tiles,
+    units,
+    players: {
+      solaria: {
+        realm: 'solaria',
+        name: 'Kingdom of Solaria',
+        isCpu: false,
+        gold: bp.solariaGold ?? 6000,
+        heroId: solHero,
+        valor: 0,
+        heroPowerActive: false,
+        heroCooldown: 0,
+      },
+      ironhold: {
+        realm: 'ironhold',
+        name: 'Ironhold Empire',
+        isCpu: cpuOpponent,
+        gold: bp.ironholdGold ?? 6000,
+        heroId: irnHero,
+        valor: 0,
+        heroPowerActive: false,
+        heroCooldown: 0,
+      },
+    },
+    winner: null,
+    winReason: null,
+    nextUnitSeq: seq,
+    log: [bp.introLog],
+  };
+}

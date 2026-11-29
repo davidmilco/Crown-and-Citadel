@@ -1,0 +1,939 @@
+import { useEffect, useRef, useState } from 'react';
+import { AI_PROFILES } from '@/ai/profiles';
+import { setBgmTrack, unlockBgmAudio } from '@/audio/bgm';
+import { getMissionById } from '@/data/campaign';
+import { HERO_DEFS } from '@/data/heroes';
+import { MAP_REGISTRY } from '@/data/maps';
+import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
+import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
+import {
+  computeCombatPreview,
+  computeGateDamage,
+  displayedHp,
+  getAttackableEnemyGates,
+  getAttackableEnemyUnits,
+} from '@/engine/combat';
+import {
+  canActivateHeroPower,
+  canResummonHero,
+  isInCommandAura,
+} from '@/engine/heroes';
+import { getUnloadableTiles, getUnitAt } from '@/engine/pathfinding';
+import {
+  centerCameraOnTile,
+  clampCamera,
+  fitMapCamera,
+  screenToTile,
+  zoomCameraAtPoint,
+  type Camera,
+} from '@/renderer/camera';
+import { minimapPointToTile, renderMinimap } from '@/renderer/minimap';
+import { renderBattleCanvas } from '@/renderer/pixelRenderer';
+import { useGameStore } from '@/store/gameStore';
+import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
+import { DialogueOverlay } from '@/ui/DialogueOverlay';
+import { RealmMapScreen } from '@/ui/RealmMapScreen';
+import { RecruitModal } from '@/ui/RecruitModal';
+import { VictoryRankModal } from '@/ui/VictoryRankModal';
+import { WarRoomModal } from '@/ui/WarRoomModal';
+
+const MINI_W = 284;
+const MINI_H = 160;
+const DRAG_THRESHOLD_PX = 6;
+
+export function App() {
+  const stageWrapRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const minimapRef = useRef<HTMLCanvasElement | null>(null);
+  const viewSizeRef = useRef<{ w: number; h: number }>({ w: 816, h: 560 });
+
+  const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
+  const cameraTargetRef = useRef<Camera | null>(null);
+  const keysPressedRef = useRef<Set<string>>(new Set());
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startScreenX: number;
+    startScreenY: number;
+    startCamX: number;
+    startCamY: number;
+  }>({
+    active: false,
+    moved: false,
+    startScreenX: 0,
+    startScreenY: 0,
+    startCamX: 0,
+    startCamY: 0,
+  });
+  const miniDragRef = useRef(false);
+  const [zoomPct, setZoomPct] = useState(100);
+  const [warRoomOpen, setWarRoomOpen] = useState(false);
+
+  const {
+    screen,
+    activeMissionId,
+    dialogueQueue,
+    lastGrade,
+    activeProfileId,
+    profileSummaries,
+    campaignProgress,
+    quicksave,
+    toastMessage,
+    mapId,
+    solariaHeroId,
+    ironholdHeroId,
+    cpuDifficulty,
+    game,
+    selectedUnitId,
+    pendingMoveTo,
+    unloadCargoId,
+    hoveredTile,
+    recruitBarracks,
+    showAuras,
+    sfxOn,
+    bgmOn,
+    cutsceneMode,
+    activeClash,
+    turnBanner,
+    cpuBusy,
+    focusCoord,
+    focusSeq,
+    hydratePersistence,
+    switchProfile,
+    resetProfile,
+    chooseCampaignBranch,
+    startMission,
+    returnToRealmMap,
+    dismissDialogue,
+    quicksaveBattle,
+    resumeQuicksave,
+    clickTile,
+    hoverTile,
+    cancelSelection,
+    confirmWait,
+    confirmCapture,
+    confirmAttackUnit,
+    confirmAttackGate,
+    startUnloadCargo,
+    recruitUnit,
+    activateHeroPower,
+    resummonHero,
+    endTurn,
+    toggleAuras,
+    toggleSfx,
+    toggleBgm,
+    cycleCutsceneMode,
+    dismissClash,
+    startSkirmish,
+    resetBattle,
+  } = useGameStore();
+
+  // Hydrate IndexedDB campaign progress & quicksave on startup
+  useEffect(() => {
+    void hydratePersistence();
+  }, [hydratePersistence]);
+
+  // Unlock WebAudio BGM on first user gesture
+  useEffect(() => {
+    const unlock = () => {
+      unlockBgmAudio();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Automatically switch procedural chiptune BGM track based on screen & turn state
+  const activePowerOn = game.players[game.activeRealm].heroPowerActive;
+  useEffect(() => {
+    if (!bgmOn) {
+      setBgmTrack(null);
+      return;
+    }
+    if (screen === 'realm_map') {
+      setBgmTrack('realm_map');
+    } else if (activePowerOn) {
+      setBgmTrack('hero_power');
+    } else if (game.activeRealm === 'solaria') {
+      setBgmTrack('solaria_turn');
+    } else {
+      setBgmTrack('ironhold_turn');
+    }
+  }, [screen, game.activeRealm, activePowerOn, bgmOn]);
+
+  // Dynamically size battle canvas to fill exact available viewport height (zero page scroll)
+  useEffect(() => {
+    if (screen !== 'battle') return;
+    const wrap = stageWrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
+
+    const syncSize = () => {
+      const rect = wrap.getBoundingClientRect();
+      const w = Math.max(320, Math.floor(rect.width));
+      const h = Math.max(240, Math.floor(rect.height));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      viewSizeRef.current = { w, h };
+      const g = useGameStore.getState().game;
+      cameraRef.current = clampCamera(cameraRef.current, g.width, g.height, w, h);
+    };
+
+    syncSize();
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [screen]);
+
+  // Fit or center camera whenever entering a battle or switching maps
+  useEffect(() => {
+    if (screen !== 'battle') return;
+    const g = useGameStore.getState().game;
+    const { w, h } = viewSizeRef.current;
+    const isLargeMap = g.width * 48 > w || g.height * 48 > h;
+    if (isLargeMap) {
+      const hero =
+        g.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined) ?? {
+          x: 2,
+          y: Math.floor(g.height / 2),
+        };
+      cameraRef.current = centerCameraOnTile(
+        { x: 0, y: 0, zoom: 0.9 },
+        hero,
+        g.width,
+        g.height,
+        w,
+        h
+      );
+    } else {
+      cameraRef.current = fitMapCamera(g.width, g.height, w, h);
+    }
+    cameraTargetRef.current = null;
+    setZoomPct(Math.round(cameraRef.current.zoom * 100));
+  }, [screen, mapId, activeMissionId]);
+
+  // Smoothly glide camera to focusCoord (CPU actions / battle events)
+  useEffect(() => {
+    if (screen !== 'battle' || !focusCoord) return;
+    const g = useGameStore.getState().game;
+    const { w, h } = viewSizeRef.current;
+    cameraTargetRef.current = centerCameraOnTile(
+      cameraRef.current,
+      focusCoord,
+      g.width,
+      g.height,
+      w,
+      h
+    );
+  }, [screen, focusCoord, focusSeq]);
+
+  // 60fps animation loop when on battle screen
+  useEffect(() => {
+    if (screen !== 'battle') return;
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const loop = (timeMs: number) => {
+      const dt = Math.min(0.05, (timeMs - lastTime) / 1000);
+      lastTime = timeMs;
+
+      const store = useGameStore.getState();
+      const { w: vw, h: vh } = viewSizeRef.current;
+      const keys = keysPressedRef.current;
+
+      let dx = 0;
+      let dy = 0;
+      if (store.dialogueQueue.length === 0) {
+        if (keys.has('arrowleft') || keys.has('a')) dx -= 1;
+        if (keys.has('arrowright') || keys.has('d')) dx += 1;
+        if (keys.has('arrowup') || keys.has('w')) dy -= 1;
+        if (keys.has('arrowdown') || keys.has('s')) dy += 1;
+      }
+
+      if (dx !== 0 || dy !== 0) {
+        cameraTargetRef.current = null;
+        const panSpeed = (460 / cameraRef.current.zoom) * dt;
+        cameraRef.current = clampCamera(
+          {
+            ...cameraRef.current,
+            x: cameraRef.current.x + dx * panSpeed,
+            y: cameraRef.current.y + dy * panSpeed,
+          },
+          store.game.width,
+          store.game.height,
+          vw,
+          vh
+        );
+      } else if (cameraTargetRef.current) {
+        const tgt = cameraTargetRef.current;
+        const alpha = 1 - Math.exp(-10 * dt);
+        const nx = cameraRef.current.x + (tgt.x - cameraRef.current.x) * alpha;
+        const ny = cameraRef.current.y + (tgt.y - cameraRef.current.y) * alpha;
+        if (Math.hypot(tgt.x - nx, tgt.y - ny) < 0.8) {
+          cameraRef.current = { ...cameraRef.current, x: tgt.x, y: tgt.y };
+          cameraTargetRef.current = null;
+        } else {
+          cameraRef.current = { ...cameraRef.current, x: nx, y: ny };
+        }
+      }
+
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          renderBattleCanvas(ctx, {
+            game: store.game,
+            camera: cameraRef.current,
+            viewWidth: vw,
+            viewHeight: vh,
+            selectedUnitId: store.selectedUnitId,
+            reachable: store.reachable,
+            pendingMoveTo: store.pendingMoveTo,
+            unloadCargoId: store.unloadCargoId,
+            hoveredTile: store.hoveredTile,
+            showAuras: store.showAuras,
+            fxList: store.fxList,
+            activeClash: store.activeClash,
+            timeMs,
+            dtSec: dt,
+          });
+        }
+      }
+
+      const mini = minimapRef.current;
+      if (mini) {
+        const mctx = mini.getContext('2d');
+        if (mctx) {
+          renderMinimap(
+            mctx,
+            store.game,
+            cameraRef.current,
+            vw,
+            vh,
+            MINI_W,
+            MINI_H
+          );
+        }
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [screen]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    if (screen !== 'battle') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (useGameStore.getState().dialogueQueue.length > 0) return;
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
+        keysPressedRef.current.add(k);
+        if (k.startsWith('arrow')) e.preventDefault();
+      }
+      if (e.key === 'Escape') cancelSelection();
+      if (e.key === 'Enter' && pendingMoveTo) confirmWait();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysPressedRef.current.delete(e.key.toLowerCase());
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [screen, cancelSelection, confirmWait, pendingMoveTo]);
+
+  // --- SCREEN 1: CAMPAIGN REALM MAP HUB ---
+  if (screen === 'realm_map') {
+    return (
+      <>
+        <RealmMapScreen
+          activeProfileId={activeProfileId}
+          profileSummaries={profileSummaries}
+          progress={campaignProgress}
+          quicksave={quicksave}
+          onSwitchProfile={(pid) => void switchProfile(pid)}
+          onResetProfile={(pid) => void resetProfile(pid)}
+          onReloadSaves={() => void hydratePersistence()}
+          onStartMission={startMission}
+          onQuickLaunchMap={(mid) => {
+            const entry = MAP_REGISTRY[mid];
+            startSkirmish({
+              mapId: mid,
+              solariaHeroId: entry.defaultHero,
+              ironholdHeroId: entry.defaultEnemyHero,
+              cpuDifficulty,
+            });
+          }}
+          onResumeQuicksave={resumeQuicksave}
+          onChooseBranch={(b) => void chooseCampaignBranch(b)}
+          onOpenWarRoom={() => setWarRoomOpen(true)}
+          bgmOn={bgmOn}
+          onToggleBgm={toggleBgm}
+        />
+        {warRoomOpen && (
+          <WarRoomModal
+            initialMapId={mapId}
+            initialSolariaHero={solariaHeroId}
+            initialIronholdHero={ironholdHeroId}
+            initialDifficulty={cpuDifficulty}
+            onLaunch={startSkirmish}
+            onClose={() => setWarRoomOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  // --- SCREEN 2: CLEAN BATTLE SCREEN ---
+  function getCanvasCoords(e: React.MouseEvent<HTMLCanvasElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const { w, h } = viewSizeRef.current;
+    const scaleX = w / rect.width;
+    const scaleY = h / rect.height;
+    return {
+      sx: (e.clientX - rect.left) * scaleX,
+      sy: (e.clientY - rect.top) * scaleY,
+    };
+  }
+
+  function handleCanvasMouseDown(e: React.MouseEvent<HTMLCanvasElement>) {
+    if (dialogueQueue.length > 0) return;
+    const { sx, sy } = getCanvasCoords(e);
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startScreenX: sx,
+      startScreenY: sy,
+      startCamX: cameraRef.current.x,
+      startCamY: cameraRef.current.y,
+    };
+  }
+
+  function handleCanvasMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
+    const { sx, sy } = getCanvasCoords(e);
+    const { w, h } = viewSizeRef.current;
+    const drag = dragRef.current;
+
+    if (drag.active) {
+      const dist = Math.hypot(sx - drag.startScreenX, sy - drag.startScreenY);
+      if (dist > DRAG_THRESHOLD_PX) drag.moved = true;
+      if (drag.moved) {
+        cameraTargetRef.current = null;
+        const dxWorld = (sx - drag.startScreenX) / cameraRef.current.zoom;
+        const dyWorld = (sy - drag.startScreenY) / cameraRef.current.zoom;
+        cameraRef.current = clampCamera(
+          {
+            ...cameraRef.current,
+            x: drag.startCamX - dxWorld,
+            y: drag.startCamY - dyWorld,
+          },
+          game.width,
+          game.height,
+          w,
+          h
+        );
+        return;
+      }
+    }
+
+    hoverTile(screenToTile(sx, sy, cameraRef.current, game.width, game.height));
+  }
+
+  function handleCanvasMouseUp(e: React.MouseEvent<HTMLCanvasElement>) {
+    const { sx, sy } = getCanvasCoords(e);
+    const wasDrag = dragRef.current.moved;
+    dragRef.current.active = false;
+    dragRef.current.moved = false;
+
+    if (!wasDrag && e.button === 0 && dialogueQueue.length === 0) {
+      const tile = screenToTile(sx, sy, cameraRef.current, game.width, game.height);
+      if (tile) clickTile(tile);
+    }
+  }
+
+  function handleCanvasWheel(e: React.WheelEvent<HTMLCanvasElement>) {
+    e.preventDefault();
+    cameraTargetRef.current = null;
+    const { sx, sy } = getCanvasCoords(e);
+    const { w, h } = viewSizeRef.current;
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    cameraRef.current = zoomCameraAtPoint(
+      cameraRef.current,
+      cameraRef.current.zoom * factor,
+      sx,
+      sy,
+      game.width,
+      game.height,
+      w,
+      h
+    );
+    setZoomPct(Math.round(cameraRef.current.zoom * 100));
+  }
+
+  function adjustZoom(delta: number) {
+    const { w, h } = viewSizeRef.current;
+    cameraRef.current = zoomCameraAtPoint(
+      cameraRef.current,
+      cameraRef.current.zoom + delta,
+      w / 2,
+      h / 2,
+      game.width,
+      game.height,
+      w,
+      h
+    );
+    setZoomPct(Math.round(cameraRef.current.zoom * 100));
+  }
+
+  function fitToScreen() {
+    cameraTargetRef.current = null;
+    const { w, h } = viewSizeRef.current;
+    cameraRef.current = fitMapCamera(game.width, game.height, w, h);
+    setZoomPct(Math.round(cameraRef.current.zoom * 100));
+  }
+
+  function panViaMinimap(e: React.MouseEvent<HTMLCanvasElement>) {
+    cameraTargetRef.current = null;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const { w, h } = viewSizeRef.current;
+    const mx = ((e.clientX - rect.left) / rect.width) * MINI_W;
+    const my = ((e.clientY - rect.top) / rect.height) * MINI_H;
+    const tile = minimapPointToTile(mx, my, MINI_W, MINI_H, game.width, game.height);
+    cameraRef.current = centerCameraOnTile(
+      cameraRef.current,
+      tile,
+      game.width,
+      game.height,
+      w,
+      h
+    );
+  }
+
+  const solaria = game.players.solaria;
+  const ironhold = game.players.ironhold;
+  const solHeroDef = HERO_DEFS[solaria.heroId];
+  const currentMap = MAP_REGISTRY[mapId];
+  const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
+  const canPopPower =
+    !cpuBusy &&
+    dialogueQueue.length === 0 &&
+    game.activeRealm === 'solaria' &&
+    canActivateHeroPower(game, 'solaria');
+  const canResummon =
+    !cpuBusy &&
+    dialogueQueue.length === 0 &&
+    game.activeRealm === 'solaria' &&
+    canResummonHero(game, 'solaria');
+
+  const selectedUnit = selectedUnitId
+    ? game.units.find((u) => u.id === selectedUnitId) ?? null
+    : null;
+
+  const stagedEnemies =
+    selectedUnit && pendingMoveTo
+      ? getAttackableEnemyUnits(game, selectedUnit, pendingMoveTo)
+      : [];
+  const stagedGates =
+    selectedUnit && pendingMoveTo
+      ? getAttackableEnemyGates(game, selectedUnit, pendingMoveTo)
+      : [];
+  const canStagedCapture = Boolean(
+    selectedUnit &&
+      pendingMoveTo &&
+      UNIT_DEFS[selectedUnit.type].canCapture &&
+      TERRAIN_DEFS[game.tiles[pendingMoveTo.y][pendingMoveTo.x].terrain].capturable &&
+      game.tiles[pendingMoveTo.y][pendingMoveTo.x].owner !== selectedUnit.owner
+  );
+
+  const recruitTile = recruitBarracks
+    ? game.tiles[recruitBarracks.y][recruitBarracks.x]
+    : null;
+  const recruitDomain = recruitTile
+    ? TERRAIN_DEFS[recruitTile.terrain].recruitsDomain
+    : null;
+  const recruitOptions = recruitDomain ? RECRUITABLE_BY_DOMAIN[recruitDomain] : [];
+
+  const stagedUnloadables =
+    selectedUnit && pendingMoveTo && selectedUnit.cargo
+      ? selectedUnit.cargo.filter(
+          (c) => getUnloadableTiles(game, selectedUnit, pendingMoveTo, c).length > 0
+        )
+      : [];
+
+  const hoveredUnit = hoveredTile ? getUnitAt(game, hoveredTile.x, hoveredTile.y) : undefined;
+  const previewFrom = pendingMoveTo ?? (selectedUnit ? { x: selectedUnit.x, y: selectedUnit.y } : null);
+  const combatPreview =
+    selectedUnit &&
+    previewFrom &&
+    hoveredUnit &&
+    hoveredUnit.owner !== selectedUnit.owner &&
+    getAttackableEnemyUnits(game, selectedUnit, previewFrom).some((u) => u.id === hoveredUnit.id)
+      ? computeCombatPreview(game, selectedUnit, previewFrom, hoveredUnit)
+      : null;
+
+  const inspectCoord =
+    hoveredTile ?? pendingMoveTo ?? (selectedUnit ? { x: selectedUnit.x, y: selectedUnit.y } : null);
+  const inspectTile = inspectCoord ? game.tiles[inspectCoord.y][inspectCoord.x] : null;
+  const inspectUnit = inspectCoord ? getUnitAt(game, inspectCoord.x, inspectCoord.y) : undefined;
+
+  return (
+    <div className="app-shell">
+      <header className="top-bar">
+        <div className="battle-nav">
+          <button className="btn ghost" onClick={returnToRealmMap}>
+            ← Realm Map
+          </button>
+          <div className="brand">
+            <h1>{activeMission ? `Mission ${activeMission.number}: ${activeMission.title}` : currentMap.name}</h1>
+            <span className="subtitle">
+              {AI_PROFILES[cpuDifficulty].name} CPU • {currentMap.sizeLabel}
+            </span>
+          </div>
+        </div>
+
+        <div className="turn-badge">
+          <span className={`realm-dot ${game.activeRealm}`} />
+          <strong>Turn {game.turn}</strong>
+          <span>•</span>
+          <span>{game.players[game.activeRealm].name}</span>
+          {cpuBusy && <span className="cpu-tag">CPU Thinking…</span>}
+        </div>
+
+        <div className="realm-stats">
+          <div className="stat-pill solaria">
+            <span className="label">Solaria</span>
+            <strong>{solaria.gold.toLocaleString()}G</strong>
+            <div className="valor-wrap" title={`${solHeroDef.name} Valor: ${solaria.valor}/100`}>
+              <div className="valor-fill" style={{ width: `${solaria.valor}%` }} />
+            </div>
+          </div>
+          <div className="stat-pill ironhold">
+            <span className="label">Ironhold</span>
+            <strong>{ironhold.gold.toLocaleString()}G</strong>
+            <div className="valor-wrap" title={`Enemy Valor: ${ironhold.valor}/100`}>
+              <div className="valor-fill enemy" style={{ width: `${ironhold.valor}%` }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="top-actions">
+          <button
+            className={`btn power ${canPopPower ? 'ready' : ''}`}
+            disabled={!canPopPower}
+            onClick={activateHeroPower}
+            title={solHeroDef.powerDescription}
+          >
+            ★ {solHeroDef.powerName} ({solaria.valor}%)
+          </button>
+          {canResummon && (
+            <button className="btn gold" onClick={resummonHero}>
+              Summon {solHeroDef.name} (-{solHeroDef.resummonCost}G)
+            </button>
+          )}
+          <button className="btn ghost" onClick={toggleAuras}>
+            Auras: {showAuras ? 'ON' : 'OFF'}
+          </button>
+          <button className="btn ghost" onClick={toggleSfx}>
+            SFX: {sfxOn ? 'ON' : 'OFF'}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={toggleBgm}
+            title="Toggle 16-bit procedural background music"
+          >
+            🎵 {bgmOn ? 'Music' : 'Muted'}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={cycleCutsceneMode}
+            title="Toggle split-screen combat cutscenes (Player / All / Off)"
+          >
+            🎬 {cutsceneMode === 'player' ? 'Cutscenes: You' : cutsceneMode === 'all' ? 'Cutscenes: All' : 'Cutscenes: Off'}
+          </button>
+          <button
+            className="btn ghost"
+            disabled={cpuBusy || Boolean(game.winner)}
+            onClick={() => void quicksaveBattle()}
+            title="Save mid-battle progress locally in IndexedDB"
+          >
+            💾 {toastMessage ?? 'Save'}
+          </button>
+          <button
+            className="btn primary"
+            disabled={cpuBusy || dialogueQueue.length > 0 || Boolean(game.winner)}
+            onClick={endTurn}
+          >
+            End Turn
+          </button>
+        </div>
+      </header>
+
+      <main className="battle-layout">
+        <section className="canvas-stage">
+          <div className="camera-bar">
+            <span className="camera-label">
+              {activeMission ? activeMission.objective.summary : `${currentMap.name} (${currentMap.sizeLabel})`}
+            </span>
+            <div className="camera-controls">
+              <button className="btn-cam" onClick={() => adjustZoom(-0.15)} title="Zoom Out">
+                −
+              </button>
+              <span className="zoom-readout">{zoomPct}%</span>
+              <button className="btn-cam" onClick={() => adjustZoom(0.15)} title="Zoom In">
+                +
+              </button>
+              <button className="btn-cam" onClick={fitToScreen} title="Fit Whole Map">
+                Fit
+              </button>
+            </div>
+          </div>
+
+          <div className="canvas-viewport-wrap" ref={stageWrapRef}>
+            <canvas
+              ref={canvasRef}
+              width={816}
+              height={560}
+              className="battle-canvas"
+              onMouseDown={handleCanvasMouseDown}
+              onMouseMove={handleCanvasMouseMove}
+              onMouseUp={handleCanvasMouseUp}
+              onMouseLeave={() => {
+                dragRef.current.active = false;
+                hoverTile(null);
+              }}
+              onWheel={handleCanvasWheel}
+              onContextMenu={(e) => e.preventDefault()}
+            />
+          </div>
+
+          <div className="canvas-hint">
+            Drag or WASD/Arrows to pan • Wheel to zoom • Click allied Barracks, Aeries, or Harbors to recruit
+          </div>
+
+          {turnBanner && dialogueQueue.length === 0 && !game.winner && (
+            <div key={turnBanner.id} className={`turn-ribbon ${turnBanner.realm}`}>
+              <span className="ribbon-crest">
+                {turnBanner.realm === 'solaria' ? '☀' : '⚔'}
+              </span>
+              <span>{turnBanner.text}</span>
+            </div>
+          )}
+
+          {activeClash &&
+            dialogueQueue.length === 0 &&
+            (cutsceneMode === 'all' ||
+              (cutsceneMode === 'player' && activeClash.attackerOwner === 'solaria')) && (
+              <CombatCutsceneOverlay clash={activeClash} onDismiss={dismissClash} />
+            )}
+
+          {dialogueQueue.length > 0 && (
+            <DialogueOverlay lines={dialogueQueue} onComplete={dismissDialogue} />
+          )}
+
+          {recruitBarracks && recruitTile && recruitDomain && dialogueQueue.length === 0 && !game.winner && (
+            <RecruitModal
+              buildingName={TERRAIN_DEFS[recruitTile.terrain].name}
+              gold={solaria.gold}
+              owner="solaria"
+              options={recruitOptions}
+              onRecruit={recruitUnit}
+              onClose={cancelSelection}
+            />
+          )}
+
+          {game.winner && dialogueQueue.length === 0 && (
+            <VictoryRankModal
+              winner={game.winner}
+              winReason={game.winReason}
+              missionTitle={
+                activeMission ? `Mission ${activeMission.number}: ${activeMission.title}` : currentMap.name
+              }
+              grade={lastGrade}
+              onReturnToMap={returnToRealmMap}
+              onReplay={resetBattle}
+            />
+          )}
+        </section>
+
+        <aside className="sidebar">
+          {/* Interactive Minimap */}
+          <div className="panel minimap-panel">
+            <div className="panel-head">
+              <h3>Tactical Minimap</h3>
+              <span className="muted small">Click / drag to jump</span>
+            </div>
+            <canvas
+              ref={minimapRef}
+              width={MINI_W}
+              height={MINI_H}
+              className="minimap-canvas"
+              onMouseDown={(e) => {
+                miniDragRef.current = true;
+                panViaMinimap(e);
+              }}
+              onMouseMove={(e) => {
+                if (miniDragRef.current) panViaMinimap(e);
+              }}
+              onMouseUp={() => {
+                miniDragRef.current = false;
+              }}
+              onMouseLeave={() => {
+                miniDragRef.current = false;
+              }}
+            />
+          </div>
+
+          {/* Action Menu when a move is staged */}
+          {selectedUnit && pendingMoveTo && (
+            <div className="panel action-panel">
+              <h3>{UNIT_DEFS[selectedUnit.type].name} Orders</h3>
+              <div className="action-buttons">
+                {canStagedCapture && (
+                  <button className="btn gold" onClick={confirmCapture}>
+                    ⚑ Capture Property
+                  </button>
+                )}
+                {stagedEnemies.map((enemy) => {
+                  const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
+                  return (
+                    <button
+                      key={enemy.id}
+                      className="btn danger"
+                      onClick={() => confirmAttackUnit(enemy.id)}
+                    >
+                      ⚔ Attack {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected} dmg)
+                    </button>
+                  );
+                })}
+                {stagedGates.map((g) => {
+                  const dmg = computeGateDamage(game, selectedUnit, pendingMoveTo);
+                  return (
+                    <button
+                      key={`${g.x},${g.y}`}
+                      className="btn danger"
+                      onClick={() => confirmAttackGate(g)}
+                    >
+                      ⛏ Breach Castle Gate (-{dmg} HP)
+                    </button>
+                  );
+                })}
+                {stagedUnloadables.map((cargo) => (
+                  <button
+                    key={cargo.id}
+                    className={`btn gold ${unloadCargoId === cargo.id ? 'ready' : ''}`}
+                    onClick={() => startUnloadCargo(cargo.id)}
+                  >
+                    ⬇ Unload {UNIT_DEFS[cargo.type].name}
+                    {unloadCargoId === cargo.id ? ' (Click green tile)' : ''}
+                  </button>
+                ))}
+                <button className="btn primary" onClick={confirmWait}>
+                  ✓ Wait Here
+                </button>
+                <button className="btn ghost" onClick={cancelSelection}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Live Combat Preview */}
+          {combatPreview && selectedUnit && hoveredUnit && (
+            <div className="panel preview-panel">
+              <h3>Combat Preview</h3>
+              <div className="preview-grid">
+                <div>
+                  <span className="muted">Your Attack</span>
+                  <strong className="dmg-out">
+                    {combatPreview.attackerDamageExpected} dmg
+                  </strong>
+                  <small>
+                    ({combatPreview.attackerDamageMin}–{combatPreview.attackerDamageMax})
+                    {combatPreview.attackerInAura ? ' ★Aura' : ''}
+                  </small>
+                </div>
+                <div>
+                  <span className="muted">Counter</span>
+                  <strong className="dmg-in">
+                    {combatPreview.canCounter
+                      ? `${combatPreview.counterDamageExpected} dmg`
+                      : 'None'}
+                  </strong>
+                  {combatPreview.canCounter && (
+                    <small>
+                      ({combatPreview.counterDamageMin}–{combatPreview.counterDamageMax})
+                    </small>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Tile & Unit Inspector */}
+          <div className="panel inspector-panel">
+            <h3>Battlefield Inspector</h3>
+            {inspectTile ? (
+              <div className="inspect-body">
+                <div className="inspect-row">
+                  <strong>{TERRAIN_DEFS[inspectTile.terrain].name}</strong>
+                  <span>{'★'.repeat(TERRAIN_DEFS[inspectTile.terrain].defenseStars) || '0★'}</span>
+                </div>
+                <p className="muted small">{TERRAIN_DEFS[inspectTile.terrain].description}</p>
+                {inspectTile.terrain === 'gate' && (
+                  <p className="gate-hp">
+                    Gate Integrity: <strong>{inspectTile.gateHp ?? MAX_GATE_HP}/{MAX_GATE_HP}</strong>
+                  </p>
+                )}
+                {inspectUnit && (
+                  <div className="unit-inspect">
+                    <div className="inspect-row">
+                      <strong>
+                        {inspectUnit.heroId
+                          ? `★ ${HERO_DEFS[inspectUnit.heroId].name}`
+                          : UNIT_DEFS[inspectUnit.type].name}
+                      </strong>
+                      <span>HP {displayedHp(inspectUnit.hp)}/10 ({inspectUnit.hp})</span>
+                    </div>
+                    <p className="muted small">{UNIT_DEFS[inspectUnit.type].description}</p>
+                    {inspectUnit.cargo && inspectUnit.cargo.length > 0 && (
+                      <p className="gate-hp">
+                        Carrying:{' '}
+                        <strong>
+                          {inspectUnit.cargo.map((c) => UNIT_DEFS[c.type].name).join(', ')}
+                        </strong>
+                      </p>
+                    )}
+                    {isInCommandAura(game, inspectUnit.owner, inspectUnit) && (
+                      <span className="aura-chip">★ Inside Command Aura</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="muted small">Hover any tile or unit to inspect stats &amp; terrain cover.</p>
+            )}
+          </div>
+
+          {/* Battle Log */}
+          <div className="panel log-panel">
+            <h3>Chronicle</h3>
+            <ul className="log-list">
+              {[...game.log].reverse().slice(0, 8).map((entry, idx) => (
+                <li key={idx}>{entry}</li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+      </main>
+    </div>
+  );
+}
