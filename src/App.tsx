@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { AI_PROFILES } from '@/ai/profiles';
-import { setBgmTrack, unlockBgmAudio } from '@/audio/bgm';
+import {
+  BATTLE_TRACKS,
+  setBgmTrack,
+  TRACK_TITLES,
+  unlockBgmAudio,
+  type BgmTrack,
+} from '@/audio/bgm';
+import { getBiomeForMap } from '@/renderer/biomes';
 import { getMissionById } from '@/data/campaign';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY } from '@/data/maps';
@@ -91,6 +98,8 @@ export function App() {
   const [codexOpen, setCodexOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
+  const [customBattleTrackIdx, setCustomBattleTrackIdx] = useState<number | null>(null);
 
   const {
     screen,
@@ -173,8 +182,17 @@ export function App() {
     };
   }, []);
 
-  // Automatically switch procedural chiptune BGM track based on screen & turn state
+  // Reset manual track override when switching maps
+  useEffect(() => {
+    setCustomBattleTrackIdx(null);
+  }, [mapId]);
+
+  // Automatically switch warm procedural fantasy BGM track based on screen, map biome & turn state
   const activePowerOn = game.players[game.activeRealm].heroPowerActive;
+  const biomeTrack: BgmTrack = `battle_${getBiomeForMap(mapId).id}`;
+  const currentBattleTrack: BgmTrack =
+    customBattleTrackIdx !== null ? BATTLE_TRACKS[customBattleTrackIdx] : biomeTrack;
+
   useEffect(() => {
     if (!bgmOn) {
       setBgmTrack(null);
@@ -185,11 +203,19 @@ export function App() {
     } else if (activePowerOn) {
       setBgmTrack('hero_power');
     } else if (game.activeRealm === 'solaria') {
-      setBgmTrack('solaria_turn');
+      setBgmTrack(currentBattleTrack);
     } else {
       setBgmTrack('ironhold_turn');
     }
-  }, [screen, game.activeRealm, activePowerOn, bgmOn]);
+  }, [screen, game.activeRealm, activePowerOn, bgmOn, currentBattleTrack]);
+
+  function cycleBattleSong() {
+    const curIdx =
+      customBattleTrackIdx !== null
+        ? customBattleTrackIdx
+        : Math.max(0, BATTLE_TRACKS.indexOf(biomeTrack));
+    setCustomBattleTrackIdx((curIdx + 1) % BATTLE_TRACKS.length);
+  }
 
   // Dynamically size battle canvas to fill exact available viewport height (zero page scroll)
   useEffect(() => {
@@ -810,10 +836,19 @@ export function App() {
           <button
             className="btn ghost desktop-only"
             onClick={toggleBgm}
-            title="Toggle 16-bit procedural background music"
+            title={`Toggle background music (Now playing: ${TRACK_TITLES[currentBattleTrack]})`}
           >
-            🎵 {bgmOn ? 'Music' : 'Muted'}
+            🎵 {bgmOn ? TRACK_TITLES[currentBattleTrack] : 'Muted'}
           </button>
+          {bgmOn && (
+            <button
+              className="btn ghost desktop-only"
+              onClick={cycleBattleSong}
+              title="Switch to next battle song"
+            >
+              ⏭
+            </button>
+          )}
           <button
             className="btn ghost desktop-only"
             onClick={cycleCutsceneMode}
@@ -852,7 +887,10 @@ export function App() {
           <button
             className="btn primary"
             disabled={cpuBusy || dialogueQueue.length > 0 || Boolean(game.winner)}
-            onClick={endTurn}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setConfirmEndTurnOpen(true);
+            }}
           >
             End Turn
           </button>
@@ -882,7 +920,10 @@ export function App() {
               🔊 SFX: {sfxOn ? 'ON' : 'OFF'}
             </button>
             <button className="btn ghost" onClick={toggleBgm}>
-              🎵 Music: {bgmOn ? 'ON' : 'OFF'}
+              🎵 {bgmOn ? TRACK_TITLES[currentBattleTrack] : 'Muted'}
+            </button>
+            <button className="btn ghost" onClick={cycleBattleSong}>
+              ⏭ Next Song
             </button>
             <button className="btn ghost" onClick={cycleCutsceneMode}>
               🎬 Cutscenes: {cutsceneMode}
@@ -1045,6 +1086,57 @@ export function App() {
           )}
 
           {codexOpen && <CodexModal onClose={() => setCodexOpen(false)} />}
+
+          {confirmEndTurnOpen && !game.winner && (
+            <div
+              className="modal-backdrop"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setConfirmEndTurnOpen(false);
+              }}
+            >
+              <div className="confirm-modal" role="dialog" aria-label="Confirm End Turn">
+                <h3>End Turn {game.turn}?</h3>
+                {(() => {
+                  const unacted = game.units.filter(
+                    (u) => u.owner === game.activeRealm && !u.acted
+                  ).length;
+                  return (
+                    <div className="confirm-hints">
+                      {unacted > 0 ? (
+                        <p className="confirm-warn">
+                          ⚠ You still have <strong>{unacted}</strong> {unacted === 1 ? 'unit' : 'units'} that can act this turn.
+                        </p>
+                      ) : (
+                        <p className="confirm-ok">✓ All your units have acted this turn.</p>
+                      )}
+                      {canPopPower && (
+                        <p className="confirm-warn">
+                          ★ <strong>{activeHeroDef.powerName}</strong> is charged and ready!
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+                <div className="confirm-actions">
+                  <button
+                    className="btn ghost"
+                    onClick={() => setConfirmEndTurnOpen(false)}
+                  >
+                    Keep Playing
+                  </button>
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      setConfirmEndTurnOpen(false);
+                      endTurn();
+                    }}
+                  >
+                    ✓ Yes, End Turn
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {game.winner && dialogueQueue.length === 0 && (
             <VictoryRankModal

@@ -2119,3 +2119,46 @@ body {
     height: 72px;
   }
 }
+
+.confirm-modal {
+  width: min(380px, 92vw);
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  border: 2px solid #475569;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 20px 50px rgba(2, 6, 23, 0.85);
+}
+
+.confirm-modal h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #facc15;
+}
+
+.confirm-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confirm-warn {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #fde047;
+}
+
+.confirm-ok {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #86efac;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
