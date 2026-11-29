@@ -90,6 +90,7 @@ export function App() {
   const [warRoomOpen, setWarRoomOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const {
     screen,
@@ -319,6 +320,7 @@ export function App() {
             viewWidth: vw,
             viewHeight: vh,
             selectedUnitId: store.selectedUnitId,
+            inspectedEnemyId: store.inspectedEnemyId,
             reachable: store.reachable,
             pendingMoveTo: store.pendingMoveTo,
             unloadCargoId: store.unloadCargoId,
@@ -727,14 +729,14 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <header className="top-bar">
+      <header className="top-bar battle-top-bar">
         <div className="battle-nav">
-          <button className="btn ghost" onClick={returnToRealmMap}>
-            ← Realm Map
+          <button className="btn ghost" onClick={returnToRealmMap} title="Return to Realm Map">
+            ← <span className="desktop-only">Realm Map</span>
           </button>
           <div className="brand">
-            <h1>{activeMission ? `Mission ${activeMission.number}: ${activeMission.title}` : currentMap.name}</h1>
-            <span className="subtitle">
+            <h1>{activeMission ? `M${activeMission.number}: ${activeMission.title}` : currentMap.name}</h1>
+            <span className="subtitle desktop-only">
               {isHotseatMatch ? '👥 2P Pass & Play' : `${AI_PROFILES[cpuDifficulty].name} CPU`} • {currentMap.sizeLabel}
             </span>
           </div>
@@ -743,23 +745,23 @@ export function App() {
         <div className="turn-badge">
           <span className={`realm-dot ${game.activeRealm}`} />
           <strong>Turn {game.turn}</strong>
-          <span>•</span>
-          <span>{game.players[game.activeRealm].name}</span>
-          {cpuBusy && <span className="cpu-tag">CPU Thinking…</span>}
+          <span className="desktop-only">•</span>
+          <span className="desktop-only">{game.players[game.activeRealm].name}</span>
+          {cpuBusy && <span className="cpu-tag">CPU…</span>}
         </div>
 
         <div className="realm-stats">
           <div className="stat-pill solaria">
-            <span className="label">Solaria</span>
+            <span className="label desktop-only">Solaria</span>
             <strong>{solaria.gold.toLocaleString()}G</strong>
-            <div className="valor-wrap" title={`${solHeroDef.name} Valor: ${solaria.valor}/100`}>
+            <div className="valor-wrap desktop-only" title={`${solHeroDef.name} Valor: ${solaria.valor}/100`}>
               <div className="valor-fill" style={{ width: `${solaria.valor}%` }} />
             </div>
           </div>
           <div className="stat-pill ironhold">
-            <span className="label">Ironhold</span>
+            <span className="label desktop-only">Ironhold</span>
             <strong>{ironhold.gold.toLocaleString()}G</strong>
-            <div className="valor-wrap" title={`${irnHeroDef.name} Valor: ${ironhold.valor}/100`}>
+            <div className="valor-wrap desktop-only" title={`${irnHeroDef.name} Valor: ${ironhold.valor}/100`}>
               <div className="valor-fill enemy" style={{ width: `${ironhold.valor}%` }} />
             </div>
           </div>
@@ -772,11 +774,11 @@ export function App() {
             onClick={activateHeroPower}
             title={activeHeroDef.powerDescription}
           >
-            ★ {activeHeroDef.powerName} ({activePlayer.valor}%)
+            ★ <span className="desktop-only">{activeHeroDef.powerName}</span> ({activePlayer.valor}%)
           </button>
           {canResummon && (
             <button className="btn gold" onClick={resummonHero}>
-              Summon {activeHeroDef.name} (-{activeHeroDef.resummonCost}G)
+              Summon {activeHeroDef.name}
             </button>
           )}
           {undoSnapshot && (
@@ -786,46 +788,66 @@ export function App() {
               onClick={undoLastMove}
               title="Undo last non-combat move (Ctrl+Z)"
             >
-              ↩ Undo
+              ↩ <span className="desktop-only">Undo</span>
             </button>
           )}
           <button
-            className={`btn ghost ${showDangerZone ? 'danger-active' : ''}`}
+            className={`btn ghost desktop-only ${showDangerZone ? 'danger-active' : ''}`}
             onClick={toggleDangerZone}
             title="Highlight every tile enemy units can attack next turn"
           >
             ⚠ Danger
           </button>
-          <button className="btn ghost" onClick={toggleAuras}>
+          <button className="btn ghost desktop-only" onClick={toggleAuras}>
             Auras: {showAuras ? 'ON' : 'OFF'}
           </button>
-          <button className="btn ghost" onClick={() => setCodexOpen(true)} title="Open Unit, Hero & Terrain Codex">
+          <button className="btn ghost desktop-only" onClick={() => setCodexOpen(true)} title="Open Unit, Hero & Terrain Codex">
             📖 Codex
           </button>
-          <button className="btn ghost" onClick={toggleSfx}>
+          <button className="btn ghost desktop-only" onClick={toggleSfx}>
             SFX: {sfxOn ? 'ON' : 'OFF'}
           </button>
           <button
-            className="btn ghost"
+            className="btn ghost desktop-only"
             onClick={toggleBgm}
             title="Toggle 16-bit procedural background music"
           >
             🎵 {bgmOn ? 'Music' : 'Muted'}
           </button>
           <button
-            className="btn ghost"
+            className="btn ghost desktop-only"
             onClick={cycleCutsceneMode}
             title="Toggle split-screen combat cutscenes (Player / All / Off)"
           >
             🎬 {cutsceneMode === 'player' ? 'Cutscenes: You' : cutsceneMode === 'all' ? 'Cutscenes: All' : 'Cutscenes: Off'}
           </button>
           <button
-            className="btn ghost"
+            className="btn ghost desktop-only"
             disabled={cpuBusy || Boolean(game.winner)}
             onClick={() => void quicksaveBattle()}
             title="Save mid-battle progress locally in IndexedDB"
           >
             💾 {toastMessage ?? 'Save'}
+          </button>
+          <button
+            className={`btn ghost mobile-only ${mobileDrawerOpen ? 'dev-active' : ''}`}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setMobileDrawerOpen((v) => !v);
+            }}
+            title="Toggle Minimap & Tile Info"
+          >
+            🗺
+          </button>
+          <button
+            className={`btn ghost mobile-only ${mobileMenuOpen ? 'dev-active' : ''}`}
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              setMobileMenuOpen((v) => !v);
+            }}
+            title="Battle Options"
+          >
+            ⚙
           </button>
           <button
             className="btn primary"
@@ -835,6 +857,57 @@ export function App() {
             End Turn
           </button>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="mobile-menu-popover">
+            <button
+              className={`btn ghost ${showDangerZone ? 'danger-active' : ''}`}
+              onClick={toggleDangerZone}
+            >
+              ⚠ Danger: {showDangerZone ? 'ON' : 'OFF'}
+            </button>
+            <button className="btn ghost" onClick={toggleAuras}>
+              ★ Auras: {showAuras ? 'ON' : 'OFF'}
+            </button>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setCodexOpen(true);
+              }}
+            >
+              📖 Codex
+            </button>
+            <button className="btn ghost" onClick={toggleSfx}>
+              🔊 SFX: {sfxOn ? 'ON' : 'OFF'}
+            </button>
+            <button className="btn ghost" onClick={toggleBgm}>
+              🎵 Music: {bgmOn ? 'ON' : 'OFF'}
+            </button>
+            <button className="btn ghost" onClick={cycleCutsceneMode}>
+              🎬 Cutscenes: {cutsceneMode}
+            </button>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                fitToScreen();
+                setMobileMenuOpen(false);
+              }}
+            >
+              🔍 Fit Map
+            </button>
+            <button
+              className="btn ghost"
+              disabled={cpuBusy || Boolean(game.winner)}
+              onClick={() => {
+                void quicksaveBattle();
+                setMobileMenuOpen(false);
+              }}
+            >
+              💾 {toastMessage ?? 'Quicksave'}
+            </button>
+          </div>
+        )}
       </header>
 
       <main className="battle-layout">

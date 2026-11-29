@@ -139,6 +139,7 @@ interface GameStore {
   cpuDifficulty: AiDifficulty;
   game: GameState;
   selectedUnitId: string | null;
+  inspectedEnemyId: string | null;
   reachable: ReachableMap | null;
   pendingMoveTo: Coord | null;
   unloadCargoId: string | null;
@@ -644,6 +645,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         newDialogue.length > 0 ? [...s.dialogueQueue, ...newDialogue] : s.dialogueQueue,
       lastGrade: grade,
       selectedUnitId: null,
+      inspectedEnemyId: null,
       reachable: null,
       pendingMoveTo: null,
       unloadCargoId: null,
@@ -741,6 +743,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     cpuDifficulty: 'captain',
     game: initialGame,
     selectedUnitId: null,
+    inspectedEnemyId: null,
     reachable: null,
     pendingMoveTo: null,
     unloadCargoId: null,
@@ -933,6 +936,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     cancelSelection: () =>
       set({
         selectedUnitId: null,
+        inspectedEnemyId: null,
         reachable: null,
         pendingMoveTo: null,
         unloadCargoId: null,
@@ -1118,7 +1122,22 @@ export const useGameStore = create<GameStore>((set, get) => {
         const reach = computeReachableTiles(game, clickedUnit);
         set({
           selectedUnitId: clickedUnit.id,
+          inspectedEnemyId: null,
           reachable: reach,
+          pendingMoveTo: null,
+          unloadCargoId: null,
+          recruitBarracks: null,
+        });
+        return;
+      }
+
+      // 3b. Click an enemy unit to inspect its movement range (amber) & attack radius (crimson)
+      if (clickedUnit && clickedUnit.owner !== game.activeRealm) {
+        const currentInspected = get().inspectedEnemyId;
+        set({
+          selectedUnitId: null,
+          inspectedEnemyId: currentInspected === clickedUnit.id ? null : clickedUnit.id,
+          reachable: null,
           pendingMoveTo: null,
           unloadCargoId: null,
           recruitBarracks: null,
@@ -1134,6 +1153,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       ) {
         set({
           selectedUnitId: null,
+          inspectedEnemyId: null,
           reachable: null,
           pendingMoveTo: null,
           unloadCargoId: null,
@@ -1145,6 +1165,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       // 5. Deselect
       set({
         selectedUnitId: null,
+        inspectedEnemyId: null,
         reachable: null,
         pendingMoveTo: null,
         recruitBarracks: null,

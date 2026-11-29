@@ -1941,34 +1941,92 @@ body {
   margin: 2px 0 0;
 }
 
-/* Tablet & Mobile Responsive Breakpoints */
-@media (max-width: 960px) {
+/* Tablet & Mobile Responsive Breakpoints (Portrait & Short Landscape Phones) */
+.battle-top-bar {
+  position: relative;
+}
+
+.mobile-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 8px;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  background: rgba(15, 23, 42, 0.98);
+  border: 2px solid #475569;
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(2, 6, 23, 0.9);
+  min-width: 260px;
+}
+
+@media (max-width: 960px), (max-height: 560px) {
   .app-shell {
-    padding: 6px;
-    gap: 6px;
+    padding: 4px 6px;
+    gap: 4px;
     height: 100dvh;
+  }
+
+  .desktop-only {
+    display: none !important;
   }
 
   .mobile-only {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
-  .top-bar {
-    padding: 6px 8px;
+  .battle-top-bar {
+    flex-wrap: nowrap;
+    padding: 4px 8px;
     gap: 6px;
+    min-height: 40px;
+  }
+
+  .battle-nav {
+    gap: 6px;
+    min-width: 0;
   }
 
   .brand h1 {
-    font-size: 0.98rem;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 150px;
   }
 
-  .top-actions {
+  .turn-badge {
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .realm-stats {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .stat-pill {
+    padding: 4px 8px;
+    font-size: 0.78rem;
     gap: 5px;
   }
 
+  .top-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
   .btn {
-    padding: 6px 9px;
-    font-size: 0.78rem;
+    padding: 5px 8px;
+    font-size: 0.76rem;
+    white-space: nowrap;
   }
 
   .battle-layout {
@@ -1976,6 +2034,12 @@ body {
     position: relative;
   }
 
+  .canvas-stage {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .camera-bar,
   .canvas-hint {
     display: none;
   }
@@ -2004,7 +2068,7 @@ body {
     flex-wrap: wrap;
     justify-content: center;
     gap: 6px;
-    padding: 6px 4px 2px;
+    padding: 4px 2px 0;
     flex-shrink: 0;
   }
 

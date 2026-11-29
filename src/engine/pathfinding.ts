@@ -225,3 +225,57 @@ export function computeDangerZone(
 
   return danger;
 }
+
+/**
+ * Computes a single unit's distinct movement range (`moveTiles`) and attack reach
+ * (`attackTiles`) for click-to-inspect tactical overlays.
+ */
+export function computeUnitThreatZones(
+  state: GameState,
+  unit: Unit
+): { moveTiles: Set<string>; attackTiles: Set<string> } {
+  const def = UNIT_DEFS[unit.type];
+  const reach = computeReachableTiles(state, unit);
+  const moveTiles = new Set<string>(reach.costByKey.keys());
+  const attackTiles = new Set<string>();
+
+  if (def.maxRange <= 0) {
+    return { moveTiles, attackTiles };
+  }
+
+  const origins: Coord[] = [];
+  if (def.canMoveAndAttack) {
+    for (const key of reach.costByKey.keys()) {
+      const [xs, ys] = key.split(',');
+      const x = Number(xs);
+      const y = Number(ys);
+      const occ = getUnitAt(state, x, y);
+      if (!occ || occ.id === unit.id) {
+        origins.push({ x, y });
+      }
+    }
+  } else {
+    origins.push({ x: unit.x, y: unit.y });
+  }
+
+  for (const orig of origins) {
+    for (let dy = -def.maxRange; dy <= def.maxRange; dy++) {
+      const rem = def.maxRange - Math.abs(dy);
+      for (let dx = -rem; dx <= rem; dx++) {
+        const dist = Math.abs(dx) + Math.abs(dy);
+        if (dist < def.minRange || dist > def.maxRange) continue;
+        const tx = orig.x + dx;
+        const ty = orig.y + dy;
+        if (!inBounds(state, tx, ty)) continue;
+        const key = `${tx},${ty}`;
+        // For direct units, only mark tiles outside moveTiles as outer attack reach;
+        // for indirect units, mark the full firing ring so players see exact volley range.
+        if (!def.canMoveAndAttack || !moveTiles.has(key)) {
+          attackTiles.add(key);
+        }
+      }
+    }
+  }
+
+  return { moveTiles, attackTiles };
+}

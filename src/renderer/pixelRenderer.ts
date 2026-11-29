@@ -3,6 +3,7 @@ import { displayedHp, getAttackableEnemyGates, getAttackableEnemyUnits } from '@
 import { getCommandAuraTiles, isInCommandAura } from '@/engine/heroes';
 import {
   computeDangerZone,
+  computeUnitThreatZones,
   getLoadableTransports,
   getUnloadableTiles,
   reconstructPath,
@@ -46,6 +47,7 @@ export interface RenderContextState {
   viewWidth: number;
   viewHeight: number;
   selectedUnitId: string | null;
+  inspectedEnemyId?: string | null;
   reachable: ReachableMap | null;
   pendingMoveTo: Coord | null;
   unloadCargoId: string | null;
@@ -70,6 +72,7 @@ export function renderBattleCanvas(
     viewWidth,
     viewHeight,
     selectedUnitId,
+    inspectedEnemyId = null,
     reachable,
     pendingMoveTo,
     unloadCargoId,
@@ -218,6 +221,49 @@ export function renderBattleCanvas(
       if (!dangerSet.has(`${tx + 1},${ty}`)) {
         ctx.beginPath(); ctx.moveTo(px + TILE_SIZE - 1, py); ctx.lineTo(px + TILE_SIZE - 1, py + TILE_SIZE); ctx.stroke();
       }
+    }
+  }
+
+  // 3c. Inspected Enemy Unit Movement Range (Amber) + Attack Radius (Crimson)
+  if (inspectedEnemyId) {
+    const enemy = game.units.find((u) => u.id === inspectedEnemyId);
+    if (enemy) {
+      const { moveTiles, attackTiles } = computeUnitThreatZones(game, enemy);
+
+      // Movement range tiles (warm amber)
+      for (const key of moveTiles) {
+        const [xs, ys] = key.split(',');
+        const tx = Number(xs);
+        const ty = Number(ys);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.34)';
+        ctx.fillRect(tx * TILE_SIZE + 2, ty * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tx * TILE_SIZE + 2.5, ty * TILE_SIZE + 2.5, TILE_SIZE - 5, TILE_SIZE - 5);
+      }
+
+      // Outer attack reach / firing ring (distinct crimson)
+      const atkPulse = 0.34 + Math.sin(timeMs / 240) * 0.08;
+      for (const key of attackTiles) {
+        const [xs, ys] = key.split(',');
+        const tx = Number(xs);
+        const ty = Number(ys);
+        ctx.fillStyle = `rgba(239, 68, 68, ${atkPulse})`;
+        ctx.fillRect(tx * TILE_SIZE + 2, ty * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.92)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tx * TILE_SIZE + 3, ty * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      }
+
+      // Highlight the inspected enemy's own tile
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(
+        enemy.x * TILE_SIZE + 2,
+        enemy.y * TILE_SIZE + 2,
+        TILE_SIZE - 4,
+        TILE_SIZE - 4
+      );
     }
   }
 
@@ -378,6 +424,68 @@ export function renderBattleCanvas(
   }
 
   ctx.restore();
+
+  // 9. Off-screen map edge pan indicators (only shown on edges with more map to scroll/pan)
+  const visibleW = viewWidth / camera.zoom;
+  const visibleH = viewHeight / camera.zoom;
+  const moreTop = camera.y > 6;
+  const moreBottom = camera.y + visibleH < heightPx - 6;
+  const moreLeft = camera.x > 6;
+  const moreRight = camera.x + visibleW < widthPx - 6;
+
+  if (moreTop || moreBottom || moreLeft || moreRight) {
+    const pulse = 0.55 + Math.sin(timeMs / 340) * 0.25;
+    ctx.save();
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const drawChevron = (x: number, y: number, glyph: string) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = `rgba(254, 240, 138, ${Math.min(1, pulse + 0.2)})`;
+      ctx.fillText(glyph, x, y + 0.5);
+    };
+
+    if (moreTop) {
+      const g = ctx.createLinearGradient(0, 0, 0, 22);
+      g.addColorStop(0, 'rgba(2, 6, 23, 0.55)');
+      g.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, viewWidth, 22);
+      drawChevron(viewWidth / 2, 14, '▲');
+    }
+    if (moreBottom) {
+      const g = ctx.createLinearGradient(0, viewHeight - 22, 0, viewHeight);
+      g.addColorStop(0, 'rgba(2, 6, 23, 0)');
+      g.addColorStop(1, 'rgba(2, 6, 23, 0.62)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, viewHeight - 22, viewWidth, 22);
+      drawChevron(viewWidth / 2, viewHeight - 14, '▼');
+    }
+    if (moreLeft) {
+      const g = ctx.createLinearGradient(0, 0, 22, 0);
+      g.addColorStop(0, 'rgba(2, 6, 23, 0.55)');
+      g.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 22, viewHeight);
+      drawChevron(14, viewHeight / 2, '◀');
+    }
+    if (moreRight) {
+      const g = ctx.createLinearGradient(viewWidth - 22, 0, viewWidth, 0);
+      g.addColorStop(0, 'rgba(2, 6, 23, 0)');
+      g.addColorStop(1, 'rgba(2, 6, 23, 0.55)');
+      ctx.fillStyle = g;
+      ctx.fillRect(viewWidth - 22, 0, 22, viewHeight);
+      drawChevron(viewWidth - 14, viewHeight / 2, '▶');
+    }
+    ctx.restore();
+  }
 }
 
 
