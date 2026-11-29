@@ -35,6 +35,7 @@ import {
   type MissionStats,
 } from '@/engine/campaign';
 import {
+  addLifetimeStats,
   clearQuicksave,
   loadActiveProfileId,
   loadAllProfileSummaries,
@@ -503,6 +504,37 @@ export const useGameStore = create<GameStore>((set, get) => {
       nextState = trig.state;
       nextFired = trig.firedTriggerIds;
       newDialogue.push(...trig.dialogue);
+    }
+
+    // Track per-profile lifetime trophy stats (enemy KOs, Dragons slain, Gates breached, Hero Powers, Wins)
+    let koDelta = 0;
+    let dragonDelta = 0;
+    let gateDelta = 0;
+    let powerDelta = 0;
+    for (const ev of res.events) {
+      if (ev.type === 'unit_destroyed') {
+        const lost = prev.units.find((u) => u.id === ev.unitId);
+        if (lost && lost.owner === 'ironhold') {
+          koDelta += 1;
+          if (lost.type === 'dragon') dragonDelta += 1;
+        }
+      } else if (ev.type === 'gate_breached') {
+        gateDelta += 1;
+      } else if (ev.type === 'hero_power' && ev.realm === 'solaria') {
+        powerDelta += 1;
+      }
+    }
+    const solariaJustWon = Boolean(nextState.winner === 'solaria' && !prev.winner);
+    if (koDelta > 0 || dragonDelta > 0 || gateDelta > 0 || powerDelta > 0 || solariaJustWon) {
+      const pid = get().activeProfileId;
+      void addLifetimeStats(pid, {
+        battlesWon: solariaJustWon ? 1 : 0,
+        enemiesDefeated: koDelta,
+        dragonsSlain: dragonDelta,
+        gatesBreached: gateDelta,
+        heroPowersUsed: powerDelta,
+        winHeroId: solariaJustWon ? nextState.players.solaria.heroId : undefined,
+      }).then((progress) => set({ campaignProgress: progress }));
     }
 
     // Handle Victory grading & persistence

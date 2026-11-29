@@ -38,9 +38,19 @@ export interface MissionRecord {
 
 export type CampaignBranch = 'vanguard' | 'bulwark';
 
+export interface LifetimeStats {
+  battlesWon: number;
+  enemiesDefeated: number;
+  dragonsSlain: number;
+  gatesBreached: number;
+  heroPowersUsed: number;
+  winsByHero: Partial<Record<HeroId, number>>;
+}
+
 export interface CampaignProgress {
   completed: Record<string, MissionRecord>;
   chosenBranch?: CampaignBranch;
+  lifetimeStats?: LifetimeStats;
 }
 
 export interface QuicksaveData {
@@ -192,6 +202,35 @@ export async function saveCampaignBranch(
 ): Promise<CampaignProgress> {
   const progress = await loadCampaignProgress(profileId);
   progress.chosenBranch = branch;
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function addLifetimeStats(
+  profileId: PlayerProfileId,
+  delta: Partial<Omit<LifetimeStats, 'winsByHero'>> & { winHeroId?: HeroId }
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const prev: LifetimeStats = progress.lifetimeStats ?? {
+    battlesWon: 0,
+    enemiesDefeated: 0,
+    dragonsSlain: 0,
+    gatesBreached: 0,
+    heroPowersUsed: 0,
+    winsByHero: {},
+  };
+  const nextWinsByHero = { ...prev.winsByHero };
+  if (delta.winHeroId) {
+    nextWinsByHero[delta.winHeroId] = (nextWinsByHero[delta.winHeroId] ?? 0) + 1;
+  }
+  progress.lifetimeStats = {
+    battlesWon: prev.battlesWon + (delta.battlesWon ?? 0),
+    enemiesDefeated: prev.enemiesDefeated + (delta.enemiesDefeated ?? 0),
+    dragonsSlain: prev.dragonsSlain + (delta.dragonsSlain ?? 0),
+    gatesBreached: prev.gatesBreached + (delta.gatesBreached ?? 0),
+    heroPowersUsed: prev.heroPowersUsed + (delta.heroPowersUsed ?? 0),
+    winsByHero: nextWinsByHero,
+  };
   await idbSet(progressKey(profileId), progress);
   return progress;
 }

@@ -20,6 +20,7 @@ import {
 import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
 import { ProfileModal } from '@/ui/ProfileModal';
 import { RealmMapArt } from '@/ui/RealmMapArt';
+import { TrophyModal } from '@/ui/TrophyModal';
 
 interface RealmMapScreenProps {
   activeProfileId: PlayerProfileId;
@@ -68,6 +69,7 @@ export function RealmMapScreen({
   const [unlockAll, setUnlockAll] = useState(false);
   const [councilOpen, setCouncilOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [trophyOpen, setTrophyOpen] = useState(false);
 
   const activeProfile =
     PLAYER_PROFILES.find((p) => p.id === activeProfileId) ?? PLAYER_PROFILES[0];
@@ -186,6 +188,13 @@ export function RealmMapScreen({
             title="Switch player profile or reset a campaign save slot"
           >
             👑 {activeProfile.name}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => setTrophyOpen(true)}
+            title="View S-Rank medals and lifetime stats"
+          >
+            🏆 Trophies
           </button>
 
           {quicksave && (
@@ -410,6 +419,14 @@ export function RealmMapScreen({
           onResetProfile={onResetProfile}
           onBackupImported={onReloadSaves}
           onClose={() => setProfileOpen(false)}
+        />
+      )}
+
+      {trophyOpen && (
+        <TrophyModal
+          profile={activeProfile}
+          progress={progress}
+          onClose={() => setTrophyOpen(false)}
         />
       )}
     </div>

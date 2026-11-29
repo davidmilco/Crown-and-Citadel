@@ -1838,3 +1838,220 @@ body {
   flex-direction: column;
   gap: 6px;
 }
+
+/* ============================================================
+   Phase 9 — Trophy Room, Touch Canvas & Mobile/Tablet Layout
+   ============================================================ */
+
+.battle-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.mobile-action-bar {
+  display: none;
+}
+
+.trophy-modal {
+  width: min(780px, 95vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  border: 2px solid #facc15;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.85);
+}
+
+.trophy-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trophy-stat {
+  background: #162033;
+  border: 1px solid #334155;
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trophy-stat strong {
+  font-size: 1.05rem;
+  color: #fde047;
+}
+
+.trophy-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.trophy-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #162033;
+  border: 1px solid #334155;
+}
+
+.trophy-badge.unlocked {
+  border-color: #facc15;
+  background: rgba(30, 58, 138, 0.32);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.14);
+}
+
+.trophy-badge.locked {
+  opacity: 0.45;
+}
+
+.trophy-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.trophy-badge-text strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #f8fafc;
+}
+
+.trophy-badge-text p {
+  margin: 2px 0 0;
+}
+
+/* Tablet & Mobile Responsive Breakpoints */
+@media (max-width: 960px) {
+  .app-shell {
+    padding: 6px;
+    gap: 6px;
+    height: 100dvh;
+  }
+
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  .top-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .brand h1 {
+    font-size: 0.98rem;
+  }
+
+  .top-actions {
+    gap: 5px;
+  }
+
+  .btn {
+    padding: 6px 9px;
+    font-size: 0.78rem;
+  }
+
+  .battle-layout {
+    grid-template-columns: 1fr;
+    position: relative;
+  }
+
+  .canvas-hint {
+    display: none;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .sidebar.drawer-open {
+    display: flex;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 88vw);
+    background: rgba(11, 17, 32, 0.97);
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 8px;
+    z-index: 25;
+    box-shadow: -8px 0 28px rgba(2, 6, 23, 0.85);
+  }
+
+  .mobile-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 4px 2px;
+    flex-shrink: 0;
+  }
+
+  .realm-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .recruit-grid.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recruit-modal {
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+
+  .codex-hero-grid,
+  .codex-terrain-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .recruit-grid.cols-3,
+  .recruit-grid.cols-2,
+  .trophy-badges-grid,
+  .codex-hero-grid,
+  .wr-grid.modes,
+  .wr-split {
+    grid-template-columns: 1fr;
+  }
+
+  .trophy-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-pill {
+    padding: 4px 7px;
+    font-size: 0.76rem;
+  }
+
+  .valor-wrap {
+    width: 38px;
+  }
+
+  .cutscene-sprite {
+    width: 72px;
+    height: 72px;
+  }
+}

@@ -67,9 +67,29 @@ export function App() {
     startCamY: 0,
   });
   const miniDragRef = useRef(false);
+  const touchRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch';
+    moved: boolean;
+    startX: number;
+    startY: number;
+    startCamX: number;
+    startCamY: number;
+    pinchStartDist: number;
+    pinchStartZoom: number;
+  }>({
+    mode: 'none',
+    moved: false,
+    startX: 0,
+    startY: 0,
+    startCamX: 0,
+    startCamY: 0,
+    pinchStartDist: 1,
+    pinchStartZoom: 1,
+  });
   const [zoomPct, setZoomPct] = useState(100);
   const [warRoomOpen, setWarRoomOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const {
     screen,
@@ -294,6 +314,7 @@ export function App() {
         if (ctx) {
           renderBattleCanvas(ctx, {
             game: store.game,
+            mapId: store.mapId,
             camera: cameraRef.current,
             viewWidth: vw,
             viewHeight: vh,
@@ -491,6 +512,106 @@ export function App() {
       h
     );
     setZoomPct(Math.round(cameraRef.current.zoom * 100));
+  }
+
+  function getTouchCanvasPoint(touch: React.Touch, canvas: HTMLCanvasElement) {
+    const rect = canvas.getBoundingClientRect();
+    const { w, h } = viewSizeRef.current;
+    return {
+      sx: (touch.clientX - rect.left) * (w / rect.width),
+      sy: (touch.clientY - rect.top) * (h / rect.height),
+    };
+  }
+
+  function handleCanvasTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
+    if (dialogueQueue.length > 0) return;
+    const canvas = e.currentTarget;
+    if (e.touches.length === 1) {
+      const p = getTouchCanvasPoint(e.touches[0], canvas);
+      touchRef.current = {
+        mode: 'pan',
+        moved: false,
+        startX: p.sx,
+        startY: p.sy,
+        startCamX: cameraRef.current.x,
+        startCamY: cameraRef.current.y,
+        pinchStartDist: 1,
+        pinchStartZoom: cameraRef.current.zoom,
+      };
+    } else if (e.touches.length === 2) {
+      cameraTargetRef.current = null;
+      const p1 = getTouchCanvasPoint(e.touches[0], canvas);
+      const p2 = getTouchCanvasPoint(e.touches[1], canvas);
+      touchRef.current = {
+        mode: 'pinch',
+        moved: true,
+        startX: (p1.sx + p2.sx) / 2,
+        startY: (p1.sy + p2.sy) / 2,
+        startCamX: cameraRef.current.x,
+        startCamY: cameraRef.current.y,
+        pinchStartDist: Math.max(10, Math.hypot(p2.sx - p1.sx, p2.sy - p1.sy)),
+        pinchStartZoom: cameraRef.current.zoom,
+      };
+    }
+  }
+
+  function handleCanvasTouchMove(e: React.TouchEvent<HTMLCanvasElement>) {
+    const canvas = e.currentTarget;
+    const { w, h } = viewSizeRef.current;
+    const tr = touchRef.current;
+
+    if (tr.mode === 'pan' && e.touches.length === 1) {
+      const p = getTouchCanvasPoint(e.touches[0], canvas);
+      const dist = Math.hypot(p.sx - tr.startX, p.sy - tr.startY);
+      if (dist > 9) tr.moved = true;
+      if (tr.moved) {
+        cameraTargetRef.current = null;
+        const dxWorld = (p.sx - tr.startX) / cameraRef.current.zoom;
+        const dyWorld = (p.sy - tr.startY) / cameraRef.current.zoom;
+        cameraRef.current = clampCamera(
+          {
+            ...cameraRef.current,
+            x: tr.startCamX - dxWorld,
+            y: tr.startCamY - dyWorld,
+          },
+          game.width,
+          game.height,
+          w,
+          h
+        );
+      }
+    } else if (tr.mode === 'pinch' && e.touches.length === 2) {
+      const p1 = getTouchCanvasPoint(e.touches[0], canvas);
+      const p2 = getTouchCanvasPoint(e.touches[1], canvas);
+      const dist = Math.max(10, Math.hypot(p2.sx - p1.sx, p2.sy - p1.sy));
+      const midX = (p1.sx + p2.sx) / 2;
+      const midY = (p1.sy + p2.sy) / 2;
+      const nextZoom = tr.pinchStartZoom * (dist / tr.pinchStartDist);
+      cameraRef.current = zoomCameraAtPoint(
+        cameraRef.current,
+        nextZoom,
+        midX,
+        midY,
+        game.width,
+        game.height,
+        w,
+        h
+      );
+      setZoomPct(Math.round(cameraRef.current.zoom * 100));
+    }
+  }
+
+  function handleCanvasTouchEnd(e: React.TouchEvent<HTMLCanvasElement>) {
+    const tr = touchRef.current;
+    if (tr.mode === 'pan' && !tr.moved && e.changedTouches.length > 0 && dialogueQueue.length === 0) {
+      e.preventDefault();
+      const p = getTouchCanvasPoint(e.changedTouches[0], e.currentTarget);
+      const tile = screenToTile(p.sx, p.sy, cameraRef.current, game.width, game.height);
+      if (tile) clickTile(tile);
+    }
+    if (e.touches.length === 0) {
+      touchRef.current.mode = 'none';
+    }
   }
 
   function adjustZoom(delta: number) {
@@ -733,6 +854,13 @@ export function App() {
               <button className="btn-cam" onClick={fitToScreen} title="Fit Whole Map">
                 Fit
               </button>
+              <button
+                className="btn-cam mobile-only"
+                onClick={() => setMobileDrawerOpen((v) => !v)}
+                title="Toggle Minimap & Tile Info"
+              >
+                {mobileDrawerOpen ? '✕ Map' : '🗺 Info'}
+              </button>
             </div>
           </div>
 
@@ -750,9 +878,63 @@ export function App() {
                 hoverTile(null);
               }}
               onWheel={handleCanvasWheel}
+              onTouchStart={handleCanvasTouchStart}
+              onTouchMove={handleCanvasTouchMove}
+              onTouchEnd={handleCanvasTouchEnd}
               onContextMenu={(e) => e.preventDefault()}
             />
           </div>
+
+          {/* Thumb-friendly Floating Action Bar on Mobile / Tablet when a move is staged */}
+          {selectedUnit && pendingMoveTo && (
+            <div className="mobile-action-bar">
+              {canStagedCapture && (
+                <button className="btn gold" onClick={confirmCapture}>
+                  ⚑ Capture
+                </button>
+              )}
+              {stagedEnemies.map((enemy) => {
+                const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
+                return (
+                  <button
+                    key={enemy.id}
+                    className="btn danger"
+                    onClick={() => confirmAttackUnit(enemy.id)}
+                  >
+                    ⚔ {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected}
+                    {p.canCounter ? ` / Ctr ${p.counterDamageExpected}` : ''})
+                  </button>
+                );
+              })}
+              {stagedGates.map((g) => {
+                const dmg = computeGateDamage(game, selectedUnit, pendingMoveTo);
+                return (
+                  <button
+                    key={`${g.x},${g.y}`}
+                    className="btn danger"
+                    onClick={() => confirmAttackGate(g)}
+                  >
+                    ⛏ Gate (-{dmg})
+                  </button>
+                );
+              })}
+              {stagedUnloadables.map((cargo) => (
+                <button
+                  key={cargo.id}
+                  className={`btn gold ${unloadCargoId === cargo.id ? 'ready' : ''}`}
+                  onClick={() => startUnloadCargo(cargo.id)}
+                >
+                  ⬇ {UNIT_DEFS[cargo.type].name}
+                </button>
+              ))}
+              <button className="btn primary" onClick={confirmWait}>
+                ✓ Wait
+              </button>
+              <button className="btn ghost" onClick={cancelSelection}>
+                ✕
+              </button>
+            </div>
+          )}
 
           <div className="canvas-hint">
             Drag or WASD/Arrows to pan • Wheel to zoom • Click allied Barracks, Aeries, or Harbors to recruit
@@ -805,7 +987,7 @@ export function App() {
           )}
         </section>
 
-        <aside className="sidebar">
+        <aside className={`sidebar ${mobileDrawerOpen ? 'drawer-open' : ''}`}>
           {/* Interactive Minimap */}
           <div className="panel minimap-panel">
             <div className="panel-head">

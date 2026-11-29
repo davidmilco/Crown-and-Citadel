@@ -8,7 +8,9 @@ import {
   reconstructPath,
   type ReachableMap,
 } from '@/engine/pathfinding';
+import type { MapId } from '@/data/maps';
 import type { Coord, GameState, RealmId, Tile, Unit, UnitTypeId } from '@/engine/types';
+import { getBiomeForMap, type BiomePalette } from '@/renderer/biomes';
 import type { Camera } from '@/renderer/camera';
 import { updateAndRenderParticles } from '@/renderer/particles';
 import type { CombatClash, FloatingFx } from '@/store/gameStore';
@@ -39,6 +41,7 @@ export interface MoveAnim {
 
 export interface RenderContextState {
   game: GameState;
+  mapId?: MapId;
   camera: Camera;
   viewWidth: number;
   viewHeight: number;
@@ -62,6 +65,7 @@ export function renderBattleCanvas(
 ): void {
   const {
     game,
+    mapId,
     camera,
     viewWidth,
     viewHeight,
@@ -81,8 +85,10 @@ export function renderBattleCanvas(
   const widthPx = game.width * TILE_SIZE;
   const heightPx = game.height * TILE_SIZE;
 
+  const biome = getBiomeForMap(mapId);
+
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#090f1d';
+  ctx.fillStyle = biome.canvasBg;
   ctx.fillRect(0, 0, viewWidth, viewHeight);
 
   // Brief micro screen-shake on combat impact
@@ -116,7 +122,7 @@ export function renderBattleCanvas(
   // 1. Draw Visible Terrain Tiles
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
-      drawTile(ctx, game, game.tiles[y][x], timeMs);
+      drawTile(ctx, game, game.tiles[y][x], timeMs, biome);
     }
   }
 
@@ -380,57 +386,58 @@ function drawTile(
   ctx: CanvasRenderingContext2D,
   game: GameState,
   tile: Tile,
-  timeMs: number
+  timeMs: number,
+  biome: BiomePalette
 ): void {
   const px = tile.x * TILE_SIZE;
   const py = tile.y * TILE_SIZE;
   const S = TILE_SIZE;
 
   // Base ground
-  ctx.fillStyle = '#65a30d';
+  ctx.fillStyle = biome.plainsBase;
   ctx.fillRect(px, py, S, S);
 
   switch (tile.terrain) {
     case 'plains': {
-      ctx.fillStyle = '#73b318';
+      ctx.fillStyle = biome.plainsMid;
       ctx.fillRect(px + 6, py + 8, 4, 4);
       ctx.fillRect(px + 30, py + 22, 4, 4);
       ctx.fillRect(px + 16, py + 36, 4, 4);
-      ctx.fillStyle = '#84cc16';
+      ctx.fillStyle = biome.plainsLight;
       ctx.fillRect(px + 34, py + 10, 3, 3);
-      // Subtle scattered wildflowers on deterministic tiles
+      // Subtle scattered wildflowers / frost / embers on deterministic tiles
       if ((tile.x * 7 + tile.y * 13) % 5 === 0) {
-        ctx.fillStyle = '#fef08a';
+        ctx.fillStyle = biome.flowerA;
         ctx.fillRect(px + 12, py + 22, 2, 2);
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = biome.flowerB;
         ctx.fillRect(px + 36, py + 34, 2, 2);
       }
       break;
     }
 
     case 'woods': {
-      ctx.fillStyle = '#4d7c0f';
+      ctx.fillStyle = biome.woodsBg;
       ctx.fillRect(px, py, S, S);
-      // Two layered pixel pine trees
-      drawTree(ctx, px + 14, py + 24);
-      drawTree(ctx, px + 34, py + 20);
-      drawTree(ctx, px + 24, py + 34);
+      // Layered pixel pine trees tinted to the theater biome
+      drawTree(ctx, px + 14, py + 24, biome);
+      drawTree(ctx, px + 34, py + 20, biome);
+      drawTree(ctx, px + 24, py + 34, biome);
       break;
     }
 
     case 'mountain': {
-      ctx.fillStyle = '#57534e';
+      ctx.fillStyle = biome.mountainBg;
       ctx.fillRect(px, py, S, S);
       // Jagged pixel peak
-      ctx.fillStyle = '#78716c';
+      ctx.fillStyle = biome.mountainRock;
       ctx.beginPath();
       ctx.moveTo(px + 4, py + S - 4);
       ctx.lineTo(px + S / 2, py + 6);
       ctx.lineTo(px + S - 4, py + S - 4);
       ctx.closePath();
       ctx.fill();
-      // Snow cap
-      ctx.fillStyle = '#f1f5f9';
+      // Peak cap (snow / ember / obsidian glow)
+      ctx.fillStyle = biome.mountainCap;
       ctx.beginPath();
       ctx.moveTo(px + S / 2 - 7, py + 18);
       ctx.lineTo(px + S / 2, py + 6);
@@ -441,7 +448,7 @@ function drawTile(
     }
 
     case 'road': {
-      ctx.fillStyle = '#d6c39c';
+      ctx.fillStyle = biome.roadBase;
       ctx.fillRect(px, py, S, S);
       ctx.fillStyle = '#bfa67a';
       ctx.fillRect(px + 6, py + 10, 8, 4);
@@ -598,17 +605,22 @@ function drawTile(
   }
 }
 
-function drawTree(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+function drawTree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  biome: BiomePalette
+): void {
   ctx.fillStyle = '#78350f';
   ctx.fillRect(cx - 2, cy + 4, 4, 6);
-  ctx.fillStyle = '#166534';
+  ctx.fillStyle = biome.treeLeafDark;
   ctx.beginPath();
   ctx.moveTo(cx - 9, cy + 5);
   ctx.lineTo(cx, cy - 11);
   ctx.lineTo(cx + 9, cy + 5);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#22c55e';
+  ctx.fillStyle = biome.treeLeafLight;
   ctx.fillRect(cx - 3, cy - 6, 4, 4);
 }
 

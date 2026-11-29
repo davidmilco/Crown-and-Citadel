@@ -255,11 +255,11 @@ Each phase ends with a **working, playable build** and automated tests — no mo
   - **Undo Last Move ("Oops!" Button)**: Added safe 1-step **`↩ Undo`** (`Ctrl+Z`) for non-combat moves (`WAIT`, `LOAD`, `UNLOAD`).
   - **In-Game Unit Codex & Counter Guide**: Built tabbed `CodexModal.tsx` (**📖 Codex**) with live pixel sprites, portraits, terrain stars, and rules.
   - **Pass-and-Play 2-Player Hotseat (War Room)**: Added **`👥 2P Pass & Play (Hotseat)`** in `WarRoomModal.tsx` where Player 2 can pick any Sister or Commander and both players share full HUD/recruitment/Hero Power controls.
-- **Phase 9 — Theater Biomes, Tablet Ergonomics & Trophy Room** 🔄 *Planned Next*
-  - **5-Theater Visual Biomes**: Distinct map palettes per campaign region — sunlit *Solaria*, snowy *Sunspire Peaks*, tropical *Archipelago*, volcanic/ashen *Cinder Coast*, and dark basalt *Obsidian Citadel*.
-  - **Touch & Tablet Polish**: One-finger drag-to-pan, pinch-to-zoom, tap-to-inspect, and a collapsible sidebar drawer so iPads and touchscreens feel native.
-  - **Per-Profile Trophy Room & Medals**: Lifetime stats and unlockable badges per family profile (S-Rank count, Dragons slain, Gates breached, favorite sister).
-- **Phase 10 — Map Forge (Custom Map Editor) & Optional Challenge Modifiers**
+- **Phase 9 — Theater Biomes, Mobile/Tablet PWA & Trophy Room** ✅ *Completed*
+  - **5-Theater Visual Biomes** (`src/renderer/biomes.ts`): Distinct map palettes across all 25 maps — sunlit *Solaria Heartland*, snowy *Sunspire Peaks*, tropical *Shattered Archipelago*, volcanic *Cinder Coast*, and dark basalt *Obsidian Citadel*.
+  - **Mobile, Tablet & PWA Support** (`index.html`, `public/manifest.webmanifest`, `public/icon.svg`, `App.tsx`, `index.css`): 1-finger drag-to-pan, 2-finger pinch-to-zoom, thumb-friendly bottom Action Bar (with inline damage & counter-damage), collapsible `🗺 Info` sidebar drawer, responsive modals, and "Add to Home Screen" full-screen PWA icon.
+  - **Per-Profile Trophy Room & Medals** (`TrophyModal.tsx`, `persistence.ts`): Tracks lifetime S-Ranks, battles won, enemies defeated, Dragons slain, Castle Gates breached, favorite sister, and 8 unlockable milestone badges per daughter.
+- **Phase 10 — Map Forge (Custom Map Editor) & Optional Challenge Modifiers** 🔄 *Planned Next*
   - **Built-In Map Forge**: Tile-painting editor to create custom castles, islands, and armies, save them locally into the War Room, and share them as `.json` map files.
   - **Optional War Room Modifiers**: Toggleable **Fog of War**, **Weather** (Clear / Rain / Snow), and **Starting Gold** presets.
 
