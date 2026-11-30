@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import { ALL_CAMPAIGN_MISSIONS } from '@/data/campaign';
+import { CHARACTER_DOSSIERS } from '@/data/campaign/banter';
 import { HERO_DEFS, IRONHOLD_HEROES, SOLARIA_HEROES } from '@/data/heroes';
+import { isSupportUnlocked, SISTER_SUPPORTS } from '@/data/supports';
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
 import type { PortraitId } from '@/engine/campaign';
 import type { RealmId, TerrainType, UnitTypeId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import { renderPortrait } from '@/renderer/portraits';
+import type { CampaignProgress } from '@/store/persistence';
 
 interface CodexModalProps {
+  progress?: CampaignProgress;
   onClose: () => void;
 }
 
-type CodexTab = 'units' | 'heroes' | 'terrain';
+type CodexTab = 'units' | 'heroes' | 'terrain' | 'chronicle';
 
 function CodexUnitSprite({ type, owner }: { type: UnitTypeId; owner: RealmId }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -54,7 +59,7 @@ const CODEX_TERRAINS: TerrainType[] = [
   'reef',
 ];
 
-export function CodexModal({ onClose }: CodexModalProps) {
+export function CodexModal({ progress, onClose }: CodexModalProps) {
   const [tab, setTab] = useState<CodexTab>('units');
 
   useEffect(() => {
@@ -105,6 +110,12 @@ export function CodexModal({ onClose }: CodexModalProps) {
                 onClick={() => setTab('terrain')}
               >
                 ⛰ Terrain &amp; Rules
+              </button>
+              <button
+                className={`map-chip ${tab === 'chronicle' ? 'active' : ''}`}
+                onClick={() => setTab('chronicle')}
+              >
+                📜 Chronicle
               </button>
             </div>
             <button className="btn ghost" onClick={onClose}>
@@ -258,6 +269,77 @@ export function CodexModal({ onClose }: CodexModalProps) {
                   })}
                 </div>
               </div>
+            </div>
+          )}
+
+          {tab === 'chronicle' && (
+            <div className="codex-sections">
+              <div className="codex-group">
+                <h3>The Four Sisters of Solaria — Character Dossiers</h3>
+                <div className="codex-hero-grid">
+                  {SOLARIA_HEROES.map((hid) => (
+                    <div key={hid} className="codex-hero-card">
+                      <CodexHeroFace id={hid} />
+                      <div className="codex-hero-info">
+                        <strong>{HERO_DEFS[hid].name}</strong>
+                        <span className="muted small">{CHARACTER_DOSSIERS[hid].role}</span>
+                        <p className="recruit-desc">{CHARACTER_DOSSIERS[hid].bio}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="codex-group">
+                <h3>Commanders of the Iron Crown</h3>
+                <div className="codex-hero-grid">
+                  {IRONHOLD_HEROES.map((hid) => (
+                    <div key={hid} className="codex-hero-card ironhold">
+                      <CodexHeroFace id={hid} />
+                      <div className="codex-hero-info">
+                        <strong>{HERO_DEFS[hid].name}</strong>
+                        <span className="muted small">{CHARACTER_DOSSIERS[hid].role}</span>
+                        <p className="recruit-desc">{CHARACTER_DOSSIERS[hid].bio}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {progress && (
+                <div className="codex-group">
+                  <h3>Campaign Chronicle &amp; Unlocked Bonds</h3>
+                  <div className="codex-chronicle-stats">
+                    <div className="trophy-stat">
+                      <span className="muted small">Chapters Cleared</span>
+                      <strong>
+                        {Object.keys(progress.completed).length} / {ALL_CAMPAIGN_MISSIONS.length}
+                      </strong>
+                    </div>
+                    <div className="trophy-stat">
+                      <span className="muted small">Campfire Supports Unlocked</span>
+                      <strong>
+                        {SISTER_SUPPORTS.reduce(
+                          (acc, p) =>
+                            acc + p.scenes.filter((s) => isSupportUnlocked(s, progress)).length,
+                          0
+                        )}{' '}
+                        / 18
+                      </strong>
+                    </div>
+                    <div className="trophy-stat">
+                      <span className="muted small">Chosen Path</span>
+                      <strong>
+                        {progress.chosenBranch === 'vanguard'
+                          ? 'Vanguard'
+                          : progress.chosenBranch === 'bulwark'
+                            ? 'Bulwark'
+                            : 'Act I'}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

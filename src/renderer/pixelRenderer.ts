@@ -15,10 +15,10 @@ import {
   type ReachableMap,
 } from '@/engine/pathfinding';
 import type { MapId } from '@/data/maps';
-import type { Coord, GameState, RealmId, Tile, Unit, UnitTypeId } from '@/engine/types';
+import type { Coord, GameState, HeroId, RealmId, Tile, Unit, UnitTypeId } from '@/engine/types';
 import { getBiomeForMap, type BiomePalette } from '@/renderer/biomes';
 import type { Camera } from '@/renderer/camera';
-import { updateAndRenderParticles } from '@/renderer/particles';
+import { updateAndRenderBiomeAtmosphere, updateAndRenderParticles } from '@/renderer/particles';
 import type { CombatClash, FloatingFx } from '@/store/gameStore';
 
 export const TILE_SIZE = 48;
@@ -556,6 +556,9 @@ export function renderBattleCanvas(
   }
 
   ctx.restore();
+
+  // 8b. Ambient Biome Atmosphere (snow, embers, sun-motes, sea spray, obsidian ash)
+  updateAndRenderBiomeAtmosphere(ctx, biome.id, viewWidth, viewHeight, dtSec);
 
   // 9. Off-screen map edge pan indicators (only shown on edges with more map to scroll/pan)
   const visibleW = viewWidth / camera.zoom;
@@ -1109,7 +1112,17 @@ function drawUnit(
 ): void {
   const px = unit.x * TILE_SIZE + offsetX;
   const py = unit.y * TILE_SIZE + offsetY;
-  const bob = unit.acted ? 0 : Math.round(Math.sin(timeMs / 260 + unit.x) * 1.5);
+  const isNaval =
+    unit.type === 'longship' || unit.type === 'war_galley' || unit.type === 'galleon';
+  const bob = unit.acted
+    ? 0
+    : isNaval
+      ? Math.round(Math.sin(timeMs / 360 + unit.x * 1.1) * 1.5)
+      : Math.round(Math.sin(timeMs / 260 + unit.x + unit.y * 0.5) * 1.5);
+  const stride =
+    unit.acted || hideBadges
+      ? 0
+      : Math.floor(timeMs / 300 + unit.x * 0.7 + unit.y * 0.5) % 2;
   const colors = REALM_COLORS[unit.owner];
 
   ctx.save();
@@ -1142,12 +1155,12 @@ function drawUnit(
 
   switch (unit.type) {
     case 'swordsmen': {
-      // Boots & armored legs
+      // Boots & armored legs (2-frame stride)
       ctx.fillStyle = '#334155';
-      ctx.fillRect(px + 18, cy + 32, 4, 8);
-      ctx.fillRect(px + 26, cy + 32, 4, 8);
+      ctx.fillRect(px + 18, cy + 32 - stride, 4, 8);
+      ctx.fillRect(px + 26, cy + 32 + stride, 4, 8 - stride);
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(px + 17, cy + 38, 5, 3);
+      ctx.fillRect(px + 17, cy + 38 - stride, 5, 3);
       ctx.fillRect(px + 26, cy + 38, 6, 3);
       // Realm surcoat / tunic & leather belt
       ctx.fillStyle = colors.primary;
@@ -1193,12 +1206,12 @@ function drawUnit(
     }
 
     case 'pikemen': {
-      // Braced greaved legs
+      // Braced greaved legs (2-frame stride)
       ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 15, cy + 32, 4, 8);
-      ctx.fillRect(px + 26, cy + 32, 4, 8);
+      ctx.fillRect(px + 15, cy + 32 - stride, 4, 8);
+      ctx.fillRect(px + 26, cy + 32 + stride, 4, 8 - stride);
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(px + 14, cy + 38, 6, 3);
+      ctx.fillRect(px + 14, cy + 38 - stride, 6, 3);
       ctx.fillRect(px + 26, cy + 38, 6, 3);
       // Heavy brigandine torso & realm tabard
       ctx.fillStyle = '#64748b';
@@ -1238,12 +1251,12 @@ function drawUnit(
     }
 
     case 'outriders': {
-      // Light horse legs & hooves
+      // Light horse legs & hooves (2-frame trot)
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 13, cy + 31, 3, 8);
-      ctx.fillRect(px + 18, cy + 32, 3, 7);
-      ctx.fillRect(px + 28, cy + 31, 3, 8);
-      ctx.fillRect(px + 33, cy + 30, 3, 8);
+      ctx.fillRect(px + 13 - stride, cy + 31, 3, 8);
+      ctx.fillRect(px + 18 + stride, cy + 32, 3, 7);
+      ctx.fillRect(px + 28 - stride, cy + 31, 3, 8);
+      ctx.fillRect(px + 33 + stride, cy + 30, 3, 8);
       // Tail
       ctx.fillStyle = '#451a03';
       ctx.fillRect(px + 8, cy + 25, 4, 7);
@@ -1265,12 +1278,12 @@ function drawUnit(
     }
 
     case 'knights': {
-      // Warhorse legs & hooves (clearly equine!)
+      // Warhorse legs & hooves (2-frame trot)
       ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 12, cy + 32, 3, 8);
-      ctx.fillRect(px + 17, cy + 33, 3, 7);
-      ctx.fillRect(px + 27, cy + 32, 3, 8);
-      ctx.fillRect(px + 32, cy + 31, 3, 9);
+      ctx.fillRect(px + 12 - stride, cy + 32, 3, 8);
+      ctx.fillRect(px + 17 + stride, cy + 33, 3, 7);
+      ctx.fillRect(px + 27 - stride, cy + 32, 3, 8);
+      ctx.fillRect(px + 32 + stride, cy + 31, 3, 9);
       // Flowing tail
       ctx.fillStyle = '#334155';
       ctx.fillRect(px + 7, cy + 24, 4, 8);
@@ -1871,8 +1884,8 @@ function drawUnit(
       ctx.fillRect(px + 31, cy + 9, 3, 4); // horn
       ctx.fillRect(px + 38, cy + 14, 2, 2); // glowing eye
       // Flickering flame ember at snout
-      ctx.fillStyle = '#fb923c';
-      ctx.fillRect(px + 42, cy + 15, 4, 3);
+      ctx.fillStyle = stride ? '#facc15' : '#fb923c';
+      ctx.fillRect(px + 42, cy + 15 - stride, 4 + stride, 3);
       break;
     }
 
@@ -1904,15 +1917,20 @@ function drawUnit(
       ctx.fillRect(px + 7, cy + 27, 31, 8);
       ctx.fillStyle = '#facc15';
       ctx.fillRect(px + 38, cy + 30, 6, 3); // bronze ram
-      // Sweeping oars
+      // Sweeping oars (2-frame rowing stroke)
       ctx.strokeStyle = '#d97706';
       ctx.lineWidth = 1.5;
+      const oarSweep = stride ? -2 : 2;
       for (const ox of [12, 18, 24, 30]) {
         ctx.beginPath();
         ctx.moveTo(px + ox, cy + 33);
-        ctx.lineTo(px + ox - 3, cy + 40);
+        ctx.lineTo(px + ox - 3 + oarSweep, cy + 40);
         ctx.stroke();
       }
+      // Subtle animated sea-foam wake
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.7)';
+      ctx.fillRect(px + 8 + stride * 2, cy + 36, 12, 2);
+      ctx.fillRect(px + 25 - stride * 2, cy + 36, 11, 2);
       // Tall billowing square sail
       ctx.fillStyle = '#451a03';
       ctx.fillRect(px + 22, cy + 7, 2, 21);
@@ -2156,11 +2174,12 @@ function drawUnit(
   ctx.restore();
 }
 
-/** Render a standalone 48x48 pixel-art unit sprite icon (used by RecruitModal). */
+/** Render a standalone 48x48 pixel-art unit or Hero sprite icon (used by RecruitModal & CombatCutsceneOverlay). */
 export function renderUnitSpriteIcon(
   ctx: CanvasRenderingContext2D,
   type: UnitTypeId,
-  owner: RealmId
+  owner: RealmId,
+  heroId?: HeroId
 ): void {
   ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
   ctx.imageSmoothingEnabled = false;
@@ -2168,6 +2187,7 @@ export function renderUnitSpriteIcon(
     id: 'preview',
     type,
     owner,
+    heroId,
     x: 0,
     y: 0,
     hp: 100,

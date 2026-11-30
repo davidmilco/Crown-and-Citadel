@@ -51,6 +51,10 @@ export interface CampaignProgress {
   completed: Record<string, MissionRecord>;
   chosenBranch?: CampaignBranch;
   lifetimeStats?: LifetimeStats;
+  /** Number of shared mission victories per sorted Sister pair key (e.g. 'percy+wren') */
+  pairDeployments?: Record<string, number>;
+  /** Support scene IDs already read by this profile */
+  readSupports?: string[];
 }
 
 export interface QuicksaveData {
@@ -202,6 +206,37 @@ export async function saveCampaignBranch(
 ): Promise<CampaignProgress> {
   const progress = await loadCampaignProgress(profileId);
   progress.chosenBranch = branch;
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function recordPairDeployments(
+  profileId: PlayerProfileId,
+  heroIds: HeroId[]
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const unique = Array.from(new Set(heroIds));
+  if (unique.length < 2) return progress;
+  const nextPairs = { ...(progress.pairDeployments ?? {}) };
+  for (let i = 0; i < unique.length; i++) {
+    for (let j = i + 1; j < unique.length; j++) {
+      const key = [unique[i], unique[j]].sort().join('+');
+      nextPairs[key] = (nextPairs[key] ?? 0) + 1;
+    }
+  }
+  progress.pairDeployments = nextPairs;
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function markSupportRead(
+  profileId: PlayerProfileId,
+  supportId: string
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const set = new Set(progress.readSupports ?? []);
+  set.add(supportId);
+  progress.readSupports = Array.from(set);
   await idbSet(progressKey(profileId), progress);
   return progress;
 }

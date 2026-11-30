@@ -3,10 +3,12 @@ import { AI_DIFFICULTY_LIST, type AiDifficulty } from '@/ai/profiles';
 import {
   ALL_CAMPAIGN_MISSIONS,
   CAMPAIGN_CHAPTERS,
+  EPILOGUE_MISSIONS,
   type CampaignChapterId,
 } from '@/data/campaign';
 import { getSisterBondDef, HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
+import { countUnreadSupports } from '@/data/supports';
 import type { MissionDef } from '@/engine/campaign';
 import type { HeroId } from '@/engine/types';
 import {
@@ -17,6 +19,7 @@ import {
   type ProfileSummary,
   type QuicksaveData,
 } from '@/store/persistence';
+import { CampfireModal } from '@/ui/CampfireModal';
 import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
 import { ProfileModal } from '@/ui/ProfileModal';
 import { RealmMapArt } from '@/ui/RealmMapArt';
@@ -42,6 +45,7 @@ interface RealmMapScreenProps {
   onOpenWarRoom: () => void;
   onOpenCodex: () => void;
   onStartTutorial: () => void;
+  onMarkSupportRead: (supportId: string) => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
 }
@@ -61,10 +65,11 @@ export function RealmMapScreen({
   onOpenWarRoom,
   onOpenCodex,
   onStartTutorial,
+  onMarkSupportRead,
   bgmOn,
   onToggleBgm,
 }: RealmMapScreenProps) {
-  const [chapterId, setChapterId] = useState<CampaignChapterId>('act1');
+  const [chapterId, setChapterId] = useState<CampaignChapterId | 'epilogue'>('act1');
   const [selectedId, setSelectedId] = useState<string>(ALL_CAMPAIGN_MISSIONS[0].id);
   const [finaleHero, setFinaleHero] = useState<HeroId>('wren');
   const [partnerHero, setPartnerHero] = useState<HeroId | null>(null);
@@ -74,6 +79,7 @@ export function RealmMapScreen({
   const [councilOpen, setCouncilOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [trophyOpen, setTrophyOpen] = useState(false);
+  const [campfireOpen, setCampfireOpen] = useState(false);
 
   const activeProfile =
     PLAYER_PROFILES.find((p) => p.id === activeProfileId) ?? PLAYER_PROFILES[0];
@@ -82,7 +88,9 @@ export function RealmMapScreen({
   const act1Cleared = Boolean(progress.completed.act1_m5);
   const act2ACleared = Boolean(progress.completed.act2a_m10);
   const act2BCleared = Boolean(progress.completed.act2b_m10);
+  const finaleCleared = Boolean(progress.completed.act3a_m15 || progress.completed.act3b_m15);
   const councilAvailable = devMode || unlockAll || act1Cleared;
+  const unreadSupports = countUnreadSupports(progress, devMode);
 
   // Automatically open the Rebel Council choice the moment the player finishes Act I (Mission 5)
   useEffect(() => {
@@ -103,14 +111,32 @@ export function RealmMapScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const allChapters: Array<{
+    id: CampaignChapterId | 'epilogue';
+    label: string;
+    shortLabel: string;
+    branch: 'shared' | 'vanguard' | 'bulwark';
+    missions: MissionDef[];
+  }> = [
+    ...CAMPAIGN_CHAPTERS,
+    {
+      id: 'epilogue',
+      label: 'Epilogue — After the Crown',
+      shortLabel: '👑 Epilogue (E1–E5)',
+      branch: 'shared',
+      missions: EPILOGUE_MISSIONS,
+    },
+  ];
+
   // In normal player mode, only show chapters the player has naturally reached (no spoilers!)
-  const visibleChapters = CAMPAIGN_CHAPTERS.filter((ch) => {
+  const visibleChapters = allChapters.filter((ch) => {
     if (devMode || unlockAll) return true;
     if (ch.id === 'act1') return true;
     if (ch.id === 'act2_vanguard') return act1Cleared && progress.chosenBranch === 'vanguard';
     if (ch.id === 'act3_vanguard') return act2ACleared && progress.chosenBranch === 'vanguard';
     if (ch.id === 'act2_bulwark') return act1Cleared && progress.chosenBranch === 'bulwark';
     if (ch.id === 'act3_bulwark') return act2BCleared && progress.chosenBranch === 'bulwark';
+    if (ch.id === 'epilogue') return finaleCleared;
     return false;
   });
 
@@ -192,6 +218,16 @@ export function RealmMapScreen({
             title="Switch player profile or reset a campaign save slot"
           >
             👑 {activeProfile.name}
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => setCampfireOpen(true)}
+            title="Watch unlocked Sisterhood Campfire Support conversations"
+          >
+            🔥 Campfire
+            {unreadSupports > 0 && (
+              <span className="campfire-unread-pill">{unreadSupports}</span>
+            )}
           </button>
           <button
             className="btn ghost"
@@ -280,7 +316,10 @@ export function RealmMapScreen({
       <main className="realm-layout">
         <section className="realm-map-card">
           <div className="realm-canvas">
-            <RealmMapArt chapterId={chapter.id} missions={chapter.missions} />
+            <RealmMapArt
+              chapterId={chapter.id === 'epilogue' ? 'act1' : chapter.id}
+              missions={chapter.missions}
+            />
 
             {chapter.missions.map((m) => {
               const mUnlocked = isUnlocked(m);
@@ -489,6 +528,15 @@ export function RealmMapScreen({
           profile={activeProfile}
           progress={progress}
           onClose={() => setTrophyOpen(false)}
+        />
+      )}
+
+      {campfireOpen && (
+        <CampfireModal
+          progress={progress}
+          devMode={devMode}
+          onMarkRead={onMarkSupportRead}
+          onClose={() => setCampfireOpen(false)}
         />
       )}
     </div>

@@ -109,11 +109,19 @@ export function playAttackSfx(unitType: UnitTypeId, isCounter = false, delaySec 
     return;
   }
 
-  if (unitType === 'ballista' || unitType === 'trebuchet' || unitType === 'galleon') {
-    // Heavy siege / cannonade launch + impact
-    playTone(unitType === 'galleon' ? 180 : 320 * pitchShift, 85, 0.18, 'triangle', 0.18, delaySec);
-    playNoiseBurst(0.16, 0.2, delaySec + 0.1, 240);
-    playTone(120, 48, 0.18, 'square', 0.14, delaySec + 0.1);
+  if (unitType === 'ballista') {
+    // Crisp bowstring twang + whistling bolt + thud
+    playTone(540 * pitchShift, 220 * pitchShift, 0.11, 'triangle', 0.14, delaySec);
+    playNoiseBurst(0.09, 0.11, delaySec + 0.04, 1800);
+    playTone(190, 95, 0.08, 'square', 0.11, delaySec + 0.12);
+    return;
+  }
+
+  if (unitType === 'trebuchet' || unitType === 'galleon') {
+    // Heavy siege / cannonade launch + earth-shaking impact
+    playTone(unitType === 'galleon' ? 180 : 280 * pitchShift, 75, 0.2, 'triangle', 0.18, delaySec);
+    playNoiseBurst(0.2, 0.22, delaySec + 0.12, 220);
+    playTone(115, 42, 0.22, 'square', 0.16, delaySec + 0.12);
     return;
   }
 
@@ -158,11 +166,18 @@ export function playCaptureSfx(completed: boolean): void {
   }
 }
 
-export function playHeroPowerSfx(): void {
+export function playHeroPowerSfx(isResonant = false): void {
   const notes = [392.0, 523.25, 659.25, 783.99];
   notes.forEach((n, i) => {
     playTone(n, n, i === 3 ? 0.34 : 0.11, 'triangle', 0.16, i * 0.085);
   });
+  if (isResonant) {
+    // Shimmering 2x Sister Resonance harmonic bell arpeggio
+    const chime = [1046.5, 1318.5, 1567.98];
+    chime.forEach((n, i) => {
+      playTone(n, n * 1.01, 0.38, 'sine', 0.12, 0.22 + i * 0.075);
+    });
+  }
 }
 
 export function playMoveSfx(moveType: string, steps: number): void {

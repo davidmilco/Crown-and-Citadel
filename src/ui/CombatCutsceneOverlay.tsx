@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RealmId, UnitTypeId } from '@/engine/types';
+import type { MapId } from '@/data/maps';
+import type { HeroId, RealmId, TerrainType, UnitTypeId } from '@/engine/types';
+import { getBiomeForMap } from '@/renderer/biomes';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import type { CombatClash } from '@/store/gameStore';
 
@@ -8,13 +10,189 @@ interface CombatCutsceneOverlayProps {
   onDismiss: () => void;
 }
 
+function CutsceneBackdrop({
+  terrain,
+  mapId,
+  realm,
+}: {
+  terrain?: TerrainType;
+  mapId?: MapId;
+  realm: RealmId;
+}) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const W = 180;
+    const H = 88;
+    const biome = getBiomeForMap(mapId);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, W, H);
+
+    // Sky gradient tinted by biome & realm
+    const skyTop =
+      biome.id === 'obsidian'
+        ? '#1e1b4b'
+        : biome.id === 'cinder'
+          ? '#451a03'
+          : biome.id === 'alpine'
+            ? '#0c4a6e'
+            : realm === 'solaria'
+              ? '#1e3a8a'
+              : '#450a0a';
+    const skyBot =
+      biome.id === 'obsidian'
+        ? '#312e81'
+        : biome.id === 'cinder'
+          ? '#7c2d12'
+          : biome.id === 'alpine'
+            ? '#38bdf8'
+            : '#1e293b';
+    const grad = ctx.createLinearGradient(0, 0, 0, 56);
+    grad.addColorStop(0, skyTop);
+    grad.addColorStop(1, skyBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, 56);
+
+    // Distant horizon hills
+    ctx.fillStyle = biome.id === 'obsidian' ? '#1e293b' : biome.mountainBg;
+    ctx.globalAlpha = 0.45;
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.lineTo(28, 36);
+    ctx.lineTo(66, 48);
+    ctx.lineTo(114, 30);
+    ctx.lineTo(156, 44);
+    ctx.lineTo(W, 38);
+    ctx.lineTo(W, 56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Ground strip by terrain type
+    const t = terrain ?? 'plains';
+    if (t === 'sea' || t === 'reef' || t === 'river') {
+      ctx.fillStyle = biome.waterBase;
+      ctx.fillRect(0, 54, W, H - 54);
+      ctx.fillStyle = biome.waterWave;
+      for (let x = 8; x < W; x += 26) {
+        ctx.fillRect(x, 62, 14, 3);
+        ctx.fillRect(x + 10, 74, 12, 2);
+      }
+    } else if (t === 'shoal') {
+      ctx.fillStyle = biome.waterBase;
+      ctx.fillRect(0, 54, W, 12);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(0, 64, W, H - 64);
+    } else if (t === 'road' || t === 'bridge') {
+      ctx.fillStyle = t === 'bridge' ? biome.waterBase : biome.plainsBase;
+      ctx.fillRect(0, 54, W, H - 54);
+      ctx.fillStyle = t === 'bridge' ? '#92400e' : biome.roadBase;
+      ctx.fillRect(0, 62, W, 18);
+      ctx.fillStyle = t === 'bridge' ? '#78350f' : biome.roadEdge;
+      ctx.fillRect(0, 60, W, 2);
+      ctx.fillRect(0, 80, W, 2);
+    } else if (t === 'mountain') {
+      ctx.fillStyle = biome.mountainBg;
+      ctx.fillRect(0, 54, W, H - 54);
+      // Craggy peaks in mid-ground
+      ctx.fillStyle = biome.mountainRock;
+      for (const mx of [24, 92, 148]) {
+        ctx.beginPath();
+        ctx.moveTo(mx - 24, 58);
+        ctx.lineTo(mx, 22);
+        ctx.lineTo(mx + 24, 58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = biome.mountainCap;
+        ctx.beginPath();
+        ctx.moveTo(mx - 7, 33);
+        ctx.lineTo(mx, 22);
+        ctx.lineTo(mx + 7, 33);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = biome.mountainRock;
+      }
+    } else if (t === 'woods') {
+      ctx.fillStyle = biome.woodsBg;
+      ctx.fillRect(0, 54, W, H - 54);
+      for (const tx of [18, 46, 134, 160]) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(tx - 2, 48, 5, 10);
+        ctx.fillStyle = biome.treeLeafDark;
+        ctx.beginPath();
+        ctx.moveTo(tx - 12, 50);
+        ctx.lineTo(tx, 26);
+        ctx.lineTo(tx + 12, 50);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = biome.treeLeafLight;
+        ctx.beginPath();
+        ctx.moveTo(tx - 8, 42);
+        ctx.lineTo(tx, 26);
+        ctx.lineTo(tx + 8, 42);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (
+      t === 'wall' ||
+      t === 'gate' ||
+      t === 'citadel' ||
+      t === 'barracks' ||
+      t === 'aerie' ||
+      t === 'harbor' ||
+      t === 'village'
+    ) {
+      ctx.fillStyle = biome.plainsBase;
+      ctx.fillRect(0, 54, W, H - 54);
+      // Stone castle parapet silhouette
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(0, 38, W, 18);
+      ctx.fillStyle = '#64748b';
+      for (let bx = 4; bx < W; bx += 20) {
+        ctx.fillRect(bx, 31, 12, 8);
+      }
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 54, W, 4);
+    } else {
+      // Plains
+      ctx.fillStyle = biome.plainsBase;
+      ctx.fillRect(0, 54, W, H - 54);
+      ctx.fillStyle = biome.plainsLight;
+      ctx.fillRect(0, 54, W, 4);
+      ctx.fillStyle = biome.flowerA;
+      ctx.fillRect(26, 66, 3, 3);
+      ctx.fillRect(142, 72, 3, 3);
+      ctx.fillStyle = biome.flowerB;
+      ctx.fillRect(62, 76, 2, 2);
+      ctx.fillRect(118, 63, 2, 2);
+    }
+  }, [terrain, mapId, realm]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={180}
+      height={88}
+      className="cutscene-backdrop"
+      aria-hidden="true"
+    />
+  );
+}
+
 function CutsceneSprite({
   type,
   owner,
+  heroId,
   isGate,
 }: {
   type?: UnitTypeId;
   owner?: RealmId;
+  heroId?: HeroId;
   isGate?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -46,8 +224,8 @@ function CutsceneSprite({
       return;
     }
 
-    renderUnitSpriteIcon(ctx, type, owner);
-  }, [type, owner, isGate]);
+    renderUnitSpriteIcon(ctx, type, owner, heroId);
+  }, [type, owner, heroId, isGate]);
 
   return (
     <canvas
@@ -57,6 +235,14 @@ function CutsceneSprite({
       className="cutscene-sprite"
     />
   );
+}
+
+function getAttackFxKind(unitType: UnitTypeId): 'arcane' | 'fire' | 'siege' | 'bolt' | 'slash' {
+  if (unitType === 'battle_mage' || unitType === 'hero_stormmage') return 'arcane';
+  if (unitType === 'dragon') return 'fire';
+  if (unitType === 'trebuchet' || unitType === 'galleon') return 'siege';
+  if (unitType === 'ballista') return 'bolt';
+  return 'slash';
 }
 
 export function CombatCutsceneOverlay({
@@ -73,11 +259,14 @@ export function CombatCutsceneOverlay({
 
   // Solaria is always shown on the LEFT pane, Ironhold on the RIGHT pane
   const solariaIsAttacker = clash.attackerOwner === 'solaria';
+  const fxKind = getAttackFxKind(clash.attackerType);
 
   const leftSide = solariaIsAttacker
     ? {
         name: clash.attackerName,
         type: clash.attackerType,
+        heroId: clash.attackerHeroId,
+        terrain: clash.attackerTerrain,
         owner: 'solaria' as RealmId,
         isGate: false,
         hpBefore: clash.attackerHpBefore,
@@ -91,6 +280,8 @@ export function CombatCutsceneOverlay({
     : {
         name: clash.defenderName,
         type: clash.defenderType,
+        heroId: clash.defenderHeroId,
+        terrain: clash.defenderTerrain,
         owner: 'solaria' as RealmId,
         isGate: clash.isGate,
         hpBefore: clash.defenderHpBefore,
@@ -106,6 +297,8 @@ export function CombatCutsceneOverlay({
     ? {
         name: clash.defenderName,
         type: clash.defenderType,
+        heroId: clash.defenderHeroId,
+        terrain: clash.defenderTerrain,
         owner: 'ironhold' as RealmId,
         isGate: clash.isGate,
         hpBefore: clash.defenderHpBefore,
@@ -119,6 +312,8 @@ export function CombatCutsceneOverlay({
     : {
         name: clash.attackerName,
         type: clash.attackerType,
+        heroId: clash.attackerHeroId,
+        terrain: clash.attackerTerrain,
         owner: 'ironhold' as RealmId,
         isGate: false,
         hpBefore: clash.attackerHpBefore,
@@ -157,6 +352,11 @@ export function CombatCutsceneOverlay({
           </div>
 
           <div className="cutscene-stage">
+            <CutsceneBackdrop
+              terrain={leftSide.terrain}
+              mapId={clash.mapId}
+              realm="solaria"
+            />
             <div
               className={`cutscene-actor ${
                 leftSide.isAttacker
@@ -169,9 +369,13 @@ export function CombatCutsceneOverlay({
               <CutsceneSprite
                 type={leftSide.type}
                 owner={leftSide.owner}
+                heroId={leftSide.heroId}
                 isGate={leftSide.isGate}
               />
             </div>
+            {impacted && !leftSide.isAttacker && (
+              <div className={`cutscene-fx fx-${fxKind}`} aria-hidden="true" />
+            )}
             {impacted && leftSide.damageTaken > 0 && (
               <div className="cutscene-dmg">-{leftSide.damageTaken}</div>
             )}
@@ -201,6 +405,11 @@ export function CombatCutsceneOverlay({
           </div>
 
           <div className="cutscene-stage">
+            <CutsceneBackdrop
+              terrain={rightSide.terrain}
+              mapId={clash.mapId}
+              realm="ironhold"
+            />
             <div
               className={`cutscene-actor ${
                 rightSide.isAttacker
@@ -213,9 +422,13 @@ export function CombatCutsceneOverlay({
               <CutsceneSprite
                 type={rightSide.type}
                 owner={rightSide.owner}
+                heroId={rightSide.heroId}
                 isGate={rightSide.isGate}
               />
             </div>
+            {impacted && !rightSide.isAttacker && (
+              <div className={`cutscene-fx fx-${fxKind}`} aria-hidden="true" />
+            )}
             {impacted && rightSide.damageTaken > 0 && (
               <div className="cutscene-dmg">-{rightSide.damageTaken}</div>
             )}

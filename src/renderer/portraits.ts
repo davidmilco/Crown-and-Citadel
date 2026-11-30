@@ -184,6 +184,29 @@ export function renderPortrait(
     ctx.fillRect(36, 25, 4, 4);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(28, 34, 8, 2);
+  } else if (expression === 'smiling') {
+    // Happy curved eyes + warm smile
+    ctx.fillRect(23, 25, 5, 3);
+    ctx.fillRect(36, 25, 5, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(24, 25, 2, 1);
+    ctx.fillRect(37, 25, 2, 1);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(27, 33, 2, 2);
+    ctx.fillRect(29, 34, 6, 2);
+    ctx.fillRect(35, 33, 2, 2);
+  } else if (expression === 'worried') {
+    // Angled concerned brows + small tense mouth
+    ctx.fillRect(22, 23, 5, 2);
+    ctx.fillRect(25, 22, 3, 1);
+    ctx.fillRect(37, 23, 5, 2);
+    ctx.fillRect(36, 22, 3, 1);
+    ctx.fillRect(24, 25, 4, 4);
+    ctx.fillRect(36, 25, 4, 4);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(29, 35, 6, 2);
+    ctx.fillRect(28, 36, 2, 1);
+    ctx.fillRect(34, 36, 2, 1);
   } else if (expression === 'smug') {
     ctx.fillRect(23, 25, 5, 3);
     ctx.fillRect(36, 25, 5, 3);

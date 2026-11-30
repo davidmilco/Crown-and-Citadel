@@ -1,5 +1,6 @@
 import { ACT1_STARTER_MISSIONS } from '@/data/campaign/act1Starter';
 import { BULWARK_MISSIONS } from '@/data/campaign/bulwarkCampaign';
+import { EPILOGUE_MISSIONS } from '@/data/campaign/epilogue';
 import { VANGUARD_MISSIONS } from '@/data/campaign/vanguardCampaign';
 import type { MissionDef } from '@/engine/campaign';
 
@@ -62,6 +63,11 @@ export const ALL_CAMPAIGN_MISSIONS: MissionDef[] = [
   ...BULWARK_MISSIONS,
 ];
 
+export { EPILOGUE_MISSIONS };
+
 export function getMissionById(id: string): MissionDef | undefined {
-  return ALL_CAMPAIGN_MISSIONS.find((m) => m.id === id);
+  return (
+    ALL_CAMPAIGN_MISSIONS.find((m) => m.id === id) ??
+    EPILOGUE_MISSIONS.find((m) => m.id === id)
+  );
 }

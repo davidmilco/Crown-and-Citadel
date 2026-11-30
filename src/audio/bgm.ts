@@ -375,13 +375,43 @@ let stepIndex = 0;
 let timerId: number | null = null;
 let htmlAudio: HTMLAudioElement | null = null;
 let htmlAudioUrl: string | null = null;
+let fadeInTimer: number | null = null;
 
-function stopHtmlAudio(): void {
+const TARGET_HTML_VOLUME = 0.42;
+const CROSSFADE_MS = 600;
+const FADE_STEP_MS = 30;
+
+function fadeOutAndStop(el: HTMLAudioElement): void {
+  const startVol = el.volume;
+  const steps = Math.max(1, Math.round(CROSSFADE_MS / FADE_STEP_MS));
+  let step = 0;
+  const id = window.setInterval(() => {
+    step += 1;
+    const ratio = Math.max(0, 1 - step / steps);
+    el.volume = Math.max(0, startVol * ratio);
+    if (step >= steps) {
+      window.clearInterval(id);
+      el.pause();
+      el.currentTime = 0;
+    }
+  }, FADE_STEP_MS);
+}
+
+function stopHtmlAudio(immediate = false): void {
+  if (fadeInTimer !== null) {
+    window.clearInterval(fadeInTimer);
+    fadeInTimer = null;
+  }
   if (htmlAudio) {
-    htmlAudio.pause();
-    htmlAudio.currentTime = 0;
+    const outgoing = htmlAudio;
     htmlAudio = null;
     htmlAudioUrl = null;
+    if (immediate || typeof window === 'undefined' || outgoing.paused) {
+      outgoing.pause();
+      outgoing.currentTime = 0;
+    } else {
+      fadeOutAndStop(outgoing);
+    }
   }
 }
 
@@ -393,13 +423,37 @@ function playHtmlAudio(url: string): void {
     }
     return;
   }
-  stopHtmlAudio();
+  stopHtmlAudio(false);
   const el = new Audio(url);
   el.loop = true;
-  el.volume = 0.42;
+  el.volume = 0.01;
   htmlAudio = el;
   htmlAudioUrl = url;
-  el.play().catch(() => { });
+  el.play()
+    .then(() => {
+      if (htmlAudio !== el) return;
+      const steps = Math.max(1, Math.round(CROSSFADE_MS / FADE_STEP_MS));
+      let step = 0;
+      fadeInTimer = window.setInterval(() => {
+        if (htmlAudio !== el) {
+          if (fadeInTimer !== null) {
+            window.clearInterval(fadeInTimer);
+            fadeInTimer = null;
+          }
+          return;
+        }
+        step += 1;
+        el.volume = Math.min(TARGET_HTML_VOLUME, (step / steps) * TARGET_HTML_VOLUME);
+        if (step >= steps && fadeInTimer !== null) {
+          window.clearInterval(fadeInTimer);
+          fadeInTimer = null;
+        }
+      }, FADE_STEP_MS);
+    })
+    .catch(() => {
+      // Browser autoplay gate: restore volume so unlockBgmAudio can play cleanly
+      el.volume = TARGET_HTML_VOLUME;
+    });
 }
 
 function ensureCtx(): { ctx: AudioContext; out: AudioNode } | null {
@@ -555,7 +609,7 @@ export function setBgmEnabled(enabled: boolean): void {
       window.clearInterval(timerId);
       timerId = null;
     }
-    stopHtmlAudio();
+    stopHtmlAudio(true);
   } else if (enabled && activeTrack) {
     unlockBgmAudio();
     restartLoop();

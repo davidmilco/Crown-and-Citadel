@@ -12,7 +12,13 @@ import type { AiDifficulty } from '@/ai/profiles';
 import type { MapId } from '@/data/maps';
 
 export type PortraitId = HeroId | 'scout';
-export type PortraitExpression = 'neutral' | 'determined' | 'surprised' | 'smug';
+export type PortraitExpression =
+  | 'neutral'
+  | 'determined'
+  | 'surprised'
+  | 'smug'
+  | 'smiling'
+  | 'worried';
 
 export interface DialogueLine {
   speaker: string;

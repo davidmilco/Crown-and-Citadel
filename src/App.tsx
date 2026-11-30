@@ -44,6 +44,7 @@ import { useGameStore } from '@/store/gameStore';
 import { CodexModal } from '@/ui/CodexModal';
 import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
+import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
 import { RecruitModal } from '@/ui/RecruitModal';
 import { TitleScreen } from '@/ui/TitleScreen';
@@ -137,13 +138,17 @@ export function App() {
     activeClash,
     undoSnapshot,
     turnBanner,
+    heroPowerCutIn,
     cpuBusy,
+    replayingEnemyTurn,
+    lastEnemyTurnReplay,
     focusCoord,
     focusSeq,
     hydratePersistence,
     switchProfile,
     resetProfile,
     chooseCampaignBranch,
+    markSupportSceneRead,
     startMission,
     startTutorial,
     enterRealmMap,
@@ -171,6 +176,9 @@ export function App() {
     toggleBgm,
     cycleCutsceneMode,
     dismissClash,
+    dismissHeroPowerCutIn,
+    replayEnemyTurn,
+    stopEnemyReplay,
     startSkirmish,
     resetBattle,
   } = useGameStore();
@@ -444,10 +452,17 @@ export function App() {
       <>
         <TitleScreen
           bgmOn={bgmOn}
+          activeProfileId={activeProfileId}
+          profileSummaries={profileSummaries}
+          campaignProgress={campaignProgress}
+          quicksave={quicksave}
+          onSwitchProfile={(pid) => void switchProfile(pid)}
           onToggleBgm={toggleBgm}
+          onResumeQuicksave={resumeQuicksave}
           onEnterCampaign={enterRealmMap}
           onStartTutorial={() => startTutorial('tut_1')}
           onOpenWarRoom={() => setWarRoomOpen(true)}
+          onOpenCodex={() => setCodexOpen(true)}
         />
         {warRoomOpen && (
           <WarRoomModal
@@ -457,6 +472,12 @@ export function App() {
             initialDifficulty={cpuDifficulty}
             onLaunch={startSkirmish}
             onClose={() => setWarRoomOpen(false)}
+          />
+        )}
+        {codexOpen && (
+          <CodexModal
+            progress={campaignProgress}
+            onClose={() => setCodexOpen(false)}
           />
         )}
       </>
@@ -490,6 +511,7 @@ export function App() {
           onOpenWarRoom={() => setWarRoomOpen(true)}
           onOpenCodex={() => setCodexOpen(true)}
           onStartTutorial={() => startTutorial('tut_1')}
+          onMarkSupportRead={(sid) => void markSupportSceneRead(sid)}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}
         />
@@ -503,7 +525,12 @@ export function App() {
             onClose={() => setWarRoomOpen(false)}
           />
         )}
-        {codexOpen && <CodexModal onClose={() => setCodexOpen(false)} />}
+        {codexOpen && (
+          <CodexModal
+            progress={campaignProgress}
+            onClose={() => setCodexOpen(false)}
+          />
+        )}
       </>
     );
   }
@@ -955,6 +982,21 @@ export function App() {
           >
             🎬 {cutsceneMode === 'player' ? 'Cutscenes: You' : cutsceneMode === 'all' ? 'Cutscenes: All' : 'Cutscenes: Off'}
           </button>
+          {(replayingEnemyTurn ||
+            (lastEnemyTurnReplay && lastEnemyTurnReplay.actions.length > 0)) && (
+            <button
+              className={`btn ghost desktop-only ${replayingEnemyTurn ? 'danger-active' : ''}`}
+              disabled={cpuBusy || Boolean(game.winner)}
+              onClick={replayingEnemyTurn ? stopEnemyReplay : replayEnemyTurn}
+              title={
+                replayingEnemyTurn
+                  ? 'Stop enemy turn replay'
+                  : 'Re-watch the enemy CPU’s last turn at 2× speed'
+              }
+            >
+              {replayingEnemyTurn ? '⏹ Stop Replay' : '↺ Replay'}
+            </button>
+          )}
           <button
             className="btn ghost desktop-only"
             disabled={cpuBusy || Boolean(game.winner)}
@@ -1180,6 +1222,13 @@ export function App() {
             </div>
           )}
 
+          {heroPowerCutIn && dialogueQueue.length === 0 && (
+            <HeroPowerCutIn
+              data={heroPowerCutIn}
+              onDismiss={dismissHeroPowerCutIn}
+            />
+          )}
+
           {activeClash &&
             dialogueQueue.length === 0 &&
             (cutsceneMode === 'all' ||
@@ -1207,7 +1256,12 @@ export function App() {
             />
           )}
 
-          {codexOpen && <CodexModal onClose={() => setCodexOpen(false)} />}
+          {codexOpen && (
+          <CodexModal
+            progress={campaignProgress}
+            onClose={() => setCodexOpen(false)}
+          />
+        )}
 
           {confirmEndTurnOpen && !game.winner && (
             <div

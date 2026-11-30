@@ -21,6 +21,11 @@ import {
   spawnHeroPowerBurst,
 } from '@/renderer/particles';
 import { getMissionById } from '@/data/campaign';
+import {
+  getBossClashBanter,
+  getGateBreachBanter,
+  getResonanceBanter,
+} from '@/data/campaign/banter';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY, type MapId } from '@/data/maps';
 import { getTutorialLessonById, type TutorialStep } from '@/data/tutorial';
@@ -42,7 +47,9 @@ import {
   loadAllProfileSummaries,
   loadCampaignProgress,
   loadQuicksave,
+  markSupportRead,
   recordMissionCompletion,
+  recordPairDeployments,
   resetProfileSave,
   saveActiveProfileId,
   saveCampaignBranch,
@@ -60,8 +67,12 @@ import {
 import {
   canActivateHeroPower,
   canResummonHero,
+  getRealmHero,
+  getRealmHeroes,
+  hasSisterResonance,
   spawnPartnerHeroes,
 } from '@/engine/heroes';
+import type { HeroPowerCutInData } from '@/ui/HeroPowerCutIn';
 import {
   computeReachableTiles,
   getLoadableTransports,
@@ -78,6 +89,7 @@ import type {
   GameState,
   HeroId,
   RealmId,
+  TerrainType,
   UnitTypeId,
 } from '@/engine/types';
 
@@ -94,9 +106,12 @@ export interface CombatClash {
   id: number;
   createdAt: number;
   durationMs: number;
+  mapId?: MapId;
   attackerId: string;
   attackerName: string;
   attackerType: UnitTypeId;
+  attackerHeroId?: HeroId;
+  attackerTerrain?: TerrainType;
   attackerOwner: RealmId;
   attackerCoord: Coord;
   attackerHpBefore: number;
@@ -106,6 +121,8 @@ export interface CombatClash {
   defenderId?: string;
   defenderName: string;
   defenderType?: UnitTypeId;
+  defenderHeroId?: HeroId;
+  defenderTerrain?: TerrainType;
   defenderOwner?: RealmId;
   defenderCoord: Coord;
   defenderHpBefore: number;
@@ -156,7 +173,10 @@ interface GameStore {
   bgmOn: boolean;
   cutsceneMode: CutsceneMode;
   turnBanner: { id: number; text: string; realm: RealmId } | null;
+  heroPowerCutIn: HeroPowerCutInData | null;
   cpuBusy: boolean;
+  replayingEnemyTurn: boolean;
+  lastEnemyTurnReplay: { startState: GameState; actions: GameAction[] } | null;
   fxList: FloatingFx[];
   activeClash: CombatClash | null;
   activeMoveAnim: MoveAnim | null;
@@ -172,6 +192,7 @@ interface GameStore {
   switchProfile: (profileId: PlayerProfileId) => Promise<void>;
   resetProfile: (profileId: PlayerProfileId) => Promise<void>;
   chooseCampaignBranch: (branch: CampaignBranch) => Promise<void>;
+  markSupportSceneRead: (supportId: string) => Promise<void>;
   startMission: (
     mission: MissionDef,
     heroOverride?: HeroId,
@@ -204,6 +225,9 @@ interface GameStore {
   toggleBgm: () => void;
   cycleCutsceneMode: () => void;
   dismissClash: () => void;
+  dismissHeroPowerCutIn: () => void;
+  replayEnemyTurn: () => void;
+  stopEnemyReplay: () => void;
   selectMap: (mapId: MapId) => void;
   selectHero: (heroId: HeroId) => void;
   startSkirmish: (config: {
@@ -218,6 +242,8 @@ interface GameStore {
 
 let fxSeq = 1;
 let clashSeq = 1;
+let replayRunId = 0;
+let replaySavedGame: GameState | null = null;
 
 function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] {
   const now = performance.now();
@@ -352,14 +378,16 @@ function getEventFocusCoord(state: GameState, events: ActionEvent[]): Coord | nu
 function buildCombatClashAndSfx(
   prevState: GameState,
   nextState: GameState,
-  events: ActionEvent[]
+  events: ActionEvent[],
+  mapId?: MapId
 ): CombatClash | null {
   const now = performance.now();
 
   // Trigger non-combat audio cues & celebratory particles cleanly
   for (const ev of events) {
     if (ev.type === 'hero_power') {
-      playHeroPowerSfx();
+      const isResonant = hasSisterResonance(prevState, ev.realm);
+      playHeroPowerSfx(isResonant);
       const coords = ev.affectedUnitIds
         .map((uid) => nextState.units.find((u) => u.id === uid))
         .filter((u): u is NonNullable<typeof u> => Boolean(u))
@@ -422,11 +450,14 @@ function buildCombatClashAndSfx(
         id: clashSeq++,
         createdAt: now,
         durationMs: hasCounter ? 1200 : 820,
+        mapId,
         attackerId: atkBefore.id,
         attackerName: atkBefore.heroId
           ? HERO_DEFS[atkBefore.heroId].name
           : UNIT_DEFS[atkBefore.type].name,
         attackerType: atkBefore.type,
+        attackerHeroId: atkBefore.heroId,
+        attackerTerrain: prevState.tiles[attackerCoord.y]?.[attackerCoord.x]?.terrain,
         attackerOwner: atkBefore.owner,
         attackerCoord,
         attackerHpBefore: atkBefore.hp,
@@ -437,6 +468,8 @@ function buildCombatClashAndSfx(
           ? HERO_DEFS[defBefore.heroId].name
           : UNIT_DEFS[defBefore.type].name,
         defenderType: defBefore.type,
+        defenderHeroId: defBefore.heroId,
+        defenderTerrain: prevState.tiles[defBefore.y]?.[defBefore.x]?.terrain,
         defenderOwner: defBefore.owner,
         defenderCoord: { x: defBefore.x, y: defBefore.y },
         defenderHpBefore: defBefore.hp,
@@ -473,17 +506,21 @@ function buildCombatClashAndSfx(
         id: clashSeq++,
         createdAt: now,
         durationMs: breached ? 950 : 780,
+        mapId,
         attackerId: atkBefore.id,
         attackerName: atkBefore.heroId
           ? HERO_DEFS[atkBefore.heroId].name
           : UNIT_DEFS[atkBefore.type].name,
         attackerType: atkBefore.type,
+        attackerHeroId: atkBefore.heroId,
+        attackerTerrain: prevState.tiles[attackerCoord.y]?.[attackerCoord.x]?.terrain,
         attackerOwner: atkBefore.owner,
         attackerCoord,
         attackerHpBefore: atkBefore.hp,
         attackerHpAfter: atkBefore.hp,
         attackerAura: false,
         defenderName: 'Castle Gate',
+        defenderTerrain: 'gate',
         defenderOwner: prevTile?.owner,
         defenderCoord: gateEv.gateCoord,
         defenderHpBefore: prevTile?.gateHp ?? MAX_GATE_HP,
@@ -537,6 +574,29 @@ export const useGameStore = create<GameStore>((set, get) => {
       nextState = trig.state;
       nextFired = trig.firedTriggerIds;
       newDialogue.push(...trig.dialogue);
+
+      // Phase 2.5 — Mid-Battle Boss Clash & Gate Breach Banter (deduplicated via firedTriggerIds)
+      for (const ev of res.events) {
+        if (ev.type === 'attack') {
+          const atk = prev.units.find((u) => u.id === ev.attackerId);
+          const def = prev.units.find((u) => u.id === ev.defenderId);
+          if (atk?.heroId && def?.heroId && atk.owner !== def.owner) {
+            const solHero = atk.owner === 'solaria' ? atk.heroId : def.heroId;
+            const irnHero = atk.owner === 'ironhold' ? atk.heroId : def.heroId;
+            const banter = getBossClashBanter(solHero, irnHero);
+            if (banter && !nextFired.includes(banter.triggerId)) {
+              nextFired = [...nextFired, banter.triggerId];
+              newDialogue.push(...banter.lines);
+            }
+          }
+        } else if (ev.type === 'gate_breached') {
+          const trigId = 'banter_gate_breach';
+          if (!nextFired.includes(trigId)) {
+            nextFired = [...nextFired, trigId];
+            newDialogue.push(...getGateBreachBanter(nextState.players.solaria.heroId));
+          }
+        }
+      }
     }
 
     // Track per-profile lifetime trophy stats (enemy KOs, Dragons slain, Gates breached, Hero Powers, Wins)
@@ -558,6 +618,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     }
     const solariaJustWon = Boolean(nextState.winner === 'solaria' && !prev.winner);
+    if (solariaJustWon) {
+      const pid = get().activeProfileId;
+      const deployedSisters = getRealmHeroes(nextState, 'solaria')
+        .map((u) => u.heroId)
+        .filter((h): h is HeroId => Boolean(h));
+      if (deployedSisters.length >= 2) {
+        void recordPairDeployments(pid, deployedSisters).then((progress) =>
+          set({ campaignProgress: progress })
+        );
+      }
+    }
     if (koDelta > 0 || dragonDelta > 0 || gateDelta > 0 || powerDelta > 0 || solariaJustWon) {
       const pid = get().activeProfileId;
       void addLifetimeStats(pid, {
@@ -599,10 +670,44 @@ export const useGameStore = create<GameStore>((set, get) => {
     }
 
     const newFx = eventsToFx(nextState, res.events);
-    const clash = buildCombatClashAndSfx(prev, nextState, res.events);
+    const clash = buildCombatClashAndSfx(prev, nextState, res.events, prevStore.mapId);
     const now = performance.now();
     const keptFx = prevStore.fxList.filter((f) => now - f.createdAt < 1400);
     const focus = panCamera ? getEventFocusCoord(nextState, res.events) : null;
+
+    // Dramatic Hero Power Cut-In (with 2x Sister Resonance detection)
+    const hpEv = res.events.find((e) => e.type === 'hero_power');
+    let nextHeroPowerCutIn: HeroPowerCutInData | null = null;
+    if (hpEv && hpEv.type === 'hero_power') {
+      const lead = getRealmHero(prev, hpEv.realm);
+      const radius = lead?.heroId ? HERO_DEFS[lead.heroId].auraRadius : 2;
+      const resonantSisterIds = lead
+        ? getRealmHeroes(prev, hpEv.realm)
+            .filter(
+              (h) =>
+                h.id !== lead.id &&
+                h.heroId !== undefined &&
+                Math.abs(h.x - lead.x) + Math.abs(h.y - lead.y) <= radius
+            )
+            .map((h) => h.heroId!)
+        : [];
+      nextHeroPowerCutIn = {
+        id: Math.round(now),
+        heroId: hpEv.heroId,
+        realm: hpEv.realm,
+        powerName: hpEv.powerName,
+        resonantSisterIds,
+      };
+      if (
+        activeMission &&
+        hpEv.realm === 'solaria' &&
+        resonantSisterIds.length > 0 &&
+        !nextFired.includes('banter_sister_resonance')
+      ) {
+        nextFired = [...nextFired, 'banter_sister_resonance'];
+        newDialogue.push(...getResonanceBanter(hpEv.heroId, resonantSisterIds[0]));
+      }
+    }
 
     const turnEv = res.events.find((e) => e.type === 'turn_start');
     const nextTurnBanner =
@@ -697,9 +802,19 @@ export const useGameStore = create<GameStore>((set, get) => {
       activeMoveAnim: nextMoveAnim ?? s.activeMoveAnim,
       undoSnapshot: nextUndoSnapshot,
       turnBanner: nextTurnBanner ?? s.turnBanner,
+      heroPowerCutIn: nextHeroPowerCutIn ?? s.heroPowerCutIn,
       focusCoord: finalFocus ?? s.focusCoord,
       focusSeq: finalFocus ? s.focusSeq + 1 : s.focusSeq,
     }));
+
+    if (nextHeroPowerCutIn && typeof window !== 'undefined') {
+      const cid = nextHeroPowerCutIn.id;
+      window.setTimeout(() => {
+        if (get().heroPowerCutIn?.id === cid) {
+          set({ heroPowerCutIn: null });
+        }
+      }, nextHeroPowerCutIn.resonantSisterIds.length > 0 ? 1750 : 1450);
+    }
 
     if (nextTurnBanner && typeof window !== 'undefined') {
       const bid = nextTurnBanner.id;
@@ -744,6 +859,17 @@ export const useGameStore = create<GameStore>((set, get) => {
     if (get().game !== current) {
       set({ cpuBusy: false });
       return;
+    }
+
+    if (action.type !== 'END_TURN') {
+      set((s) => ({
+        lastEnemyTurnReplay: s.lastEnemyTurnReplay
+          ? {
+              ...s.lastEnemyTurnReplay,
+              actions: [...s.lastEnemyTurnReplay.actions, action],
+            }
+          : null,
+      }));
     }
 
     const { state: nextState, clash } = dispatch(action, true);
@@ -799,7 +925,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     bgmOn: isBgmEnabled(),
     cutsceneMode: 'player',
     turnBanner: null,
+    heroPowerCutIn: null,
     cpuBusy: false,
+    replayingEnemyTurn: false,
+    lastEnemyTurnReplay: null,
     fxList: [],
     activeClash: null,
     activeMoveAnim: null,
@@ -858,6 +987,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ campaignProgress: updated, profileSummaries: summaries });
     },
 
+    markSupportSceneRead: async (supportId) => {
+      const pid = get().activeProfileId;
+      const updated = await markSupportRead(pid, supportId);
+      set({ campaignProgress: updated });
+    },
+
     startMission: (mission, heroOverride, difficultyOverride, partnerHeroIds) => {
       const chosenHero = heroOverride ?? mission.solariaHero;
       const chosenDiff = difficultyOverride ?? mission.difficulty;
@@ -867,9 +1002,9 @@ export const useGameStore = create<GameStore>((set, get) => {
         chosenHero,
         mission.ironholdHero
       );
-      // Missions 15A/15B deploy ALL FOUR SISTERS together; Missions 5-14 deploy Lead + chosen Partner!
+      // Missions 15A/15B & Epilogue V deploy ALL FOUR SISTERS together; Missions 5-14 & Epilogue I-IV deploy Lead + Partner!
       const partners: HeroId[] =
-        mission.number === 15
+        mission.number === 15 || mission.number === 20
           ? (['wren', 'percy', 'mona', 'tilly'] as HeroId[]).filter((h) => h !== chosenHero)
           : partnerHeroIds ?? [];
       if (partners.length > 0) {
@@ -1510,7 +1645,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
       const { state: nextState } = dispatch({ type: 'END_TURN' });
       if (!nextState.winner && nextState.players[nextState.activeRealm].isCpu) {
-        set({ cpuBusy: true });
+        set({
+          cpuBusy: true,
+          lastEnemyTurnReplay: { startState: nextState, actions: [] },
+        });
         window.setTimeout(stepCpuTurn, 320);
       }
     },
@@ -1581,6 +1719,100 @@ export const useGameStore = create<GameStore>((set, get) => {
       })),
 
     dismissClash: () => set({ activeClash: null }),
+
+    dismissHeroPowerCutIn: () => set({ heroPowerCutIn: null }),
+
+    stopEnemyReplay: () => {
+      if (!get().replayingEnemyTurn) return;
+      replayRunId += 1;
+      const saved = replaySavedGame;
+      replaySavedGame = null;
+      set((s) => ({
+        replayingEnemyTurn: false,
+        game: saved ?? s.game,
+        activeClash: null,
+        activeMoveAnim: null,
+        heroPowerCutIn: null,
+      }));
+    },
+
+    replayEnemyTurn: () => {
+      const st = get();
+      if (st.cpuBusy || st.replayingEnemyTurn || !st.lastEnemyTurnReplay) return;
+      const { startState, actions } = st.lastEnemyTurnReplay;
+      if (actions.length === 0) return;
+
+      const myRun = ++replayRunId;
+      replaySavedGame = st.game;
+
+      let simState = startState;
+      set({
+        replayingEnemyTurn: true,
+        game: simState,
+        selectedUnitId: null,
+        inspectedEnemyId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        activeClash: null,
+        activeMoveAnim: null,
+      });
+
+      let idx = 0;
+      const stepNext = () => {
+        if (replayRunId !== myRun || !get().replayingEnemyTurn) return;
+        if (idx >= actions.length) {
+          const saved = replaySavedGame;
+          replaySavedGame = null;
+          set((s) => ({
+            replayingEnemyTurn: false,
+            game: saved ?? s.game,
+            activeClash: null,
+            activeMoveAnim: null,
+            heroPowerCutIn: null,
+            toastMessage: 'Enemy turn replay complete.',
+          }));
+          window.setTimeout(() => {
+            if (get().toastMessage === 'Enemy turn replay complete.') {
+              set({ toastMessage: null });
+            }
+          }, 1600);
+          return;
+        }
+
+        const act = actions[idx++];
+        const prev = simState;
+        const res = executeAction(prev, act);
+        simState = res.state;
+        const now = performance.now();
+        const fx = eventsToFx(simState, res.events);
+        const clash = buildCombatClashAndSfx(prev, simState, res.events, get().mapId);
+        const focus = getEventFocusCoord(simState, res.events);
+        const moveEv = res.events.find((e) => e.type === 'move');
+        let nextMoveAnim: MoveAnim | null = null;
+        if (moveEv && moveEv.type === 'move' && moveEv.path.length >= 2) {
+          nextMoveAnim = {
+            unitId: moveEv.unitId,
+            path: moveEv.path,
+            startedAt: now,
+            stepMs: 55,
+          };
+        }
+
+        set((s) => ({
+          game: simState,
+          fxList: [...s.fxList.filter((f) => now - f.createdAt < 1200), ...fx],
+          activeClash: clash,
+          activeMoveAnim: nextMoveAnim,
+          focusCoord: focus ?? s.focusCoord,
+          focusSeq: focus ? s.focusSeq + 1 : s.focusSeq,
+        }));
+
+        const waitMs = clash ? 760 : nextMoveAnim ? Math.max(320, nextMoveAnim.path.length * 60) : 320;
+        window.setTimeout(stepNext, waitMs);
+      };
+
+      window.setTimeout(stepNext, 260);
+    },
 
     selectMap: (mapId) => {
       const entry = MAP_REGISTRY[mapId];
