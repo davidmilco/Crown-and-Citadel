@@ -3774,3 +3774,31 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+
+
+.power-active-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  animation: powerPillPulse 1.1s ease-in-out infinite;
+}
+
+.power-active-pill.solaria {
+  background: linear-gradient(90deg, #facc15, #38bdf8);
+  color: #0f172a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+}
+
+.power-active-pill.ironhold {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+}
+
+@keyframes powerPillPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}

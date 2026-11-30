@@ -20,6 +20,7 @@ import {
   spawnCombatSparks,
   spawnExplosion,
   spawnHeroPowerBurst,
+  spawnHeroPowerShockwave,
 } from '@/renderer/particles';
 import { getMissionById } from '@/data/campaign';
 import {
@@ -412,11 +413,17 @@ function buildCombatClashAndSfx(
     if (ev.type === 'hero_power') {
       const isResonant = hasSisterResonance(prevState, ev.realm);
       playHeroPowerSfx(isResonant);
+      const heroUnit = nextState.units.find(
+        (u) => u.owner === ev.realm && u.heroId === ev.heroId
+      );
+      if (heroUnit) {
+        spawnHeroPowerShockwave({ x: heroUnit.x, y: heroUnit.y }, ev.heroId);
+      }
       const coords = ev.affectedUnitIds
         .map((uid) => nextState.units.find((u) => u.id === uid))
         .filter((u): u is NonNullable<typeof u> => Boolean(u))
         .map((u) => ({ x: u.x, y: u.y }));
-      spawnHeroPowerBurst(coords);
+      spawnHeroPowerBurst(coords, ev.heroId);
     } else if (ev.type === 'property_captured') {
       playCaptureSfx(true);
       spawnCaptureConfetti(ev.coord, ev.newOwner);

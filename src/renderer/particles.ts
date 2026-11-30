@@ -1,4 +1,4 @@
-import type { Coord, RealmId } from '@/engine/types';
+import type { Coord, HeroId, RealmId } from '@/engine/types';
 import type { BiomeId } from '@/renderer/biomes';
 import { TILE_SIZE } from '@/renderer/pixelRenderer';
 
@@ -77,8 +77,46 @@ export function spawnExplosion(coord: Coord): void {
   }
 }
 
-export function spawnHeroPowerBurst(coords: Coord[]): void {
-  const colors = ['#fde047', '#facc15', '#ffffff', '#38bdf8'];
+interface ShockwaveRing {
+  cx: number;
+  cy: number;
+  maxRadius: number;
+  life: number;
+  maxLife: number;
+  primary: string;
+  secondary: string;
+}
+
+const shockwaves: ShockwaveRing[] = [];
+
+const HERO_FX_PALETTES: Record<HeroId, { primary: string; secondary: string; sparks: string[] }> = {
+  wren: { primary: '#facc15', secondary: '#ffffff', sparks: ['#fde047', '#facc15', '#ffffff', '#fef08a'] },
+  percy: { primary: '#38bdf8', secondary: '#e0f2fe', sparks: ['#38bdf8', '#7dd3fc', '#e0f2fe', '#facc15'] },
+  mona: { primary: '#a855f7', secondary: '#fde047', sparks: ['#c084fc', '#a855f7', '#fde047', '#38bdf8'] },
+  tilly: { primary: '#60a5fa', secondary: '#fde047', sparks: ['#60a5fa', '#38bdf8', '#fde047', '#ffffff'] },
+  garrick: { primary: '#ef4444', secondary: '#facc15', sparks: ['#ef4444', '#f87171', '#facc15', '#cbd5e1'] },
+  vespera: { primary: '#a855f7', secondary: '#f472b6', sparks: ['#a855f7', '#e879f9', '#38bdf8', '#ffffff'] },
+  kael: { primary: '#f97316', secondary: '#facc15', sparks: ['#f97316', '#fb923c', '#facc15', '#94a3b8'] },
+  malakor: { primary: '#dc2626', secondary: '#a855f7', sparks: ['#dc2626', '#ef4444', '#a855f7', '#0f172a'] },
+};
+
+export function spawnHeroPowerShockwave(origin: Coord, heroId: HeroId): void {
+  const pal = HERO_FX_PALETTES[heroId];
+  shockwaves.push({
+    cx: origin.x * TILE_SIZE + TILE_SIZE / 2,
+    cy: origin.y * TILE_SIZE + TILE_SIZE / 2,
+    maxRadius: TILE_SIZE * 9.5,
+    life: 0,
+    maxLife: 0.92,
+    primary: pal.primary,
+    secondary: pal.secondary,
+  });
+}
+
+export function spawnHeroPowerBurst(coords: Coord[], heroId?: HeroId): void {
+  const colors = heroId
+    ? HERO_FX_PALETTES[heroId].sparks
+    : ['#fde047', '#facc15', '#ffffff', '#38bdf8'];
   for (const c of coords) {
     const cx = c.x * TILE_SIZE + TILE_SIZE / 2;
     const cy = c.y * TILE_SIZE + TILE_SIZE / 2;
@@ -127,6 +165,35 @@ export function updateAndRenderParticles(
   ctx: CanvasRenderingContext2D,
   dtSec: number
 ): void {
+  // Expanding elemental Hero Power shockwave rings
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.life += dtSec;
+    if (sw.life >= sw.maxLife) {
+      shockwaves.splice(i, 1);
+      continue;
+    }
+    const t = sw.life / sw.maxLife;
+    const ease = 1 - Math.pow(1 - t, 2.2);
+    const r = 18 + ease * sw.maxRadius;
+    const alpha = Math.max(0, (1 - t) * 0.85);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = sw.primary;
+    ctx.lineWidth = Math.max(2, 10 * (1 - t));
+    ctx.beginPath();
+    ctx.arc(sw.cx, sw.cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha * 0.7;
+    ctx.strokeStyle = sw.secondary;
+    ctx.lineWidth = Math.max(1.5, 5 * (1 - t));
+    ctx.beginPath();
+    ctx.arc(sw.cx, sw.cy, Math.max(8, r - 20), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life += dtSec;

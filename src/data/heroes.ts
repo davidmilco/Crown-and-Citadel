@@ -1,4 +1,4 @@
-import type { HeroId, RealmId, UnitTypeId } from '@/engine/types';
+import type { HeroId, RealmId, UnitDomain, UnitTypeId } from '@/engine/types';
 
 export interface HeroDef {
   id: HeroId;
@@ -21,6 +21,10 @@ export interface HeroDef {
   /** Internal HP healed to allied units within powerHealRadius on activation */
   powerHealAmount: number;
   powerHealRadius: number;
+  /** Optional smaller army-wide internal HP heal for allies outside powerHealRadius */
+  powerGlobalHealAmount?: number;
+  /** Optional +1 Move domains while Hero Power is active this turn */
+  powerMoveBonusDomains?: UnitDomain[];
   resummonCost: number;
   resummonCooldown: number;
 }
@@ -43,11 +47,12 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 15,
     powerName: 'Aegis Rally',
     powerCost: 100,
-    powerDescription: 'Heals allies within 3 tiles (+3 HP) and grants +15% Attack this turn.',
-    powerOffenseBonus: 15,
-    powerDefenseBonus: 15,
-    powerHealAmount: 30,
+    powerDescription: 'Army-wide +20% Atk/Def & +2 HP heal (+4 HP within 3 tiles; 2× on Resonant Sisters).',
+    powerOffenseBonus: 20,
+    powerDefenseBonus: 20,
+    powerHealAmount: 40,
     powerHealRadius: 3,
+    powerGlobalHealAmount: 20,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -62,11 +67,13 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Gale Dive',
     powerCost: 100,
-    powerDescription: 'Heals nearby forces (+2 HP) and grants +25% Attack across the realm.',
+    powerDescription: 'Army-wide +25% Atk, +15% Def, +1 Air Move & +1 HP (+2 HP within 3 tiles).',
     powerOffenseBonus: 25,
-    powerDefenseBonus: 10,
+    powerDefenseBonus: 15,
     powerHealAmount: 20,
     powerHealRadius: 3,
+    powerGlobalHealAmount: 10,
+    powerMoveBonusDomains: ['air'],
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -81,11 +88,12 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Starfall Ward',
     powerCost: 100,
-    powerDescription: 'Grants +20% Attack, +20% Defense, and +2 HP arcane ward within 3 tiles.',
+    powerDescription: 'Army-wide +20% Atk, +25% Def & +2 HP arcane ward (+3 HP within 3 tiles).',
     powerOffenseBonus: 20,
-    powerDefenseBonus: 20,
-    powerHealAmount: 20,
+    powerDefenseBonus: 25,
+    powerHealAmount: 30,
     powerHealRadius: 3,
+    powerGlobalHealAmount: 20,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -100,11 +108,12 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Twin Thunder',
     powerCost: 100,
-    powerDescription: 'Unleashes a +30% Attack and +15% Defense breakthrough surge across all forces.',
+    powerDescription: 'Army-wide +30% Atk, +15% Def & +1 Land Move breakthrough surge!',
     powerOffenseBonus: 30,
     powerDefenseBonus: 15,
     powerHealAmount: 0,
     powerHealRadius: 0,
+    powerMoveBonusDomains: ['land'],
     resummonCost: 4000,
     resummonCooldown: 2,
   },

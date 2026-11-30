@@ -1,3 +1,4 @@
+import { HERO_DEFS } from '@/data/heroes';
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
 import { getActiveBondAt } from '@/engine/heroes';
@@ -40,9 +41,15 @@ export interface ReachableMap {
 export function computeReachableTiles(state: GameState, unit: Unit): ReachableMap {
   const def = UNIT_DEFS[unit.type];
   const bond = getActiveBondAt(state, unit.owner, unit);
+  const player = state.players[unit.owner];
   const relicMove =
-    state.turn === 1 && state.players[unit.owner].activeRelicId === 'swift_spurs' ? 1 : 0;
-  const maxMove = def.move + (bond?.moveBonus ?? 0) + relicMove;
+    state.turn === 1 && player.activeRelicId === 'swift_spurs' ? 1 : 0;
+  const heroPowerMove =
+    player.heroPowerActive &&
+    HERO_DEFS[player.heroId].powerMoveBonusDomains?.includes(def.domain)
+      ? 1
+      : 0;
+  const maxMove = def.move + (bond?.moveBonus ?? 0) + relicMove + heroPowerMove;
   const startKey = coordKey(unit);
   const costByKey = new Map<string, number>([[startKey, 0]]);
   const parentByKey = new Map<string, string | null>([[startKey, null]]);

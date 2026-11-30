@@ -419,23 +419,22 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
 
       const resonant = hasSisterResonance(state, activeRealm);
       const affectedUnitIds: string[] = [];
-      if (heroDef.powerHealAmount > 0) {
-        for (const u of state.units) {
-          if (u.owner === activeRealm && manhattan(hero, u) <= heroDef.powerHealRadius) {
-            // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
-            const isResonantSister =
-              resonant && Boolean(u.heroId) && manhattan(hero, u) <= heroDef.auraRadius;
-            const relicBonus = player.activeRelicId === 'healers_satchel' ? 10 : 0;
-            const healAmt =
-              (isResonantSister ? heroDef.powerHealAmount * 2 : heroDef.powerHealAmount) +
-              relicBonus;
-            u.hp = Math.min(100, u.hp + healAmt);
-            affectedUnitIds.push(u.id);
-          }
-        }
-      } else {
-        for (const u of state.units) {
-          if (u.owner === activeRealm) affectedUnitIds.push(u.id);
+      const relicBonus = player.activeRelicId === 'healers_satchel' ? 10 : 0;
+
+      for (const u of state.units) {
+        if (u.owner !== activeRealm) continue;
+        affectedUnitIds.push(u.id);
+        const dist = manhattan(hero, u);
+        if (heroDef.powerHealAmount > 0 && dist <= heroDef.powerHealRadius) {
+          // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
+          const isResonantSister =
+            resonant && Boolean(u.heroId) && dist <= heroDef.auraRadius;
+          const healAmt =
+            (isResonantSister ? heroDef.powerHealAmount * 2 : heroDef.powerHealAmount) +
+            relicBonus;
+          u.hp = Math.min(100, u.hp + healAmt);
+        } else if ((heroDef.powerGlobalHealAmount ?? 0) > 0) {
+          u.hp = Math.min(100, u.hp + (heroDef.powerGlobalHealAmount ?? 0) + relicBonus);
         }
       }
 

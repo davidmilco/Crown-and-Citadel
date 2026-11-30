@@ -193,7 +193,8 @@ describe('Pure Rules Engine — Unit Tests', () => {
     const powerRes = executeAction(custom, { type: 'ACTIVATE_HERO_POWER' });
     expect(powerRes.state.players.solaria.heroPowerActive).toBe(true);
     expect(powerRes.state.players.solaria.valor).toBe(0);
-    expect(powerRes.state.units.find((u) => u.id === 'sol-knt-1')!.hp).toBe(90); // +30 heal
+    // Wren's upgraded Aegis Rally heals nearby allies +40 HP (60 -> 100)
+    expect(powerRes.state.units.find((u) => u.id === 'sol-knt-1')!.hp).toBe(100); // +30 heal
 
     // Simulate Hero defeated -> cooldown 2 -> ticks down -> re-summon at Citadel
     const fallenState = structuredClone(powerRes.state);
@@ -315,13 +316,13 @@ describe('Pure Rules Engine — Unit Tests', () => {
     expect(modBefore.bondName).toBe('Sky-Shield Phalanx');
     expect(hasSisterResonance(custom, 'solaria')).toBe(true);
 
-    // Activate Wren's Aegis Rally (normally +30 HP) -> 2x Sister Resonance heals BOTH sisters +60 HP!
+    // Activate Wren's Aegis Rally (+40 HP nearby) -> 2x Sister Resonance heals BOTH sisters +80 HP (30 -> 100)!
     custom.players.solaria.valor = 100;
     const afterPower = executeAction(custom, { type: 'ACTIVATE_HERO_POWER' });
     const wrenAfter = afterPower.state.units.find((u) => u.heroId === 'wren')!;
     const percyAfter = afterPower.state.units.find((u) => u.heroId === 'percy')!;
-    expect(wrenAfter.hp).toBe(90); // 30 + 60 (2x 30)
-    expect(percyAfter.hp).toBe(90); // 30 + 60 (2x 30)
+    expect(wrenAfter.hp).toBe(100); // 30 + 80 (capped at 100)
+    expect(percyAfter.hp).toBe(100); // 30 + 80 (capped at 100)
 
     // Spawning Mona & Tilly nearby ignites the "Crown of Four" Mega-Aura!
     spawnPartnerHeroes(afterPower.state, 'solaria', ['mona', 'tilly']);

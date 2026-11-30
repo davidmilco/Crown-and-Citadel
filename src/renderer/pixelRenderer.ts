@@ -560,6 +560,20 @@ export function renderBattleCanvas(
   // 8b. Ambient Biome Atmosphere (snow, embers, sun-motes, sea spray, obsidian ash)
   updateAndRenderBiomeAtmosphere(ctx, biome.id, viewWidth, viewHeight, dtSec);
 
+  // 8c. Turn-Long Supercharged Power Edge Glow when active realm's Hero Power is active
+  if (game.players[game.activeRealm].heroPowerActive) {
+    const pulse = 0.22 + Math.sin(timeMs / 240) * 0.1;
+    const isSol = game.activeRealm === 'solaria';
+    const edgeColor = isSol
+      ? `rgba(250, 204, 21, ${pulse.toFixed(2)})`
+      : `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+    ctx.save();
+    ctx.strokeStyle = edgeColor;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, viewWidth - 10, viewHeight - 10);
+    ctx.restore();
+  }
+
   // 9. Off-screen map edge pan indicators (only shown on edges with more map to scroll/pan)
   const visibleW = viewWidth / camera.zoom;
   const visibleH = viewHeight / camera.zoom;
@@ -1213,17 +1227,71 @@ function drawUnit(
 
   const cy = py + bob;
 
-  // Hero golden ring under feet
+  // Hero golden ring under feet (+ blazing elemental flame aura when Hero Power is active!)
+  const heroPowerBlazing = Boolean(
+    unit.heroId && game?.players[unit.owner].heroPowerActive
+  );
+  const heroValorReady = Boolean(
+    unit.heroId && !heroPowerBlazing && (game?.players[unit.owner].valor ?? 0) >= 100
+  );
+
   if (unit.heroId) {
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = heroPowerBlazing ? '#ffffff' : heroValorReady ? '#fde047' : '#facc15';
+    ctx.lineWidth = heroPowerBlazing ? 3 : 2;
     ctx.beginPath();
-    ctx.ellipse(px + 24, py + 40, 17, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + 24, py + 40, heroPowerBlazing ? 19 : 17, heroPowerBlazing ? 8 : 7, 0, 0, Math.PI * 2);
     ctx.stroke();
+
+    if (heroPowerBlazing && !hideBadges) {
+      // Flickering elemental fire aura rising behind the Hero silhouette
+      const flamePalettes: Record<HeroId, [string, string, string]> = {
+        wren: ['#f59e0b', '#facc15', '#fef9c3'],
+        percy: ['#0284c7', '#38bdf8', '#e0f2fe'],
+        mona: ['#7e22ce', '#c084fc', '#fde047'],
+        tilly: ['#2563eb', '#60a5fa', '#fef08a'],
+        garrick: ['#b91c1c', '#ef4444', '#facc15'],
+        vespera: ['#6b21a8', '#e879f9', '#e0f2fe'],
+        kael: ['#c2410c', '#fb923c', '#fde047'],
+        malakor: ['#991b1b', '#ef4444', '#a855f7'],
+      };
+      const [outerC, midC, coreC] = flamePalettes[unit.heroId];
+      const cx = px + 24;
+      const baseY = py + 39;
+
+      // Soft radial blaze glow behind the Hero
+      const glow = ctx.createRadialGradient(cx, py + 24, 4, cx, py + 24, 24);
+      glow.addColorStop(0, midC);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.save();
+      ctx.globalAlpha = 0.55 + Math.sin(timeMs / 90) * 0.15;
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, py + 24, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 7 flickering pixel-art flame tongues licking upward around the Hero
+      for (let i = 0; i < 7; i++) {
+        const phase = timeMs / 85 + i * 1.35;
+        const fx = px + 8 + i * 5 + Math.round(Math.sin(phase) * 1.5);
+        const h = 14 + Math.round((Math.sin(phase * 1.4) + 1) * 7) + (i === 3 ? 6 : i === 2 || i === 4 ? 3 : 0);
+        const fy = baseY - h;
+        ctx.fillStyle = outerC;
+        ctx.fillRect(fx - 1, fy + 2, 5, h - 2);
+        ctx.fillStyle = midC;
+        ctx.fillRect(fx, fy, 3, h - 4);
+        ctx.fillStyle = coreC;
+        ctx.fillRect(fx + 1, fy + 2, 2, Math.max(3, h - 10));
+      }
+    }
   }
 
   // Draw distinct pixel-art unit silhouettes (Ironhold faces left toward Solaria)
   ctx.save();
+  if (heroPowerBlazing && !hideBadges) {
+    ctx.shadowColor = unit.owner === 'solaria' ? '#fde047' : '#ef4444';
+    ctx.shadowBlur = 10;
+  }
   if (unit.owner === 'ironhold') {
     ctx.translate(px + TILE_SIZE, 0);
     ctx.scale(-1, 1);
@@ -2267,10 +2335,18 @@ function drawUnit(
     // Tiered Aura & Sisterhood Bond visual indicators on every buffed unit
     const auraCount = game ? getCoveringHeroes(game, unit.owner, unit).length : 0;
 
-    // Shimmering ground halo under units standing in a 2-Sister Bond or Crown of Four Mega-Aura
-    if (auraCount >= 2 && !unit.heroId) {
+    // Shimmering ground halo under units standing in a 2-Sister Bond, Crown of Four, or Active Hero Power
+    const powerCharged = Boolean(game?.players[unit.owner].heroPowerActive && !unit.acted);
+    if ((auraCount >= 2 || powerCharged) && !unit.heroId) {
       const hue = (timeMs / 18) % 360;
-      ctx.strokeStyle = auraCount >= 3 ? `hsl(${hue}, 95%, 65%)` : '#38bdf8';
+      ctx.strokeStyle =
+        auraCount >= 3
+          ? `hsl(${hue}, 95%, 65%)`
+          : powerCharged
+            ? unit.owner === 'solaria'
+              ? '#fde047'
+              : '#f87171'
+            : '#38bdf8';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(px + 24, py + 40, 16, 6, 0, 0, Math.PI * 2);

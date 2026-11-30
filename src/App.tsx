@@ -109,6 +109,7 @@ export function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [customBattleTrackIdx, setCustomBattleTrackIdx] = useState<number | null>(null);
 
   const {
@@ -864,7 +865,17 @@ export function App() {
     <div className="app-shell">
       <header className="top-bar battle-top-bar">
         <div className="battle-nav">
-          <button className="btn ghost" onClick={returnToRealmMap} title="Return to Realm Map">
+          <button
+            className="btn ghost"
+            onClick={() => {
+              if (game.winner) {
+                returnToRealmMap();
+              } else {
+                setConfirmLeaveOpen(true);
+              }
+            }}
+            title="Return to Realm Map"
+          >
             ← <span className="desktop-only">Realm Map</span>
           </button>
           <div className="brand">
@@ -890,6 +901,11 @@ export function App() {
             const badge = getObjectiveProgressLabel(game, activeMission.objective);
             return badge ? <span className="objective-hud-pill">{badge}</span> : null;
           })()}
+          {activePlayer.heroPowerActive && (
+            <span className={`power-active-pill ${game.activeRealm}`}>
+              ⚡ {activeHeroDef.powerName}
+            </span>
+          )}
           {cpuBusy && <span className="cpu-tag">CPU…</span>}
         </div>
 
@@ -1285,6 +1301,53 @@ export function App() {
             onClose={() => setCodexOpen(false)}
           />
         )}
+
+          {confirmLeaveOpen && !game.winner && (
+            <div
+              className="modal-backdrop"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setConfirmLeaveOpen(false);
+              }}
+            >
+              <div className="confirm-modal" role="dialog" aria-label="Confirm Leave Battle">
+                <h3>Leave Battle?</h3>
+                <div className="confirm-hints">
+                  <p className="confirm-warn">
+                    ⚠ You are currently on <strong>Turn {game.turn}</strong>. Unsaved battle progress will be lost unless you save first.
+                  </p>
+                </div>
+                <div className="confirm-actions">
+                  <button
+                    className="btn ghost"
+                    onClick={() => setConfirmLeaveOpen(false)}
+                  >
+                    Stay in Battle
+                  </button>
+                  {!activeTutorial && (
+                    <button
+                      className="btn primary"
+                      onClick={async () => {
+                        await quicksaveBattle();
+                        setConfirmLeaveOpen(false);
+                        returnToRealmMap();
+                      }}
+                    >
+                      💾 Save &amp; Leave
+                    </button>
+                  )}
+                  <button
+                    className="btn danger"
+                    onClick={() => {
+                      setConfirmLeaveOpen(false);
+                      returnToRealmMap();
+                    }}
+                  >
+                    Leave
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {confirmEndTurnOpen && !game.winner && (
             <div
