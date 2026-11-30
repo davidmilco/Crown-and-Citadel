@@ -664,17 +664,22 @@ body {
 .realm-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  max-width: 1240px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 14px 18px;
-  gap: 14px;
+  padding: 10px 16px;
+  gap: 10px;
 }
 
 .realm-layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 16px;
+  gap: 14px;
   align-items: stretch;
 }
 
@@ -682,17 +687,24 @@ body {
   background: #0f172a;
   border: 2px solid #334155;
   border-radius: 12px;
-  padding: 12px;
+  padding: 8px;
   display: flex;
+  min-height: 0;
 }
 
 .realm-canvas {
   position: relative;
   width: 100%;
-  min-height: 460px;
+  height: 100%;
+  min-height: 0;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid #475569;
+}
+
+.briefing-card {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .realm-svg {
@@ -3193,6 +3205,547 @@ body {
     grid-template-columns: 1fr;
   }
   .codex-chronicle-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ============================================================
+   Map Selection 2.0 — World Continent Atlas, Theater Maps & War Room
+   ============================================================ */
+
+.world-atlas-stage {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.world-atlas-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(250, 204, 21, 0.45);
+  box-shadow: 0 20px 56px rgba(2, 6, 23, 0.78);
+  background: #0b1120;
+}
+
+.realm-illustrated-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+  transition: transform 0.45s ease;
+}
+
+.realm-map-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, rgba(6, 11, 22, 0.04) 45%, rgba(6, 11, 22, 0.56) 100%);
+}
+
+.realm-map-vignette.world {
+  background:
+    linear-gradient(180deg, rgba(6, 11, 22, 0.58) 0%, rgba(6, 11, 22, 0.06) 24%, rgba(6, 11, 22, 0.06) 80%, rgba(6, 11, 22, 0.46) 100%);
+}
+
+.world-atlas-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  text-align: center;
+  padding: 8px 22px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  pointer-events: none;
+}
+
+.world-atlas-banner h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.12rem;
+  color: #fffbeb;
+  letter-spacing: 0.04em;
+}
+
+.world-atlas-banner p {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: #cbd5e1;
+}
+
+.world-region-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 2px solid #facc15;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.78), 0 0 18px rgba(250, 204, 21, 0.22);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.world-region-pin.unlocked:hover {
+  transform: translate(-50%, -56%) scale(1.04);
+  border-color: #fef08a;
+  box-shadow: 0 16px 36px rgba(2, 6, 23, 0.88), 0 0 26px rgba(250, 204, 21, 0.45);
+}
+
+.world-region-pin.completed {
+  border-color: #4ade80;
+}
+
+.world-region-pin.locked {
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.62);
+  opacity: 0.72;
+  cursor: not-allowed;
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.55);
+}
+
+.region-pin-crest {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1e3a8a, #0f172a);
+  border: 1px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.world-region-pin.locked .region-pin-crest {
+  border-color: #64748b;
+  background: #1e293b;
+}
+
+.region-pin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.region-pin-act {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fde047;
+}
+
+.region-pin-name {
+  font-size: 0.92rem;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.region-pin-meta {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.chapter-tab.world-back-tab {
+  background: rgba(30, 58, 138, 0.65);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-weight: 800;
+}
+
+/* Live Hero Sprite perched on the selected mission medallion */
+.node-hero-sprite {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 8px rgba(2, 6, 23, 0.9));
+  pointer-events: none;
+  animation: heroNodeBob 1.3s ease-in-out infinite;
+}
+
+@keyframes heroNodeBob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
+
+.mission-node.next-story:not(.selected) .node-num {
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.5), 0 0 18px rgba(250, 204, 21, 0.55);
+}
+
+/* Briefing VS Portrait Banner & Live Battlefield Minimap */
+.briefing-vs-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(30, 58, 138, 0.45) 0%, rgba(15, 23, 42, 0.85) 50%, rgba(127, 29, 29, 0.45) 100%);
+  border: 1px solid #334155;
+}
+
+.briefing-vs-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.briefing-vs-side strong {
+  display: block;
+  font-size: 0.86rem;
+  color: #f8fafc;
+}
+
+.vs-label {
+  display: block;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.briefing-vs-face {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  flex-shrink: 0;
+}
+
+.briefing-vs-badge {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #facc15;
+  letter-spacing: 0.08em;
+}
+
+.briefing-map-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #070c18;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 6px;
+}
+
+.map-preview-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.briefing-map-caption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  padding: 0 4px;
+}
+
+/* War Room 2.0: Filter Pills, Spotlight Minimap & Hero Portraits */
+.wr-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.wr-section-head h3 {
+  margin: 0;
+}
+
+.wr-filter-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wr-map-spotlight {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: #0b1222;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.wr-spotlight-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wr-card.hero-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wr-hero-face {
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  flex-shrink: 0;
+}
+
+.wr-hero-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .wr-map-spotlight {
+    grid-template-columns: 1fr;
+  }
+  .world-region-pin {
+    padding: 6px 9px;
+    gap: 6px;
+  }
+  .region-pin-name {
+    font-size: 0.78rem;
+  }
+  .region-pin-meta {
+    display: none;
+  }
+}
+
+
+/* Floating Dev Tools Popover (Zero Header Reflow) */
+.realm-shell > .top-bar {
+  position: relative;
+  z-index: 50;
+}
+
+.dev-popover-wrap {
+  position: relative;
+}
+
+.dev-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid #facc15;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(10px);
+}
+
+
+/* Option A (Compact Sidebar) & Option B (Full-Width Theater + 2-Col Deploy Card) */
+.chapter-tab.layout-preview-tab {
+  margin-left: auto;
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+}
+
+.realm-layout.full-map {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.briefing-card.compact-briefing {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  gap: 0;
+  overflow: hidden;
+}
+
+.briefing-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.briefing-head.compact h2 {
+  font-size: 1rem;
+  margin: 2px 0 0;
+}
+
+.briefing-vs-banner.compact {
+  padding: 6px 8px;
+}
+
+.briefing-vs-banner.compact .briefing-vs-face {
+  width: 34px;
+  height: 34px;
+}
+
+.briefing-map-preview.compact {
+  padding: 4px;
+}
+
+.briefing-obj-inline {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.32;
+  color: #cbd5e1;
+}
+
+.briefing-compact-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.segmented-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.seg-pill {
+  flex: 1;
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.seg-pill.active {
+  border-color: #facc15;
+  background: rgba(30, 58, 138, 0.72);
+  color: #ffffff;
+}
+
+.bond-preview-line.compact {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+
+.briefing-record.compact {
+  padding: 5px 8px;
+  font-size: 0.76rem;
+}
+
+.briefing-pinned-footer {
+  flex-shrink: 0;
+  padding-top: 8px;
+  margin-top: 6px;
+  border-top: 1px solid rgba(51, 65, 85, 0.7);
+}
+
+.deploy-modal-card {
+  width: min(780px, 94vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  border: 2px solid #facc15;
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.88);
+}
+
+.deploy-modal-card .modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.deploy-modal-card .modal-header h2 {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+}
+
+.deploy-modal-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 14px;
+}
+
+.deploy-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-height: 540px) {
+  .deploy-modal-card {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .deploy-modal-card .modal-header h2 {
+    font-size: 1rem;
+  }
+  .deploy-modal-card .map-preview-canvas {
+    max-height: 82px;
+    object-fit: contain;
+  }
+  .deploy-modal-card .briefing-vs-banner {
+    padding: 5px 8px;
+  }
+  .deploy-modal-card .briefing-vs-face {
+    width: 32px;
+    height: 32px;
+  }
+  .deploy-modal-card .briefing-objective p {
+    margin: 2px 0 0;
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 680px) {
+  .deploy-modal-grid {
     grid-template-columns: 1fr;
   }
 }

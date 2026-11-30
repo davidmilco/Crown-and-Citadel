@@ -223,7 +223,7 @@ export function TitleScreen({
       {/* Bottom Corner Version Stamp */}
       <div className="title-bottom-chrome">
         <span />
-        <span className="title-version-stamp">v2.0</span>
+        <span className="title-version-stamp">v2.5</span>
       </div>
     </div>
   );

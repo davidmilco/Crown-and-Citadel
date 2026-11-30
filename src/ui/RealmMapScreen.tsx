@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AI_DIFFICULTY_LIST, type AiDifficulty } from '@/ai/profiles';
 import {
   ALL_CAMPAIGN_MISSIONS,
   CAMPAIGN_CHAPTERS,
   EPILOGUE_MISSIONS,
-  type CampaignChapterId,
 } from '@/data/campaign';
 import { getSisterBondDef, HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
 import { countUnreadSupports } from '@/data/supports';
 import type { MissionDef } from '@/engine/campaign';
 import type { HeroId } from '@/engine/types';
+import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
+import { renderPortrait } from '@/renderer/portraits';
 import {
   PLAYER_PROFILES,
   type CampaignBranch,
@@ -21,8 +22,9 @@ import {
 } from '@/store/persistence';
 import { CampfireModal } from '@/ui/CampfireModal';
 import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
+import { MapPreviewCanvas } from '@/ui/MapPreviewCanvas';
 import { ProfileModal } from '@/ui/ProfileModal';
-import { RealmMapArt } from '@/ui/RealmMapArt';
+import { RealmMapArt, type RealmArtKey } from '@/ui/RealmMapArt';
 import { TrophyModal } from '@/ui/TrophyModal';
 
 interface RealmMapScreenProps {
@@ -50,6 +52,79 @@ interface RealmMapScreenProps {
   onToggleBgm: () => void;
 }
 
+const WORLD_REGION_POS: Record<
+  RealmArtKey,
+  { x: number; y: number; regionTitle: string; lockHint: string }
+> = {
+  act1: {
+    x: 20,
+    y: 44,
+    regionTitle: 'Solaria Heartland',
+    lockHint: 'Always unlocked',
+  },
+  act2_bulwark: {
+    x: 47,
+    y: 50,
+    regionTitle: 'Solaria Borderlands',
+    lockHint: 'Clear Act I & choose Bulwark',
+  },
+  act3_bulwark: {
+    x: 24,
+    y: 74,
+    regionTitle: 'Solaria’s Gates',
+    lockHint: 'Clear Act II-B Bulwark',
+  },
+  act2_vanguard: {
+    x: 68,
+    y: 74,
+    regionTitle: 'Shattered Archipelago',
+    lockHint: 'Clear Act I & choose Vanguard',
+  },
+  act3_vanguard: {
+    x: 80,
+    y: 26,
+    regionTitle: 'Obsidian Frontier',
+    lockHint: 'Clear Act II-A Vanguard',
+  },
+  epilogue: {
+    x: 52,
+    y: 26,
+    regionTitle: 'After the Crown',
+    lockHint: 'Clear Act III Finale',
+  },
+};
+
+function BriefingPortrait({ heroId }: { heroId: HeroId }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (ctx) renderPortrait(ctx, heroId, 'determined');
+  }, [heroId]);
+  return <canvas ref={ref} width={64} height={64} className="briefing-vs-face" />;
+}
+
+function HeroNodeSprite({ heroId }: { heroId: HeroId }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    renderUnitSpriteIcon(ctx, HERO_DEFS[heroId].unitType, 'solaria', heroId);
+  }, [heroId]);
+  return (
+    <canvas
+      ref={ref}
+      width={TILE_SIZE}
+      height={TILE_SIZE}
+      className="node-hero-sprite"
+      aria-hidden="true"
+    />
+  );
+}
+
 export function RealmMapScreen({
   activeProfileId,
   profileSummaries,
@@ -69,13 +144,23 @@ export function RealmMapScreen({
   bgmOn,
   onToggleBgm,
 }: RealmMapScreenProps) {
-  const [chapterId, setChapterId] = useState<CampaignChapterId | 'epilogue'>('act1');
+  const [viewMode, setViewMode] = useState<'world' | 'theater'>('world');
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 900px), (max-height: 560px)').matches
+      : false
+  );
+  const [missionModalOpen, setMissionModalOpen] = useState(false);
+  const [chapterId, setChapterId] = useState<RealmArtKey>('act1');
+  const briefingLayout = isCompactViewport ? 'modal' : 'panel';
   const [selectedId, setSelectedId] = useState<string>(ALL_CAMPAIGN_MISSIONS[0].id);
   const [finaleHero, setFinaleHero] = useState<HeroId>('wren');
   const [partnerHero, setPartnerHero] = useState<HeroId | null>(null);
   const [difficultyOverride, setDifficultyOverride] = useState<AiDifficulty | null>(null);
   const [devMode, setDevMode] = useState(false);
+  const [devMenuOpen, setDevMenuOpen] = useState(false);
   const [unlockAll, setUnlockAll] = useState(false);
+  const devMenuRef = useRef<HTMLDivElement | null>(null);
   const [councilOpen, setCouncilOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [trophyOpen, setTrophyOpen] = useState(false);
@@ -89,8 +174,20 @@ export function RealmMapScreen({
   const act2ACleared = Boolean(progress.completed.act2a_m10);
   const act2BCleared = Boolean(progress.completed.act2b_m10);
   const finaleCleared = Boolean(progress.completed.act3a_m15 || progress.completed.act3b_m15);
-  const councilAvailable = devMode || unlockAll || act1Cleared;
   const unreadSupports = countUnreadSupports(progress, devMode);
+
+  // Automatically use Full Map + Deployment Modal on mobile/short viewports, Compact Panel on desktop
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 900px), (max-height: 560px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsCompactViewport(e.matches);
+      if (!e.matches) setMissionModalOpen(false);
+    };
+    setIsCompactViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Automatically open the Rebel Council choice the moment the player finishes Act I (Mission 5)
   useEffect(() => {
@@ -99,20 +196,31 @@ export function RealmMapScreen({
     }
   }, [act1Cleared, progress.chosenBranch]);
 
-  // Keyboard shortcut Ctrl+Shift+D toggles Dev Mode
+  // Keyboard shortcut Ctrl+Shift+D toggles Dev Mode; Esc or click-outside closes Dev dropdown
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         setDevMode((v) => !v);
+      } else if (e.key === 'Escape') {
+        setDevMenuOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (devMenuRef.current && !devMenuRef.current.contains(e.target as Node)) {
+        setDevMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClickOutside);
+    };
   }, []);
 
   const allChapters: Array<{
-    id: CampaignChapterId | 'epilogue';
+    id: RealmArtKey;
     label: string;
     shortLabel: string;
     branch: 'shared' | 'vanguard' | 'bulwark';
@@ -128,18 +236,18 @@ export function RealmMapScreen({
     },
   ];
 
-  // In normal player mode, only show chapters the player has naturally reached (no spoilers!)
-  const visibleChapters = allChapters.filter((ch) => {
+  function isChapterUnlocked(id: RealmArtKey): boolean {
     if (devMode || unlockAll) return true;
-    if (ch.id === 'act1') return true;
-    if (ch.id === 'act2_vanguard') return act1Cleared && progress.chosenBranch === 'vanguard';
-    if (ch.id === 'act3_vanguard') return act2ACleared && progress.chosenBranch === 'vanguard';
-    if (ch.id === 'act2_bulwark') return act1Cleared && progress.chosenBranch === 'bulwark';
-    if (ch.id === 'act3_bulwark') return act2BCleared && progress.chosenBranch === 'bulwark';
-    if (ch.id === 'epilogue') return finaleCleared;
+    if (id === 'act1') return true;
+    if (id === 'act2_vanguard') return act1Cleared && progress.chosenBranch === 'vanguard';
+    if (id === 'act3_vanguard') return act2ACleared && progress.chosenBranch === 'vanguard';
+    if (id === 'act2_bulwark') return act1Cleared && progress.chosenBranch === 'bulwark';
+    if (id === 'act3_bulwark') return act2BCleared && progress.chosenBranch === 'bulwark';
+    if (id === 'epilogue') return finaleCleared;
     return false;
-  });
+  }
 
+  const visibleChapters = allChapters.filter((ch) => isChapterUnlocked(ch.id));
   const chapter =
     visibleChapters.find((c) => c.id === chapterId) ?? visibleChapters[0];
   const selectedMission =
@@ -151,8 +259,46 @@ export function RealmMapScreen({
     return Boolean(progress.completed[mission.requiresMissionId]);
   }
 
+  function enterTheater(id: RealmArtKey) {
+    const ch = allChapters.find((c) => c.id === id);
+    if (!ch || !isChapterUnlocked(id)) return;
+    setChapterId(id);
+    // Auto-select the next unplayed unlocked mission in this theater
+    const nextUnplayed =
+      ch.missions.find((m) => isUnlocked(m) && !progress.completed[m.id]) ??
+      ch.missions[0];
+    setSelectedId(nextUnplayed.id);
+    setViewMode('theater');
+  }
+
   const record = progress.completed[selectedMission.id];
   const unlocked = isUnlocked(selectedMission);
+  const displayLeadHero = selectedMission.allowHeroChoice
+    ? finaleHero
+    : selectedMission.solariaHero;
+
+  const hasPartnerPicker =
+    (selectedMission.number >= 5 && selectedMission.number < 15) ||
+    (selectedMission.number >= 16 && selectedMission.number <= 19);
+  const partnerChoices = SOLARIA_HEROES.filter((h) => h !== selectedMission.solariaHero);
+  const activePartner =
+    partnerHero && partnerChoices.includes(partnerHero)
+      ? partnerHero
+      : partnerChoices[0];
+  const activeBond = hasPartnerPicker
+    ? getSisterBondDef([selectedMission.solariaHero, activePartner])
+    : null;
+
+  function deploySelectedMission() {
+    const chosenPartner = hasPartnerPicker ? [activePartner] : undefined;
+    setMissionModalOpen(false);
+    onStartMission(
+      selectedMission,
+      selectedMission.allowHeroChoice ? finaleHero : undefined,
+      effectiveDifficulty,
+      chosenPartner
+    );
+  }
 
   return (
     <div className="realm-shell">
@@ -160,64 +306,17 @@ export function RealmMapScreen({
         <div className="brand">
           <h1>Crown &amp; Citadel</h1>
           <span className="subtitle">
-            {chapter.label} • {completedCount} / {ALL_CAMPAIGN_MISSIONS.length} Missions Cleared
+            {completedCount} / {ALL_CAMPAIGN_MISSIONS.length} Missions Cleared
           </span>
         </div>
 
         <div className="top-actions">
-          {devMode && (
-            <>
-              <select
-                className="quick-jump-select"
-                value=""
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) return;
-                  if (val.startsWith('mission:')) {
-                    const m = ALL_CAMPAIGN_MISSIONS.find((x) => x.id === val.slice(8));
-                    if (m) onStartMission(m, undefined, effectiveDifficulty);
-                  } else if (val.startsWith('map:')) {
-                    onQuickLaunchMap(val.slice(4) as MapId);
-                  }
-                }}
-                title="Dev Mode: Jump straight into any of the 25 campaign missions or skirmish maps"
-              >
-                <option value="">⚡ Jump to Any Mission / Map…</option>
-                {CAMPAIGN_CHAPTERS.map((ch) => (
-                  <optgroup key={ch.id} label={ch.label}>
-                    {ch.missions.map((m) => (
-                      <option key={m.id} value={`mission:${m.id}`}>
-                        M{m.number}
-                        {m.branch === 'vanguard' ? 'A' : m.branch === 'bulwark' ? 'B' : ''}: {m.title} (
-                        {HERO_DEFS[m.solariaHero].name})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-                <optgroup label="Skirmish Maps (Instant Play)">
-                  {MAP_LIST.map((mp) => (
-                    <option key={mp.id} value={`map:${mp.id}`}>
-                      {mp.name} ({mp.sizeLabel})
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-              <button
-                className="btn ghost"
-                onClick={() => setUnlockAll((v) => !v)}
-                title="Unlock all 25 missions immediately for playtesting"
-              >
-                {unlockAll ? '🔓 All Unlocked' : '🔒 Progression'}
-              </button>
-            </>
-          )}
-
           <button
-            className="btn profile-pill"
+            className="btn ghost profile-pill-btn"
             onClick={() => setProfileOpen(true)}
-            title="Switch player profile or reset a campaign save slot"
+            title="Switch player save profile"
           >
-            👑 {activeProfile.name}
+            👤 {activeProfile.name}
           </button>
           <button
             className="btn ghost"
@@ -242,7 +341,7 @@ export function RealmMapScreen({
               ▶ Continue (Turn {quicksave.game.turn})
             </button>
           )}
-          {councilAvailable && (
+          {act1Cleared && (
             <button
               className="btn gold"
               onClick={() => setCouncilOpen(true)}
@@ -264,246 +363,551 @@ export function RealmMapScreen({
           <button className="btn gold" onClick={onOpenWarRoom}>
             ⚔ War Room
           </button>
-          <button className="btn ghost" onClick={onOpenCodex} title="Open Unit, Hero & Terrain Codex">
+          <button className="btn ghost" onClick={onOpenCodex} title="Open Unit, Hero, Terrain & Chronicle Codex">
             📖 Codex
           </button>
           <button
             className="btn ghost"
             onClick={onToggleBgm}
-            title="Toggle 16-bit procedural background music"
+            title={bgmOn ? 'Mute background music' : 'Enable background music'}
+            aria-label={bgmOn ? 'Mute background music' : 'Enable background music'}
           >
-            🎵 {bgmOn ? 'Music' : 'Muted'}
+            {bgmOn ? '🔊' : '🔇'}
           </button>
-          <button
-            className={`btn ghost ${devMode ? 'dev-active' : ''}`}
-            onClick={() => {
-              setDevMode((v) => {
-                const next = !v;
-                if (!next) setUnlockAll(false);
-                return next;
-              });
-            }}
-            title="Toggle Development Tools (Jump dropdown, Chapter tabs, Unlock All) — Ctrl+Shift+D"
-          >
-            🛠 {devMode ? 'Dev: ON' : 'Dev'}
-          </button>
+          <div className="dev-popover-wrap" ref={devMenuRef}>
+            <button
+              className={`btn ghost ${devMode || unlockAll ? 'dev-active' : ''}`}
+              onClick={() => setDevMenuOpen((v) => !v)}
+              title="Open Development Tools menu (Ctrl+Shift+D toggles Dev Mode)"
+            >
+              🛠 {devMode || unlockAll ? 'Dev: ON' : 'Dev'} ▾
+            </button>
+
+            {devMenuOpen && (
+              <div className="dev-popover" role="region" aria-label="Developer Tools">
+                <button
+                  className={`btn ghost ${devMode ? 'dev-active' : ''}`}
+                  onClick={() => {
+                    setDevMode((v) => {
+                      const next = !v;
+                      if (!next) setUnlockAll(false);
+                      return next;
+                    });
+                  }}
+                  title="Show all campaign chapters, Epilogue, and all 18 Campfire Supports"
+                >
+                  🛠 Dev Mode: {devMode ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  className={`btn ghost ${unlockAll ? 'dev-active' : ''}`}
+                  onClick={() => {
+                    setUnlockAll((v) => {
+                      const next = !v;
+                      if (next) setDevMode(true);
+                      return next;
+                    });
+                  }}
+                  title="Unlock all individual missions for testing"
+                >
+                  🔓 Unlock All Missions: {unlockAll ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  className="btn gold"
+                  onClick={() => {
+                    setDevMenuOpen(false);
+                    setCouncilOpen(true);
+                  }}
+                  title="Open Rebel Council branch selector (Vanguard vs. Bulwark)"
+                >
+                  ⚖ Rebel Council
+                  {progress.chosenBranch
+                    ? `: ${progress.chosenBranch === 'vanguard' ? 'Vanguard' : 'Bulwark'}`
+                    : ''}
+                </button>
+                <select
+                  className="quick-jump-select"
+                  value=""
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    setDevMenuOpen(false);
+                    if (val.startsWith('mission:')) {
+                      const m = [...ALL_CAMPAIGN_MISSIONS, ...EPILOGUE_MISSIONS].find(
+                        (x) => x.id === val.slice(8)
+                      );
+                      if (m) onStartMission(m, undefined, effectiveDifficulty);
+                    } else if (val.startsWith('map:')) {
+                      onQuickLaunchMap(val.slice(4) as MapId);
+                    }
+                  }}
+                  title="Jump straight into any campaign mission, epilogue, or skirmish map"
+                >
+                  <option value="">⚡ Jump to Any Mission / Map…</option>
+                  {allChapters.map((ch) => (
+                    <optgroup key={ch.id} label={ch.label}>
+                      {ch.missions.map((m) => (
+                        <option key={m.id} value={`mission:${m.id}`}>
+                          M{m.number}
+                          {m.branch === 'vanguard' ? 'A' : m.branch === 'bulwark' ? 'B' : ''}: {m.title} (
+                          {HERO_DEFS[m.solariaHero].name})
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <optgroup label="All 25 Skirmish Battlefields">
+                    {MAP_LIST.map((mp) => (
+                      <option key={mp.id} value={`map:${mp.id}`}>
+                        {mp.name} ({mp.sizeLabel})
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Only show Chapter Tabs once multiple chapters are unlocked (or in Dev Mode) */}
-      {visibleChapters.length > 1 && (
-        <div className="chapter-tabs">
-          {visibleChapters.map((ch) => {
-            const isChosen =
-              ch.branch !== 'shared' && progress.chosenBranch === ch.branch;
-            return (
-              <button
-                key={ch.id}
-                className={`chapter-tab ${ch.id === chapter.id ? 'active' : ''} ${ch.branch}`}
-                onClick={() => {
-                  setChapterId(ch.id);
-                  setSelectedId(ch.missions[0].id);
-                }}
-              >
-                {ch.shortLabel}
-                {isChosen ? ' ★' : ''}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <main className="realm-layout">
-        <section className="realm-map-card">
-          <div className="realm-canvas">
-            <RealmMapArt
-              chapterId={chapter.id === 'epilogue' ? 'act1' : chapter.id}
-              missions={chapter.missions}
+      {/* LEVEL 1: CONTINENTAL WORLD MAP OVERVIEW */}
+      {viewMode === 'world' ? (
+        <main className="world-atlas-stage">
+          <div className="world-atlas-frame">
+            <div
+              className="realm-illustrated-bg world"
+              style={{ backgroundImage: `url('./maps/world-continent.jpg')` }}
+              aria-hidden="true"
             />
+            <div className="realm-map-vignette world" aria-hidden="true" />
 
-            {chapter.missions.map((m) => {
-              const mUnlocked = isUnlocked(m);
-              const mRec = progress.completed[m.id];
-              const isSelected = m.id === selectedMission.id;
-              const suffix = m.branch === 'vanguard' ? 'A' : m.branch === 'bulwark' ? 'B' : '';
+            <div className="world-atlas-banner">
+              <h2>Continent of Solaria &amp; The Iron Crown</h2>
+              <p>Select a theater region to zoom into its campaign battles</p>
+            </div>
+
+            {allChapters.map((ch) => {
+              const pos = WORLD_REGION_POS[ch.id];
+              const isOpen = isChapterUnlocked(ch.id);
+              // Hide Epilogue pin until finale cleared or Dev Mode
+              if (ch.id === 'epilogue' && !isOpen) return null;
+
+              const clearedInRegion = ch.missions.filter((m) =>
+                Boolean(progress.completed[m.id])
+              ).length;
+              const isComplete = clearedInRegion === ch.missions.length;
+
               return (
                 <button
-                  key={m.id}
-                  className={`mission-node ${isSelected ? 'selected' : ''} ${mUnlocked ? 'unlocked' : 'locked'} ${mRec ? 'cleared' : ''}`}
-                  style={{ left: `${m.realmMapPos.x}%`, top: `${m.realmMapPos.y}%` }}
-                  onClick={() => setSelectedId(m.id)}
+                  key={ch.id}
+                  className={`world-region-pin ${isOpen ? 'unlocked' : 'locked'} ${
+                    isComplete ? 'completed' : ''
+                  } ${ch.branch}`}
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+                  disabled={!isOpen}
+                  onClick={() => enterTheater(ch.id)}
+                  title={isOpen ? `Enter ${ch.label}` : pos.lockHint}
                 >
-                  <span className="node-num">
-                    {mUnlocked ? `${m.number}${suffix}` : '🔒'}
+                  <span className="region-pin-crest">
+                    {!isOpen ? '🔒' : ch.id === 'epilogue' ? '👑' : isComplete ? '★' : '⚔'}
                   </span>
-                  <span className="node-title">{m.title}</span>
-                  {mRec && <span className={`node-rank rank-${mRec.bestRank}`}>{mRec.bestRank}</span>}
+                  <span className="region-pin-body">
+                    <span className="region-pin-act">{ch.shortLabel}</span>
+                    <strong className="region-pin-name">{pos.regionTitle}</strong>
+                    <span className="region-pin-meta">
+                      {isOpen
+                        ? `${clearedInRegion} / ${ch.missions.length} Cleared`
+                        : pos.lockHint}
+                    </span>
+                  </span>
                 </button>
               );
             })}
           </div>
-        </section>
-
-        <aside className="panel briefing-card">
-          <div className="briefing-head">
-            <span className="wr-tag">{selectedMission.subtitle}</span>
-            <h2>
-              Mission {selectedMission.number}
-              {selectedMission.branch === 'vanguard'
-                ? 'A'
-                : selectedMission.branch === 'bulwark'
-                  ? 'B'
-                  : ''}
-              : {selectedMission.title}
-            </h2>
-          </div>
-
-          <div className="briefing-meta">
-            <div className="inspect-row">
-              <span className="muted">Battlefield</span>
-              <strong>
-                {MAP_REGISTRY[selectedMission.mapId].name} ({MAP_REGISTRY[selectedMission.mapId].sizeLabel})
-              </strong>
-            </div>
-            <div className="inspect-row">
-              <span className="muted">Your Commander</span>
-              <strong>
-                ★ {HERO_DEFS[selectedMission.allowHeroChoice ? finaleHero : selectedMission.solariaHero].name}
-              </strong>
-            </div>
-            <div className="inspect-row">
-              <span className="muted">Enemy Commander</span>
-              <strong>★ {HERO_DEFS[selectedMission.ironholdHero].name}</strong>
-            </div>
-            <div className="inspect-row">
-              <span className="muted">Par Turns (S-Rank)</span>
-              <strong>≤ {selectedMission.parTurns} Turns</strong>
-            </div>
-          </div>
-
-          <div className="finale-hero-pick">
-            <span className="muted small">
-              CPU Difficulty (Default: {selectedMission.difficulty}):
-            </span>
-            <div className="map-switcher">
-              {AI_DIFFICULTY_LIST.map((p) => (
+        </main>
+      ) : (
+        /* LEVEL 2: REGIONAL THEATER MAP + VISUAL MISSION BRIEFING */
+        <>
+          <div className="chapter-tabs">
+            <button
+              className="chapter-tab world-back-tab"
+              onClick={() => setViewMode('world')}
+              title="Zoom out to the Continental World Map"
+            >
+              ← 🗺 World Map
+            </button>
+            {visibleChapters.map((ch) => {
+              const isChosen =
+                ch.branch !== 'shared' && progress.chosenBranch === ch.branch;
+              return (
                 <button
-                  key={p.id}
-                  className={`map-chip ${effectiveDifficulty === p.id ? 'active' : ''}`}
-                  onClick={() => setDifficultyOverride(p.id)}
-                  title={p.description}
+                  key={ch.id}
+                  className={`chapter-tab ${ch.id === chapter.id ? 'active' : ''} ${ch.branch}`}
+                  onClick={() => {
+                    setChapterId(ch.id);
+                    const nextUnplayed =
+                      ch.missions.find((m) => isUnlocked(m) && !progress.completed[m.id]) ??
+                      ch.missions[0];
+                    setSelectedId(nextUnplayed.id);
+                  }}
                 >
-                  {p.name}
+                  {ch.shortLabel}
+                  {isChosen ? ' ★' : ''}
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {selectedMission.number >= 5 && selectedMission.number < 15 && (() => {
-            const lead = selectedMission.solariaHero;
-            const partnerChoices = SOLARIA_HEROES.filter((h) => h !== lead);
-            const activePartner =
-              partnerHero && partnerChoices.includes(partnerHero)
-                ? partnerHero
-                : partnerChoices[0];
-            const bond = getSisterBondDef([lead, activePartner]);
-            return (
-              <div className="finale-hero-pick">
-                <span className="muted small">
-                  ✦ Choose Partner Sister (2-Hero Bond):
-                </span>
-                <div className="map-switcher">
-                  {partnerChoices.map((hid) => (
-                    <button
-                      key={hid}
-                      className={`map-chip ${activePartner === hid ? 'active' : ''}`}
-                      onClick={() => setPartnerHero(hid)}
-                    >
-                      ★ {HERO_DEFS[hid].name}
-                    </button>
-                  ))}
-                </div>
-                {bond && (
-                  <p className="bond-preview-line">
-                    ✦ <strong>{bond.name}:</strong> {bond.summary}
-                  </p>
-                )}
-              </div>
-            );
-          })()}
-
-          {selectedMission.allowHeroChoice && (
-            <div className="finale-hero-pick">
-              <span className="muted small">
-                ♛ Finale — All 4 Sisters Deploy Together! Choose Lead Hero Power:
-              </span>
-              <div className="map-switcher">
-                {SOLARIA_HEROES.map((hid) => (
-                  <button
-                    key={hid}
-                    className={`map-chip ${finaleHero === hid ? 'active' : ''}`}
-                    onClick={() => setFinaleHero(hid)}
-                  >
-                    ★ {HERO_DEFS[hid].name}
-                  </button>
-                ))}
-              </div>
-              <p className="bond-preview-line">
-                ♛ <strong>Crown of Four Mega-Aura:</strong> +25% Atk, +25% Def, +1 Move &amp; +15 HP heal when 3–4 Sisters overlap!
-              </p>
-            </div>
-          )}
-
-          <div className="briefing-obj">
-            <h3>Objective</h3>
-            <p className="muted small">{selectedMission.objective.summary}</p>
-          </div>
-
-          {record && (
-            <div className="briefing-record">
-              <span className={`rank-shield rank-${record.bestRank}`}>{record.bestRank}</span>
-              <div>
-                <strong>Best Clear: {record.bestScore} / 300</strong>
-                <p className="muted small">Fastest Victory: {record.bestTurns} turns</p>
-              </div>
-            </div>
-          )}
-
-          <button
-            className="btn gold deploy-btn"
-            disabled={!unlocked}
-            onClick={() => {
-              const lead = selectedMission.allowHeroChoice
-                ? finaleHero
-                : selectedMission.solariaHero;
-              const partnerChoices = SOLARIA_HEROES.filter((h) => h !== lead);
-              const chosenPartner =
-                selectedMission.number >= 5 && selectedMission.number < 15
-                  ? [
-                      partnerHero && partnerChoices.includes(partnerHero)
-                        ? partnerHero
-                        : partnerChoices[0],
-                    ]
-                  : undefined;
-              onStartMission(
-                selectedMission,
-                selectedMission.allowHeroChoice ? finaleHero : undefined,
-                effectiveDifficulty,
-                chosenPartner
               );
-            }}
-          >
-            {unlocked ? `⚔ Deploy — ${selectedMission.title}` : '🔒 Clear Previous Mission to Unlock'}
-          </button>
-        </aside>
-      </main>
+            })}
+          </div>
+
+          <main className={`realm-layout ${briefingLayout === 'modal' ? 'full-map' : ''}`}>
+            <section className="realm-map-card">
+              <div className="realm-canvas">
+                <RealmMapArt chapterId={chapter.id} missions={chapter.missions} />
+
+                {chapter.missions.map((m) => {
+                  const mUnlocked = isUnlocked(m);
+                  const mRec = progress.completed[m.id];
+                  const isSelected = m.id === selectedMission.id;
+                  const suffix =
+                    m.branch === 'vanguard' ? 'A' : m.branch === 'bulwark' ? 'B' : '';
+                  const isNextStory = mUnlocked && !mRec;
+                  return (
+                    <button
+                      key={m.id}
+                      className={`mission-node ${isSelected ? 'selected' : ''} ${
+                        mUnlocked ? 'unlocked' : 'locked'
+                      } ${mRec ? 'cleared' : ''} ${isNextStory ? 'next-story' : ''}`}
+                      style={{ left: `${m.realmMapPos.x}%`, top: `${m.realmMapPos.y}%` }}
+                      onClick={() => {
+                        setSelectedId(m.id);
+                        if (briefingLayout === 'modal') {
+                          setMissionModalOpen(true);
+                        }
+                      }}
+                    >
+                      {isSelected && mUnlocked && (
+                        <HeroNodeSprite heroId={displayLeadHero} />
+                      )}
+                      <span className="node-num">
+                        {mUnlocked ? `${m.number}${suffix}` : '🔒'}
+                      </span>
+                      <span className="node-title">{m.title}</span>
+                      {mRec && (
+                        <span className={`node-rank rank-${mRec.bestRank}`}>
+                          {mRec.bestRank}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* OPTION A: Compact Sidebar + Pinned Deploy Footer */}
+            {briefingLayout === 'panel' && (
+              <aside className="panel briefing-card compact-briefing">
+                <div className="briefing-scroll-body">
+                  <div className="briefing-head compact">
+                    <span className="wr-tag">{selectedMission.subtitle}</span>
+                    <h2>
+                      M{selectedMission.number}
+                      {selectedMission.branch === 'vanguard'
+                        ? 'A'
+                        : selectedMission.branch === 'bulwark'
+                          ? 'B'
+                          : ''}
+                      : {selectedMission.title}
+                    </h2>
+                  </div>
+
+                  <div className="briefing-vs-banner compact">
+                    <div className="briefing-vs-side solaria">
+                      <BriefingPortrait heroId={displayLeadHero} />
+                      <div>
+                        <span className="vs-label">Solaria</span>
+                        <strong>{HERO_DEFS[displayLeadHero].name}</strong>
+                      </div>
+                    </div>
+                    <span className="briefing-vs-badge">VS</span>
+                    <div className="briefing-vs-side ironhold">
+                      <div style={{ textAlign: 'right' }}>
+                        <span className="vs-label">Ironhold</span>
+                        <strong>{HERO_DEFS[selectedMission.ironholdHero].name}</strong>
+                      </div>
+                      <BriefingPortrait heroId={selectedMission.ironholdHero} />
+                    </div>
+                  </div>
+
+                  <div className="briefing-map-preview compact">
+                    <MapPreviewCanvas
+                      mapId={selectedMission.mapId}
+                      width={296}
+                      height={78}
+                    />
+                    <div className="briefing-map-caption">
+                      <span>{MAP_REGISTRY[selectedMission.mapId].name}</span>
+                      <span>
+                        {MAP_REGISTRY[selectedMission.mapId].sizeLabel} • Par ≤{' '}
+                        {selectedMission.parTurns}t
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="briefing-obj-inline">
+                    <strong>Objective:</strong> {selectedMission.objective.summary}
+                  </p>
+
+                  <div className="briefing-compact-row">
+                    <span className="muted small">Difficulty</span>
+                    <div className="segmented-pills">
+                      {AI_DIFFICULTY_LIST.map((p) => (
+                        <button
+                          key={p.id}
+                          className={`seg-pill ${effectiveDifficulty === p.id ? 'active' : ''}`}
+                          onClick={() => setDifficultyOverride(p.id)}
+                          title={p.description}
+                        >
+                          {p.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {hasPartnerPicker && (
+                    <div className="briefing-compact-row">
+                      <span className="muted small">✦ Partner</span>
+                      <div className="segmented-pills">
+                        {partnerChoices.map((hid) => (
+                          <button
+                            key={hid}
+                            className={`seg-pill ${activePartner === hid ? 'active' : ''}`}
+                            onClick={() => setPartnerHero(hid)}
+                          >
+                            {HERO_DEFS[hid].name}
+                          </button>
+                        ))}
+                      </div>
+                      {activeBond && (
+                        <p className="bond-preview-line compact">
+                          ✦ <strong>{activeBond.name}:</strong> {activeBond.summary}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedMission.allowHeroChoice && (
+                    <div className="briefing-compact-row">
+                      <span className="muted small">♛ Lead Sister (All 4 Deploy!)</span>
+                      <div className="segmented-pills">
+                        {SOLARIA_HEROES.map((hid) => (
+                          <button
+                            key={hid}
+                            className={`seg-pill ${finaleHero === hid ? 'active' : ''}`}
+                            onClick={() => setFinaleHero(hid)}
+                          >
+                            {HERO_DEFS[hid].name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {record && (
+                    <div className="briefing-record compact">
+                      Best:{' '}
+                      <strong className={`rank-text-${record.bestRank}`}>
+                        {record.bestRank}
+                      </strong>{' '}
+                      • {record.bestScore} pts • {record.bestTurns}t
+                    </div>
+                  )}
+                </div>
+
+                <div className="briefing-pinned-footer">
+                  <button
+                    className="btn gold deploy-btn"
+                    disabled={!unlocked}
+                    onClick={deploySelectedMission}
+                  >
+                    {unlocked
+                      ? `⚔ Deploy — ${selectedMission.title}`
+                      : '🔒 Clear Previous Mission'}
+                  </button>
+                </div>
+              </aside>
+            )}
+          </main>
+
+          {/* OPTION B: Wide 2-Column Deployment Modal on Mission Click */}
+          {briefingLayout === 'modal' && missionModalOpen && (
+            <div
+              className="modal-backdrop"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setMissionModalOpen(false);
+              }}
+            >
+              <div
+                className="deploy-modal-card"
+                role="dialog"
+                aria-label="Mission Deployment Briefing"
+              >
+                <div className="modal-header">
+                  <div>
+                    <span className="wr-tag">{selectedMission.subtitle}</span>
+                    <h2>
+                      Mission {selectedMission.number}
+                      {selectedMission.branch === 'vanguard'
+                        ? 'A'
+                        : selectedMission.branch === 'bulwark'
+                          ? 'B'
+                          : ''}
+                      : {selectedMission.title}
+                    </h2>
+                  </div>
+                  <button
+                    className="btn ghost"
+                    onClick={() => setMissionModalOpen(false)}
+                  >
+                    ✕ Close
+                  </button>
+                </div>
+
+                <div className="deploy-modal-grid">
+                  {/* Left Column: VS Portraits, Big Minimap & Objective */}
+                  <div className="deploy-col">
+                    <div className="briefing-vs-banner">
+                      <div className="briefing-vs-side solaria">
+                        <BriefingPortrait heroId={displayLeadHero} />
+                        <div>
+                          <span className="vs-label">Solaria</span>
+                          <strong>{HERO_DEFS[displayLeadHero].name}</strong>
+                        </div>
+                      </div>
+                      <span className="briefing-vs-badge">VS</span>
+                      <div className="briefing-vs-side ironhold">
+                        <div style={{ textAlign: 'right' }}>
+                          <span className="vs-label">Ironhold</span>
+                          <strong>{HERO_DEFS[selectedMission.ironholdHero].name}</strong>
+                        </div>
+                        <BriefingPortrait heroId={selectedMission.ironholdHero} />
+                      </div>
+                    </div>
+
+                    <div className="briefing-map-preview">
+                      <MapPreviewCanvas
+                        mapId={selectedMission.mapId}
+                        width={320}
+                        height={144}
+                      />
+                      <div className="briefing-map-caption">
+                        <span>{MAP_REGISTRY[selectedMission.mapId].name}</span>
+                        <span>
+                          {MAP_REGISTRY[selectedMission.mapId].sizeLabel} • Par ≤{' '}
+                          {selectedMission.parTurns} Turns
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="briefing-objective">
+                      <strong>Objective</strong>
+                      <p>{selectedMission.objective.summary}</p>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Difficulty, Partner Bond, Best Rank & Deploy */}
+                  <div className="deploy-col">
+                    <div className="finale-hero-pick">
+                      <span className="muted small">
+                        CPU Difficulty (Default: {selectedMission.difficulty}):
+                      </span>
+                      <div className="map-switcher">
+                        {AI_DIFFICULTY_LIST.map((p) => (
+                          <button
+                            key={p.id}
+                            className={`map-chip ${effectiveDifficulty === p.id ? 'active' : ''}`}
+                            onClick={() => setDifficultyOverride(p.id)}
+                            title={p.description}
+                          >
+                            {p.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {hasPartnerPicker && (
+                      <div className="finale-hero-pick">
+                        <span className="muted small">
+                          ✦ Choose Partner Sister (2-Hero Bond):
+                        </span>
+                        <div className="map-switcher">
+                          {partnerChoices.map((hid) => (
+                            <button
+                              key={hid}
+                              className={`map-chip ${activePartner === hid ? 'active' : ''}`}
+                              onClick={() => setPartnerHero(hid)}
+                            >
+                              ★ {HERO_DEFS[hid].name}
+                            </button>
+                          ))}
+                        </div>
+                        {activeBond && (
+                          <p className="bond-preview-line">
+                            ✦ <strong>{activeBond.name}:</strong> {activeBond.summary}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {selectedMission.allowHeroChoice && (
+                      <div className="finale-hero-pick">
+                        <span className="muted small">
+                          ♛ Finale — All 4 Sisters Deploy Together! Choose Lead Hero Power:
+                        </span>
+                        <div className="map-switcher">
+                          {SOLARIA_HEROES.map((hid) => (
+                            <button
+                              key={hid}
+                              className={`map-chip ${finaleHero === hid ? 'active' : ''}`}
+                              onClick={() => setFinaleHero(hid)}
+                            >
+                              ★ {HERO_DEFS[hid].name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {record && (
+                      <div className="briefing-record">
+                        Best Rank:{' '}
+                        <strong className={`rank-text-${record.bestRank}`}>
+                          {record.bestRank}
+                        </strong>{' '}
+                        • Score {record.bestScore} • {record.bestTurns} Turns
+                      </div>
+                    )}
+
+                    <button
+                      className="btn gold deploy-btn"
+                      style={{ marginTop: 'auto' }}
+                      disabled={!unlocked}
+                      onClick={deploySelectedMission}
+                    >
+                      {unlocked
+                        ? `⚔ Deploy — ${selectedMission.title}`
+                        : '🔒 Clear Previous Mission to Unlock'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       {councilOpen && (
         <CouncilChoiceModal
           currentBranch={progress.chosenBranch}
           onChoose={(b) => {
             onChooseBranch(b);
-            setChapterId(b === 'vanguard' ? 'act2_vanguard' : 'act2_bulwark');
+            enterTheater(b === 'vanguard' ? 'act2_vanguard' : 'act2_bulwark');
           }}
           onClose={() => setCouncilOpen(false)}
         />
@@ -516,6 +920,7 @@ export function RealmMapScreen({
           onSelectProfile={(pid) => {
             onSwitchProfile(pid);
             setChapterId('act1');
+            setViewMode('world');
           }}
           onResetProfile={onResetProfile}
           onBackupImported={onReloadSaves}
