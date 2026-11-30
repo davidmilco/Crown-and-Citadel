@@ -14,12 +14,14 @@ import { MAP_REGISTRY } from '@/data/maps';
 import { getTutorialLessonById } from '@/data/tutorial';
 import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
+import { getObjectiveProgressLabel } from '@/engine/campaign';
 import {
   computeCombatPreview,
   computeGateDamage,
   displayedHp,
   getAttackableEnemyGates,
   getAttackableEnemyUnits,
+  getHealableAllies,
 } from '@/engine/combat';
 import {
   canActivateHeroPower,
@@ -27,6 +29,7 @@ import {
   getActiveBondAt,
   getCombatModifiers,
   getCoveringHeroes,
+  getShrineBonuses,
   hasSisterResonance,
 } from '@/engine/heroes';
 import { getUnloadableTiles, getUnitAt } from '@/engine/pathfinding';
@@ -149,6 +152,7 @@ export function App() {
     resetProfile,
     chooseCampaignBranch,
     markSupportSceneRead,
+    equipRelic,
     startMission,
     startTutorial,
     enterRealmMap,
@@ -161,6 +165,7 @@ export function App() {
     cancelSelection,
     confirmWait,
     confirmCapture,
+    confirmHealAlly,
     confirmAttackUnit,
     confirmAttackGate,
     startUnloadCargo,
@@ -512,6 +517,7 @@ export function App() {
           onOpenCodex={() => setCodexOpen(true)}
           onStartTutorial={() => startTutorial('tut_1')}
           onMarkSupportRead={(sid) => void markSupportSceneRead(sid)}
+          onEquipRelic={(rid) => void equipRelic(rid)}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}
         />
@@ -811,6 +817,10 @@ export function App() {
     selectedUnit && pendingMoveTo
       ? getAttackableEnemyGates(game, selectedUnit, pendingMoveTo)
       : [];
+  const stagedHealables =
+    selectedUnit && pendingMoveTo
+      ? getHealableAllies(game, selectedUnit, pendingMoveTo)
+      : [];
   const canStagedCapture = Boolean(
     selectedUnit &&
       pendingMoveTo &&
@@ -876,6 +886,10 @@ export function App() {
           <strong>Turn {game.turn}</strong>
           <span className="desktop-only">•</span>
           <span className="desktop-only">{game.players[game.activeRealm].name}</span>
+          {activeMission && (() => {
+            const badge = getObjectiveProgressLabel(game, activeMission.objective);
+            return badge ? <span className="objective-hud-pill">{badge}</span> : null;
+          })()}
           {cpuBusy && <span className="cpu-tag">CPU…</span>}
         </div>
 
@@ -1191,6 +1205,15 @@ export function App() {
                   </button>
                 );
               })}
+              {stagedHealables.map((ally) => (
+                <button
+                  key={ally.id}
+                  className="btn gold"
+                  onClick={() => confirmHealAlly(ally.id)}
+                >
+                  ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} (+5 HP)
+                </button>
+              ))}
               {stagedUnloadables.map((cargo) => (
                 <button
                   key={cargo.id}
@@ -1398,6 +1421,15 @@ export function App() {
                     ⚑ Capture Property
                   </button>
                 )}
+                {stagedHealables.map((ally) => (
+                  <button
+                    key={ally.id}
+                    className="btn gold"
+                    onClick={() => confirmHealAlly(ally.id)}
+                  >
+                    ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} (+5 HP)
+                  </button>
+                ))}
                 {stagedEnemies.map((enemy) => {
                   const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
                   const isTutTarget =
@@ -1500,6 +1532,11 @@ export function App() {
                     Gate Integrity: <strong>{inspectTile.gateHp ?? MAX_GATE_HP}/{MAX_GATE_HP}</strong>
                   </p>
                 )}
+                {inspectTile.supplyGold && inspectTile.supplyGold > 0 && (
+                  <p className="gate-hp">
+                    💰 Supply Cache: <strong>+{inspectTile.supplyGold.toLocaleString()}G</strong> (move any unit here to claim!)
+                  </p>
+                )}
                 {inspectUnit && (
                   <div className="unit-inspect">
                     <div className="inspect-row">
@@ -1521,7 +1558,9 @@ export function App() {
                     )}
                     {(() => {
                       const covering = getCoveringHeroes(game, inspectUnit.owner, inspectUnit);
-                      if (covering.length === 0) return null;
+                      const shrines = getShrineBonuses(game, inspectUnit.owner);
+                      const hasShrines = shrines.offense > 0 || shrines.defense > 0 || shrines.valorPerTurn > 0;
+                      if (covering.length === 0 && !hasShrines) return null;
                       const mod = getCombatModifiers(game, inspectUnit.owner, inspectUnit);
                       const bond = getActiveBondAt(game, inspectUnit.owner, inspectUnit);
                       const atkDelta = mod.offense - 100;
@@ -1534,7 +1573,9 @@ export function App() {
                           ? `♛ Crown of Four (${covering.length} Sisters!)`
                           : bond
                             ? `✦ ${bond.name} (${heroNames})`
-                            : `★ ${heroNames}’s Command Aura`;
+                            : covering.length === 1
+                              ? `★ ${heroNames}’s Command Aura`
+                              : `⛩ Held Shrine Blessings`;
 
                       return (
                         <div className={`aura-breakdown ${tierClass}`}>
@@ -1544,6 +1585,9 @@ export function App() {
                             {defDelta > 0 && <span>+{defDelta}% Def</span>}
                             {bond && bond.moveBonus > 0 && <span>+{bond.moveBonus} Move</span>}
                             {bond && bond.turnHeal > 0 && <span>+{bond.turnHeal} HP/turn</span>}
+                            {shrines.valorPerTurn > 0 && (
+                              <span>+{shrines.valorPerTurn} Valor/t</span>
+                            )}
                             {inspectUnit.heroId && covering.length >= 2 && (
                               <span className="res-pill">2× Power Resonance</span>
                             )}

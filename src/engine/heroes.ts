@@ -107,8 +107,44 @@ export function getCommandAuraTiles(state: GameState, realm: RealmId): Coord[] {
 }
 
 /**
+ * Computes army-wide Shrine bonuses currently held by `realm`.
+ */
+export function getShrineBonuses(
+  state: GameState,
+  realm: RealmId
+): {
+  offense: number;
+  defense: number;
+  valorPerTurn: number;
+  warCount: number;
+  aegisCount: number;
+  sunCount: number;
+} {
+  let warCount = 0;
+  let aegisCount = 0;
+  let sunCount = 0;
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      const tile = state.tiles[y][x];
+      if (tile.owner !== realm) continue;
+      if (tile.terrain === 'war_shrine') warCount += 1;
+      else if (tile.terrain === 'aegis_shrine') aegisCount += 1;
+      else if (tile.terrain === 'sun_shrine') sunCount += 1;
+    }
+  }
+  return {
+    offense: Math.min(15, warCount * 5),
+    defense: Math.min(15, aegisCount * 5),
+    valorPerTurn: Math.min(30, sunCount * 10),
+    warCount,
+    aegisCount,
+    sunCount,
+  };
+}
+
+/**
  * Computes total Offense and Defense multipliers (default 100) for a unit at `coord`,
- * including Command Auras, overlapping Sisterhood Bonds, and 2× Sister Resonance on Hero Powers.
+ * including Command Auras, overlapping Sisterhood Bonds, 2× Sister Resonance, and held Shrines.
  */
 export function getCombatModifiers(
   state: GameState,
@@ -119,9 +155,10 @@ export function getCombatModifiers(
   const leadDef = HERO_DEFS[player.heroId];
   const covering = getCoveringHeroes(state, realm, coord);
   const inAura = covering.length > 0;
+  const shrines = getShrineBonuses(state, realm);
 
-  let offense = 100;
-  let defense = 100;
+  let offense = 100 + shrines.offense;
+  let defense = 100 + shrines.defense;
   let bondName: string | undefined;
 
   if (inAura) {
@@ -159,7 +196,40 @@ export function getCombatModifiers(
     defense += leadDef.powerDefenseBonus * mult;
   }
 
+  // Royal Armory Relic combat modifiers
+  const tileTerrain = state.tiles[coord.y]?.[coord.x]?.terrain;
+  if (
+    player.activeRelicId === 'vanguard_horn' &&
+    (tileTerrain === 'plains' || tileTerrain === 'road')
+  ) {
+    offense += 5;
+  }
+  if (
+    player.activeRelicId === 'bastion_crest' &&
+    (tileTerrain === 'woods' || tileTerrain === 'mountain' || tileTerrain === 'wall')
+  ) {
+    defense += 5;
+  }
+
   return { offense, defense, inAura, bondName };
+}
+
+/**
+ * Applies start-of-battle Royal Armory Relic effects (Sunlit Pennant, Merchant's Ledger).
+ */
+export function applyRelicStartOfBattle(
+  state: GameState,
+  realm: RealmId,
+  relicId: GameState['players'][RealmId]['activeRelicId']
+): void {
+  if (!relicId) return;
+  const player = state.players[realm];
+  player.activeRelicId = relicId;
+  if (relicId === 'sunlit_pennant') {
+    player.valor = Math.min(100, player.valor + 20);
+  } else if (relicId === 'merchants_ledger') {
+    player.gold += 1500;
+  }
 }
 
 /**

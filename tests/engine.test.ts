@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { runCpuTurn } from '@/ai/basicAI';
 import { createBorderKeepState } from '@/data/maps/borderKeep';
 import { createIronValleyState } from '@/data/maps/ironValley';
+import { BASE_DAMAGE } from '@/data/units';
 import { executeAction } from '@/engine/actions';
-import { computeCombatPreview, computeRawDamage, displayedHp } from '@/engine/combat';
 import {
+  computeCombatPreview,
+  computeGateDamage,
+  computeRawDamage,
+  displayedHp,
+} from '@/engine/combat';
+import {
+  applyRelicStartOfBattle,
   canActivateHeroPower,
   canResummonHero,
   getCombatModifiers,
@@ -326,5 +333,96 @@ describe('Pure Rules Engine — Unit Tests', () => {
       y: wrenAfter.y,
     });
     expect(megaMod.bondName).toBe('Crown of Four');
+  });
+
+  it('applies War/Aegis/Sun Shrine bonuses and claims one-time Gold Supply Caches', () => {
+    const state = createBorderKeepState(88, false);
+    const custom: GameState = structuredClone(state);
+    custom.tiles[0][0] = { x: 0, y: 0, terrain: 'war_shrine', owner: 'solaria', capturePoints: 20 };
+    custom.tiles[0][1] = { x: 1, y: 0, terrain: 'aegis_shrine', owner: 'solaria', capturePoints: 20 };
+    custom.tiles[0][2] = { x: 2, y: 0, terrain: 'sun_shrine', owner: 'solaria', capturePoints: 20 };
+
+    const mods = getCombatModifiers(custom, 'solaria', { x: 0, y: 0 });
+    expect(mods.offense).toBe(105);
+    expect(mods.defense).toBe(105);
+
+    const swd = custom.units.find((u) => u.id === 'sol-swd-1')!;
+    const cacheX = swd.x + 1;
+    const cacheY = swd.y;
+    custom.tiles[cacheY][cacheX].supplyGold = 2500;
+    const goldBefore = custom.players.solaria.gold;
+
+    const afterClaim = executeAction(custom, {
+      type: 'MOVE_AND_WAIT',
+      unitId: swd.id,
+      to: { x: cacheX, y: cacheY },
+    });
+    expect(afterClaim.state.players.solaria.gold).toBe(goldBefore + 2500);
+    expect(afterClaim.state.tiles[cacheY][cacheX].supplyGold).toBeUndefined();
+    expect(afterClaim.events.some((e) => e.type === 'supply_claimed' && e.gold === 2500)).toBe(true);
+
+    const injured = afterClaim.state.units.find((u) => u.id === 'sol-swd-1')!;
+    injured.x = 2;
+    injured.y = 0;
+    injured.hp = 60;
+    afterClaim.state.players.solaria.valor = 10;
+    const endSol = executeAction(afterClaim.state, { type: 'END_TURN' });
+    const startSol = executeAction(endSol.state, { type: 'END_TURN' });
+    expect(startSol.state.players.solaria.valor).toBe(20);
+    expect(startSol.state.units.find((u) => u.id === 'sol-swd-1')!.hp).toBe(80);
+  });
+
+  it('supports Sun Cleric healing (+5 HP & +12 Valor), Sea Serpent naval matchups, and Royal Armory Relics', () => {
+    const state = createBorderKeepState(91, false);
+    const custom: GameState = structuredClone(state);
+    const goldBefore = custom.players.solaria.gold;
+
+    // 1. Royal Armory start-of-battle Relics
+    applyRelicStartOfBattle(custom, 'solaria', 'merchants_ledger');
+    expect(custom.players.solaria.gold).toBe(goldBefore + 1500);
+    applyRelicStartOfBattle(custom, 'solaria', 'sunlit_pennant');
+    expect(custom.players.solaria.valor).toBe(20);
+
+    // 2. Swift Spurs grants +1 Move on Turn 1
+    const swd = custom.units.find((u) => u.id === 'sol-swd-1')!;
+    const reachNormal = computeReachableTiles(custom, swd).destinations.length;
+    custom.players.solaria.activeRelicId = 'swift_spurs';
+    const reachSpurs = computeReachableTiles(custom, swd).destinations.length;
+    expect(reachSpurs).toBeGreaterThan(reachNormal);
+
+    // 3. Sapper's Kit boosts gate damage by 15%
+    const normalGate = computeGateDamage(custom, swd, { x: swd.x, y: swd.y });
+    custom.players.solaria.activeRelicId = 'sappers_kit';
+    const sapperGate = computeGateDamage(custom, swd, { x: swd.x, y: swd.y });
+    expect(sapperGate).toBeGreaterThanOrEqual(normalGate);
+
+    // 4. Sun Cleric heals adjacent wounded ally +50 HP (or +60 HP with Healer's Satchel) + 12 Valor
+    custom.players.solaria.activeRelicId = 'healers_satchel';
+    swd.hp = 30;
+    const cleric: GameState['units'][number] = {
+      id: 'sol-clr-1',
+      type: 'sun_cleric',
+      owner: 'solaria',
+      x: swd.x + 1,
+      y: swd.y,
+      hp: 100,
+      acted: false,
+    };
+    custom.units.push(cleric);
+    const valorBefore = custom.players.solaria.valor;
+    const healed = executeAction(custom, {
+      type: 'MOVE_AND_HEAL',
+      unitId: cleric.id,
+      to: { x: cleric.x, y: cleric.y },
+      targetUnitId: swd.id,
+    });
+    expect(healed.state.units.find((u) => u.id === swd.id)!.hp).toBe(90); // 30 + 50 + 10 satchel
+    expect(healed.state.players.solaria.valor).toBe(valorBefore + 12);
+    expect(healed.events.some((e) => e.type === 'unit_healed' && e.amount === 60)).toBe(true);
+
+    // 5. Sea Serpent & Sun Cleric combat niches
+    expect(BASE_DAMAGE.sea_serpent.galleon).toBe(95);
+    expect(BASE_DAMAGE.sun_cleric.battle_mage).toBe(85);
+    expect(BASE_DAMAGE.sun_cleric.war_golem).toBe(65);
   });
 });

@@ -40,7 +40,9 @@ export interface ReachableMap {
 export function computeReachableTiles(state: GameState, unit: Unit): ReachableMap {
   const def = UNIT_DEFS[unit.type];
   const bond = getActiveBondAt(state, unit.owner, unit);
-  const maxMove = def.move + (bond?.moveBonus ?? 0);
+  const relicMove =
+    state.turn === 1 && state.players[unit.owner].activeRelicId === 'swift_spurs' ? 1 : 0;
+  const maxMove = def.move + (bond?.moveBonus ?? 0) + relicMove;
   const startKey = coordKey(unit);
   const costByKey = new Map<string, number>([[startKey, 0]]);
   const parentByKey = new Map<string, string | null>([[startKey, null]]);

@@ -3749,3 +3749,28 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Phase 3.2 & 3.4 — Objective HUD Pill & Compact Relic Selector */
+.objective-hud-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.relic-select {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  background: #0f172a;
+  color: #fef08a;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}

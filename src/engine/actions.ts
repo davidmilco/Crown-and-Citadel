@@ -14,6 +14,7 @@ import {
   getCombatModifiers,
   getRealmCitadel,
   getRealmHero,
+  getShrineBonuses,
   hasSisterResonance,
   manhattan,
 } from '@/engine/heroes';
@@ -101,6 +102,23 @@ function moveUnitInternal(
     unit.y = to.y;
   }
   events.push({ type: 'move', unitId: unit.id, path });
+
+  // Claim one-time Gold Supply Cache chest if present on the destination tile
+  const destTile = state.tiles[unit.y][unit.x];
+  if (destTile.supplyGold && destTile.supplyGold > 0) {
+    const claimed = destTile.supplyGold;
+    destTile.supplyGold = undefined;
+    state.players[unit.owner].gold += claimed;
+    state.log.push(
+      `${state.players[unit.owner].name} claimed a Supply Cache (+${claimed.toLocaleString()}G)!`
+    );
+    events.push({
+      type: 'supply_claimed',
+      realm: unit.owner,
+      coord: { x: unit.x, y: unit.y },
+      gold: claimed,
+    });
+  }
 }
 
 function handleUnitDestruction(
@@ -304,6 +322,37 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       break;
     }
 
+    case 'MOVE_AND_HEAL': {
+      const healer = state.units.find((u) => u.id === action.unitId);
+      if (!healer || healer.owner !== activeRealm || healer.acted || healer.type !== 'sun_cleric') {
+        throw new Error(`Invalid Sun Cleric for MOVE_AND_HEAL: ${action.unitId}`);
+      }
+      moveUnitInternal(state, healer, action.to, events);
+      const target = state.units.find((u) => u.id === action.targetUnitId);
+      if (!target || target.owner !== activeRealm || target.id === healer.id || target.hp >= 100) {
+        throw new Error(`Invalid heal target: ${action.targetUnitId}`);
+      }
+      if (manhattan(healer, target) !== 1) {
+        throw new Error(`Heal target ${target.id} is not adjacent to ${healer.id}`);
+      }
+      const bonusHeal = state.players[activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
+      const healAmount = Math.min(50 + bonusHeal, 100 - target.hp);
+      target.hp += healAmount;
+      healer.acted = true;
+      addValor(state, activeRealm, 12);
+      state.log.push(
+        `Sun Cleric mended ${UNIT_DEFS[target.type].name} (+${Math.ceil(healAmount / 10)} HP, +12 Valor)!`
+      );
+      events.push({
+        type: 'unit_healed',
+        healerId: healer.id,
+        targetId: target.id,
+        amount: healAmount,
+        coord: { x: target.x, y: target.y },
+      });
+      break;
+    }
+
     case 'MOVE_AND_CAPTURE': {
       const unit = state.units.find((u) => u.id === action.unitId);
       if (!unit || unit.owner !== activeRealm || unit.acted) {
@@ -376,9 +425,10 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
             // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
             const isResonantSister =
               resonant && Boolean(u.heroId) && manhattan(hero, u) <= heroDef.auraRadius;
-            const healAmt = isResonantSister
-              ? heroDef.powerHealAmount * 2
-              : heroDef.powerHealAmount;
+            const relicBonus = player.activeRelicId === 'healers_satchel' ? 10 : 0;
+            const healAmt =
+              (isResonantSister ? heroDef.powerHealAmount * 2 : heroDef.powerHealAmount) +
+              relicBonus;
             u.hp = Math.min(100, u.hp + healAmt);
             affectedUnitIds.push(u.id);
           }
@@ -615,19 +665,29 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       }
       nextPlayer.gold += income;
 
-      // Refresh units & heal units standing on matching allied properties
+      // Grant turn-start Valor from owned Sun Shrines
+      const shrines = getShrineBonuses(state, nextRealm);
+      if (shrines.valorPerTurn > 0) {
+        addValor(state, nextRealm, shrines.valorPerTurn);
+      }
+
+      // Refresh units & heal units standing on matching allied properties or owned Sun Shrines
       const healedUnitIds: string[] = [];
       for (const u of state.units) {
         if (u.owner === nextRealm) {
           u.acted = false;
           const tile = state.tiles[u.y][u.x];
           const healsDomain = TERRAIN_DEFS[tile.terrain].healsDomain;
-          if (
+          if (tile.owner === nextRealm && tile.terrain === 'sun_shrine' && u.hp < 100) {
+            u.hp = Math.min(100, u.hp + 20);
+            healedUnitIds.push(u.id);
+          } else if (
             tile.owner === nextRealm &&
             healsDomain === UNIT_DEFS[u.type].domain &&
             u.hp < 100
           ) {
-            const healPts = Math.min(20, 100 - u.hp);
+            const maxPropertyHeal = nextPlayer.activeRelicId === 'masonry_charter' ? 30 : 20;
+            const healPts = Math.min(maxPropertyHeal, 100 - u.hp);
             const unitCost = UNIT_DEFS[u.type].cost || 4000;
             const repairCost = Math.floor(unitCost * (healPts / 100) * 0.5);
             if (nextPlayer.gold >= repairCost) {

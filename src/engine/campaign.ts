@@ -51,7 +51,9 @@ export interface MissionTrigger {
 export type MissionObjective =
   | { type: 'capture_or_rout'; summary: string }
   | { type: 'survive_turns'; targetTurns: number; summary: string }
-  | { type: 'slay_hero'; targetRealm: RealmId; summary: string };
+  | { type: 'slay_hero'; targetRealm: RealmId; summary: string }
+  | { type: 'breach_all_gates'; summary: string }
+  | { type: 'capture_shrines'; targetCount: number; summary: string };
 
 export interface MissionDef {
   id: string;
@@ -198,6 +200,48 @@ export function evaluateMissionTriggers(
         winner: 'solaria',
         winReason: 'Enemy Commander defeated!',
       };
+    } else if (
+      mission.objective.type === 'breach_all_gates' &&
+      events.some((e) => e.type === 'gate_breached')
+    ) {
+      let remainingGates = 0;
+      for (let y = 0; y < nextState.height; y++) {
+        for (let x = 0; x < nextState.width; x++) {
+          const t = nextState.tiles[y][x];
+          if (t.terrain === 'gate' && t.owner === 'ironhold' && (t.gateHp ?? 0) > 0) {
+            remainingGates += 1;
+          }
+        }
+      }
+      if (remainingGates === 0) {
+        nextState = {
+          ...nextState,
+          winner: 'solaria',
+          winReason: 'All Ironhold Castle Gates shattered!',
+        };
+      }
+    } else if (mission.objective.type === 'capture_shrines') {
+      let heldShrines = 0;
+      for (let y = 0; y < nextState.height; y++) {
+        for (let x = 0; x < nextState.width; x++) {
+          const t = nextState.tiles[y][x];
+          if (
+            t.owner === 'solaria' &&
+            (t.terrain === 'war_shrine' ||
+              t.terrain === 'aegis_shrine' ||
+              t.terrain === 'sun_shrine')
+          ) {
+            heldShrines += 1;
+          }
+        }
+      }
+      if (heldShrines >= mission.objective.targetCount) {
+        nextState = {
+          ...nextState,
+          winner: 'solaria',
+          winReason: `Seized ${mission.objective.targetCount} Sacred Shrines!`,
+        };
+      }
     }
   }
 
@@ -206,6 +250,51 @@ export function evaluateMissionTriggers(
     dialogue: queuedDialogue,
     firedTriggerIds: Array.from(firedSet),
   };
+}
+
+/**
+ * Returns a compact live progress badge string for non-standard campaign objectives.
+ */
+export function getObjectiveProgressLabel(
+  state: GameState,
+  objective: MissionObjective
+): string | null {
+  if (objective.type === 'survive_turns') {
+    return `🛡 Hold: Turn ${Math.min(state.turn, objective.targetTurns)}/${objective.targetTurns}`;
+  }
+  if (objective.type === 'slay_hero') {
+    return `⚔ Target: Enemy Boss`;
+  }
+  if (objective.type === 'breach_all_gates') {
+    let remaining = 0;
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 0; x < state.width; x++) {
+        const t = state.tiles[y][x];
+        if (t.terrain === 'gate' && t.owner === 'ironhold' && (t.gateHp ?? 0) > 0) {
+          remaining += 1;
+        }
+      }
+    }
+    return `⛏ Gates Left: ${remaining}`;
+  }
+  if (objective.type === 'capture_shrines') {
+    let held = 0;
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 0; x < state.width; x++) {
+        const t = state.tiles[y][x];
+        if (
+          t.owner === 'solaria' &&
+          (t.terrain === 'war_shrine' ||
+            t.terrain === 'aegis_shrine' ||
+            t.terrain === 'sun_shrine')
+        ) {
+          held += 1;
+        }
+      }
+    }
+    return `⛩ Shrines: ${held}/${objective.targetCount}`;
+  }
+  return null;
 }
 
 /**

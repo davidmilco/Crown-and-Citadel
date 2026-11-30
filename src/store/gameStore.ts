@@ -7,6 +7,7 @@ import {
   playAttackSfx,
   playCaptureSfx,
   playGateHitSfx,
+  playHealSfx,
   playHeroPowerSfx,
   playKoSfx,
   playMoveSfx,
@@ -53,6 +54,7 @@ import {
   resetProfileSave,
   saveActiveProfileId,
   saveCampaignBranch,
+  saveEquippedRelic,
   saveQuicksave,
   type CampaignBranch,
   type CampaignProgress,
@@ -65,6 +67,7 @@ import {
   getAttackableEnemyUnits,
 } from '@/engine/combat';
 import {
+  applyRelicStartOfBattle,
   canActivateHeroPower,
   canResummonHero,
   getRealmHero,
@@ -89,6 +92,7 @@ import type {
   GameState,
   HeroId,
   RealmId,
+  RelicId,
   TerrainType,
   UnitTypeId,
 } from '@/engine/types';
@@ -193,6 +197,7 @@ interface GameStore {
   resetProfile: (profileId: PlayerProfileId) => Promise<void>;
   chooseCampaignBranch: (branch: CampaignBranch) => Promise<void>;
   markSupportSceneRead: (supportId: string) => Promise<void>;
+  equipRelic: (relicId: RelicId | null) => Promise<void>;
   startMission: (
     mission: MissionDef,
     heroOverride?: HeroId,
@@ -210,6 +215,7 @@ interface GameStore {
   cancelSelection: () => void;
   confirmWait: () => void;
   confirmCapture: () => void;
+  confirmHealAlly: (targetUnitId: string) => void;
   confirmAttackUnit: (targetUnitId: string) => void;
   confirmAttackGate: (gateCoord: Coord) => void;
   startUnloadCargo: (cargoUnitId: string) => void;
@@ -309,6 +315,24 @@ function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] 
         color: '#69f0ae',
         createdAt: now,
       });
+    } else if (ev.type === 'supply_claimed') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: `+${ev.gold.toLocaleString()}G!`,
+        color: '#fde047',
+        createdAt: now,
+      });
+    } else if (ev.type === 'unit_healed') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: `+${Math.ceil(ev.amount / 10)} HP!`,
+        color: '#4ade80',
+        createdAt: now,
+      });
     } else if (ev.type === 'capture_progress') {
       out.push({
         id: fxSeq++,
@@ -396,6 +420,12 @@ function buildCombatClashAndSfx(
     } else if (ev.type === 'property_captured') {
       playCaptureSfx(true);
       spawnCaptureConfetti(ev.coord, ev.newOwner);
+    } else if (ev.type === 'supply_claimed') {
+      playCaptureSfx(true);
+      spawnCaptureConfetti(ev.coord, ev.realm);
+    } else if (ev.type === 'unit_healed') {
+      playHealSfx();
+      spawnHeroPowerBurst([ev.coord]);
     } else if (ev.type === 'capture_progress') {
       playCaptureSfx(false);
     } else if (ev.type === 'unit_loaded') {
@@ -993,6 +1023,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ campaignProgress: updated });
     },
 
+    equipRelic: async (relicId) => {
+      const pid = get().activeProfileId;
+      const updated = await saveEquippedRelic(pid, relicId);
+      set({ campaignProgress: updated });
+    },
+
     startMission: (mission, heroOverride, difficultyOverride, partnerHeroIds) => {
       const chosenHero = heroOverride ?? mission.solariaHero;
       const chosenDiff = difficultyOverride ?? mission.difficulty;
@@ -1002,6 +1038,11 @@ export const useGameStore = create<GameStore>((set, get) => {
         chosenHero,
         mission.ironholdHero
       );
+      // Apply equipped Royal Armory Tactical Relic (if any)
+      const equippedRelic = get().campaignProgress.equippedRelicId ?? undefined;
+      if (equippedRelic) {
+        applyRelicStartOfBattle(nextGame, 'solaria', equippedRelic);
+      }
       // Missions 15A/15B & Epilogue V deploy ALL FOUR SISTERS together; Missions 5-14 & Epilogue I-IV deploy Lead + Partner!
       const partners: HeroId[] =
         mission.number === 15 || mission.number === 20
@@ -1505,6 +1546,17 @@ export const useGameStore = create<GameStore>((set, get) => {
           set({ tutorialStepIndex: nextIdx });
         }
       }
+    },
+
+    confirmHealAlly: (targetUnitId) => {
+      const { selectedUnitId, pendingMoveTo } = get();
+      if (!selectedUnitId || !pendingMoveTo) return;
+      dispatch({
+        type: 'MOVE_AND_HEAL',
+        unitId: selectedUnitId,
+        to: pendingMoveTo,
+        targetUnitId,
+      });
     },
 
     confirmAttackUnit: (targetUnitId) => {

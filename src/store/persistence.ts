@@ -1,7 +1,7 @@
 import type { AiDifficulty } from '@/ai/profiles';
 import type { MapId } from '@/data/maps';
 import type { MissionRank, MissionStats, PortraitId } from '@/engine/campaign';
-import type { GameState, HeroId } from '@/engine/types';
+import type { GameState, HeroId, RelicId } from '@/engine/types';
 
 export type PlayerProfileId = 'wren' | 'percy' | 'mona' | 'tilly' | 'guest';
 
@@ -55,6 +55,8 @@ export interface CampaignProgress {
   pairDeployments?: Record<string, number>;
   /** Support scene IDs already read by this profile */
   readSupports?: string[];
+  /** Currently equipped Royal Armory Relic for campaign battles */
+  equippedRelicId?: RelicId | null;
 }
 
 export interface QuicksaveData {
@@ -237,6 +239,16 @@ export async function markSupportRead(
   const set = new Set(progress.readSupports ?? []);
   set.add(supportId);
   progress.readSupports = Array.from(set);
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function saveEquippedRelic(
+  profileId: PlayerProfileId,
+  relicId: RelicId | null
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  progress.equippedRelicId = relicId;
   await idbSet(progressKey(profileId), progress);
   return progress;
 }

@@ -68,6 +68,21 @@ export function getAttackableEnemyUnits(
   );
 }
 
+export function getHealableAllies(
+  state: GameState,
+  unit: Unit,
+  fromCoord: Coord
+): Unit[] {
+  if (unit.type !== 'sun_cleric') return [];
+  return state.units.filter(
+    (other) =>
+      other.owner === unit.owner &&
+      other.id !== unit.id &&
+      other.hp < 100 &&
+      manhattan(fromCoord, other) === 1
+  );
+}
+
 export function getAttackableEnemyGates(
   state: GameState,
   unit: Unit,
@@ -100,7 +115,11 @@ export function computeGateDamage(
   const def = UNIT_DEFS[attacker.type];
   const mods = getCombatModifiers(state, attacker.owner, fromCoord);
   const hpA = displayedHp(attacker.hp);
-  return Math.max(1, Math.floor(def.gateDamage * (mods.offense / 100) * (hpA / 10)));
+  const sapperMult = state.players[attacker.owner].activeRelicId === 'sappers_kit' ? 1.15 : 1;
+  return Math.max(
+    1,
+    Math.floor(def.gateDamage * (mods.offense / 100) * sapperMult * (hpA / 10))
+  );
 }
 
 export function computeCombatPreview(

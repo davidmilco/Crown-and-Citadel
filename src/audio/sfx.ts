@@ -180,6 +180,11 @@ export function playHeroPowerSfx(isResonant = false): void {
   }
 }
 
+export function playHealSfx(): void {
+  playTone(587.33, 880, 0.16, 'sine', 0.14, 0);
+  playTone(880, 1174.66, 0.22, 'triangle', 0.13, 0.09);
+}
+
 export function playMoveSfx(moveType: string, steps: number): void {
   const count = Math.min(5, Math.max(1, steps));
   for (let i = 0; i < count; i++) {

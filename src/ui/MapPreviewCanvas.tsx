@@ -113,6 +113,15 @@ export function MapPreviewCanvas({
             case 'harbor':
               color = '#38bdf8';
               break;
+            case 'war_shrine':
+              color = '#fb7185';
+              break;
+            case 'aegis_shrine':
+              color = '#60a5fa';
+              break;
+            case 'sun_shrine':
+              color = '#fde047';
+              break;
             case 'citadel':
               color = '#e2e8f0';
               break;

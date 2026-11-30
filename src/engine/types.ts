@@ -28,7 +28,10 @@ export type TerrainType =
   | 'village'
   | 'barracks'
   | 'aerie'
-  | 'harbor';
+  | 'harbor'
+  | 'war_shrine'
+  | 'aegis_shrine'
+  | 'sun_shrine';
 
 export type UnitTypeId =
   | 'swordsmen'
@@ -40,6 +43,7 @@ export type UnitTypeId =
   | 'ballista'
   | 'trebuchet'
   | 'battle_mage'
+  | 'sun_cleric'
   | 'pegasus_skiff'
   | 'gryphon_riders'
   | 'wind_drakes'
@@ -47,6 +51,7 @@ export type UnitTypeId =
   | 'longship'
   | 'war_galley'
   | 'galleon'
+  | 'sea_serpent'
   | 'hero_paladin'
   | 'hero_warlord'
   | 'hero_gryphon'
@@ -74,6 +79,8 @@ export interface Tile {
   owner?: RealmId;
   capturePoints?: number;
   gateHp?: number;
+  /** Optional one-time Gold Supply Cache chest on this tile */
+  supplyGold?: number;
 }
 
 export interface Unit {
@@ -90,6 +97,16 @@ export interface Unit {
   cargo?: Unit[];
 }
 
+export type RelicId =
+  | 'sunlit_pennant'
+  | 'masonry_charter'
+  | 'swift_spurs'
+  | 'sappers_kit'
+  | 'merchants_ledger'
+  | 'healers_satchel'
+  | 'vanguard_horn'
+  | 'bastion_crest';
+
 export interface PlayerState {
   realm: RealmId;
   name: string;
@@ -101,6 +118,8 @@ export interface PlayerState {
   heroPowerActive: boolean;
   /** Turns remaining before a fallen hero can be re-summoned at the Citadel */
   heroCooldown: number;
+  /** Optional equipped Royal Armory Tactical Relic for this battle */
+  activeRelicId?: RelicId;
 }
 
 export interface GameState {
@@ -126,6 +145,7 @@ export type GameAction =
   | { type: 'MOVE_AND_ATTACK'; unitId: string; to: Coord; targetUnitId: string }
   | { type: 'MOVE_AND_ATTACK_GATE'; unitId: string; to: Coord; gateCoord: Coord }
   | { type: 'MOVE_AND_CAPTURE'; unitId: string; to: Coord }
+  | { type: 'MOVE_AND_HEAL'; unitId: string; to: Coord; targetUnitId: string }
   | { type: 'LOAD_INTO_TRANSPORT'; unitId: string; transportId: string }
   | {
       type: 'MOVE_AND_UNLOAD';
@@ -164,6 +184,8 @@ export type ActionEvent =
   | { type: 'hero_retreated'; heroId: HeroId; realm: RealmId }
   | { type: 'capture_progress'; unitId: string; coord: Coord; remainingPoints: number }
   | { type: 'property_captured'; coord: Coord; newOwner: RealmId; terrain: TerrainType }
+  | { type: 'supply_claimed'; realm: RealmId; coord: Coord; gold: number }
+  | { type: 'unit_healed'; healerId: string; targetId: string; amount: number; coord: Coord }
   | { type: 'unit_loaded'; unitId: string; transportId: string; coord: Coord }
   | { type: 'unit_unloaded'; transportId: string; cargoUnitId: string; to: Coord }
   | {

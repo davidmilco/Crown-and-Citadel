@@ -188,6 +188,24 @@ export const UNIT_DEFS: Record<UnitTypeId, UnitDef> = {
     gateDamage: 55,
     description: 'Arcane caster. Devastates Gryphons, Drakes, Dragons, and foot troops.',
   },
+  sun_cleric: {
+    id: 'sun_cleric',
+    name: 'Sun Cleric',
+    shortName: 'CLR',
+    domain: 'land',
+    cost: 5000,
+    move: 5,
+    moveType: 'foot',
+    minRange: 1,
+    maxRange: 1,
+    canMoveAndAttack: true,
+    canCapture: false,
+    isHero: false,
+    recruitable: true,
+    transportCapacity: 0,
+    gateDamage: 20,
+    description: 'Support & radiant striker. Heals an adjacent ally +5 HP for free (+12 Valor) and smites Mages & War Golems.',
+  },
 
   // --- AIR (4) ---
   pegasus_skiff: {
@@ -320,6 +338,24 @@ export const UNIT_DEFS: Record<UnitTypeId, UnitDef> = {
     gateDamage: 95,
     description: 'Flagship dreadnought (range 2–6). Devastating coastal & naval bombardment.',
   },
+  sea_serpent: {
+    id: 'sea_serpent',
+    name: 'Sea Serpent',
+    shortName: 'SRP',
+    domain: 'naval',
+    cost: 16000,
+    move: 7,
+    moveType: 'ship',
+    minRange: 1,
+    maxRange: 1,
+    canMoveAndAttack: true,
+    canCapture: false,
+    isHero: false,
+    recruitable: true,
+    transportCapacity: 0,
+    gateDamage: 0,
+    description: 'Fast deep-sea predator. Devastates Galleons, War Galleys & Longships; vulnerable to Flyers & Mages.',
+  },
 
   // --- FIELD HEROES (4 archetypes) ---
   hero_paladin: {
@@ -402,6 +438,7 @@ export const RECRUITABLE_BY_DOMAIN: Record<UnitDomain, UnitTypeId[]> = {
     'pikemen',
     'outriders',
     'war_wagon',
+    'sun_cleric',
     'knights',
     'ballista',
     'battle_mage',
@@ -409,7 +446,7 @@ export const RECRUITABLE_BY_DOMAIN: Record<UnitDomain, UnitTypeId[]> = {
     'war_golem',
   ],
   air: ['pegasus_skiff', 'gryphon_riders', 'wind_drakes', 'dragon'],
-  naval: ['longship', 'war_galley', 'galleon'],
+  naval: ['longship', 'war_galley', 'sea_serpent', 'galleon'],
 };
 
 export const RECRUITABLE_UNITS: UnitTypeId[] = RECRUITABLE_BY_DOMAIN.land;
@@ -424,6 +461,7 @@ const ZERO_ROW: Record<UnitTypeId, number> = {
   ballista: 0,
   trebuchet: 0,
   battle_mage: 0,
+  sun_cleric: 0,
   pegasus_skiff: 0,
   gryphon_riders: 0,
   wind_drakes: 0,
@@ -431,6 +469,7 @@ const ZERO_ROW: Record<UnitTypeId, number> = {
   longship: 0,
   war_galley: 0,
   galleon: 0,
+  sea_serpent: 0,
   hero_paladin: 0,
   hero_warlord: 0,
   hero_gryphon: 0,
@@ -438,7 +477,15 @@ const ZERO_ROW: Record<UnitTypeId, number> = {
 };
 
 function row(overrides: Partial<Record<UnitTypeId, number>>): Record<UnitTypeId, number> {
-  return { ...ZERO_ROW, ...overrides };
+  const base: Record<UnitTypeId, number> = { ...ZERO_ROW, ...overrides };
+  // Automatically populate balanced matchups vs Sun Cleric (fragile foot caster) & Sea Serpent (naval predator)
+  if (overrides.sun_cleric === undefined && base.battle_mage > 0) {
+    base.sun_cleric = Math.min(100, Math.round(base.battle_mage * 1.15));
+  }
+  if (overrides.sea_serpent === undefined && base.war_galley > 0) {
+    base.sea_serpent = Math.min(100, Math.round(base.war_galley * 1.1));
+  }
+  return base;
 }
 
 /**
@@ -733,5 +780,31 @@ export const BASE_DAMAGE: Record<UnitTypeId, Record<UnitTypeId, number>> = {
     hero_warlord: 52,
     hero_gryphon: 85,
     hero_stormmage: 55,
+  }),
+  sun_cleric: row({
+    swordsmen: 55,
+    pikemen: 55,
+    outriders: 35,
+    war_wagon: 35,
+    knights: 25,
+    war_golem: 65,
+    ballista: 35,
+    trebuchet: 40,
+    battle_mage: 85,
+    sun_cleric: 55,
+    pegasus_skiff: 65,
+    gryphon_riders: 55,
+    wind_drakes: 40,
+    dragon: 35,
+    hero_paladin: 20,
+    hero_warlord: 35,
+    hero_gryphon: 35,
+    hero_stormmage: 55,
+  }),
+  sea_serpent: row({
+    longship: 95,
+    war_galley: 85,
+    galleon: 95,
+    sea_serpent: 70,
   }),
 };

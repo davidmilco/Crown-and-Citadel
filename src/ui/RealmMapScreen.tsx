@@ -7,9 +7,10 @@ import {
 } from '@/data/campaign';
 import { getSisterBondDef, HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
+import { getUnlockedRelics, RELIC_DEFS } from '@/data/relics';
 import { countUnreadSupports } from '@/data/supports';
 import type { MissionDef } from '@/engine/campaign';
-import type { HeroId } from '@/engine/types';
+import type { HeroId, RelicId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import { renderPortrait } from '@/renderer/portraits';
 import {
@@ -48,6 +49,7 @@ interface RealmMapScreenProps {
   onOpenCodex: () => void;
   onStartTutorial: () => void;
   onMarkSupportRead: (supportId: string) => void;
+  onEquipRelic: (relicId: RelicId | null) => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
 }
@@ -141,6 +143,7 @@ export function RealmMapScreen({
   onOpenCodex,
   onStartTutorial,
   onMarkSupportRead,
+  onEquipRelic,
   bgmOn,
   onToggleBgm,
 }: RealmMapScreenProps) {
@@ -285,6 +288,8 @@ export function RealmMapScreen({
     partnerHero && partnerChoices.includes(partnerHero)
       ? partnerHero
       : partnerChoices[0];
+  const unlockedRelics = getUnlockedRelics(progress, devMode);
+  const equippedRelicId = progress.equippedRelicId ?? null;
   const activeBond = hasPartnerPicker
     ? getSisterBondDef([selectedMission.solariaHero, activePartner])
     : null;
@@ -709,6 +714,33 @@ export function RealmMapScreen({
                     </div>
                   )}
 
+                  {unlockedRelics.length > 0 && (
+                    <div className="briefing-compact-row">
+                      <span className="muted small">
+                        🛡 Armory Relic ({unlockedRelics.length}/8)
+                      </span>
+                      <select
+                        className="relic-select"
+                        value={equippedRelicId ?? ''}
+                        onChange={(e) =>
+                          onEquipRelic((e.target.value || null) as RelicId | null)
+                        }
+                        title={
+                          equippedRelicId
+                            ? RELIC_DEFS[equippedRelicId].description
+                            : 'Equip a balanced Tactical Relic for this battle'
+                        }
+                      >
+                        <option value="">None (Standard Rules)</option>
+                        {unlockedRelics.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.icon} {r.name} — {r.shortEffect}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   {record && (
                     <div className="briefing-record compact">
                       Best:{' '}
@@ -871,6 +903,28 @@ export function RealmMapScreen({
                             </button>
                           ))}
                         </div>
+                      </div>
+                    )}
+
+                    {unlockedRelics.length > 0 && (
+                      <div className="finale-hero-pick">
+                        <span className="muted small">
+                          🛡 Royal Armory Relic ({unlockedRelics.length}/8 unlocked):
+                        </span>
+                        <select
+                          className="relic-select"
+                          value={equippedRelicId ?? ''}
+                          onChange={(e) =>
+                            onEquipRelic((e.target.value || null) as RelicId | null)
+                          }
+                        >
+                          <option value="">None (Standard Rules)</option>
+                          {unlockedRelics.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.icon} {r.name} — {r.shortEffect}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     )}
 

@@ -3,7 +3,10 @@ import { MAX_CAPTURE_POINTS, MAX_GATE_HP } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
 import type { GameState, HeroId, RealmId, TerrainType, Tile, Unit, UnitTypeId } from '@/engine/types';
 
-const FULL_LEGEND: Record<string, { terrain: TerrainType; owner?: RealmId }> = {
+const FULL_LEGEND: Record<
+  string,
+  { terrain: TerrainType; owner?: RealmId; supplyGold?: number }
+> = {
   '.': { terrain: 'plains' },
   'f': { terrain: 'woods' },
   'm': { terrain: 'mountain' },
@@ -20,6 +23,10 @@ const FULL_LEGEND: Record<string, { terrain: TerrainType; owner?: RealmId }> = {
   'b': { terrain: 'barracks' },
   'a': { terrain: 'aerie' },
   'h': { terrain: 'harbor' },
+  '!': { terrain: 'war_shrine' },
+  '@': { terrain: 'aegis_shrine' },
+  '*': { terrain: 'sun_shrine' },
+  '$': { terrain: 'plains', supplyGold: 2500 },
   'S': { terrain: 'citadel', owner: 'solaria' },
   's': { terrain: 'barracks', owner: 'solaria' },
   'A': { terrain: 'aerie', owner: 'solaria' },
@@ -70,13 +77,17 @@ export function buildGridMapState(
         y,
         terrain: entry.terrain,
         owner: entry.owner,
+        supplyGold: entry.supplyGold,
       };
       if (
         entry.terrain === 'citadel' ||
         entry.terrain === 'village' ||
         entry.terrain === 'barracks' ||
         entry.terrain === 'aerie' ||
-        entry.terrain === 'harbor'
+        entry.terrain === 'harbor' ||
+        entry.terrain === 'war_shrine' ||
+        entry.terrain === 'aegis_shrine' ||
+        entry.terrain === 'sun_shrine'
       ) {
         tile.capturePoints = MAX_CAPTURE_POINTS;
       }

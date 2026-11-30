@@ -10,18 +10,18 @@ const CINDER_COAST_BP: GridMapBlueprint = {
   rows: [
     'mmmmm..f..v..f..2.i.mm', // 0
     'mmm...f..mm....===..2m', // 1
-    'mm..v...m..v..====..I.', // 2
+    'mm..v...m..!...===..I.', // 2
     'm......f.....=..2.i...', // 3
     '..f..v...f..=..f..2...', // 4
     '..._====..__P.W..f....', // 5
     '.._WWWWW__WWWWWW_.....', // 6
-    '.__WWWRWWWWWWWRWW_v...', // 7
-    '.1.._WWW_.v._WWWWW_...', // 8
+    '.__WWWRWWWWWWWRWW_@...', // 7
+    '.1.._WWW_.*._WWWWW_...', // 8
     '..s=._WW__h__WWWWWW_..', // 9
     '.1.===__WWWWWWWWWRWW..', // 10
     'S===..f._WWWWWWWWWWW..', // 11
     '.1..s..HWWWWWWWWWWWW..', // 12
-    'mmm....WWWWWWWWWWWWW..', // 13
+    'mmm..$.WWWWWWWWWWWWW..', // 13
   ],
   solariaHero: 'tilly',
   ironholdHero: 'vespera',

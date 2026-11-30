@@ -8,18 +8,18 @@ import type { GameState, HeroId } from '@/engine/types';
 const BORDER_WATCH_BP: GridMapBlueprint = {
   // 20 x 14 — Asymmetric Two-Front Siege Defense! Solaria holds SW L-Fortress vs North + East assaults
   rows: [
-    'mm.2.i..f..v..f.2.mm', // 0
+    'mm.2.i..f..!..f.2.mm', // 0
     'm...===...f....===i.', // 1
     'm.2..=...v..mm..===I', // 2
     '..f..=..f...mm..2...', // 3
     '...v.===....f....i..', // 4
-    '####g###~..v...f....', // 5
+    '####g###~..*...f....', // 5
     '1...=...~..f..===.2.', // 6
     '.s..=..1B=====...i..', // 7
-    '..f.=...#..~..v.....', // 8
+    '..f.=...#..~..@.....', // 8
     '.1..===.g==B=====.2.', // 9
     'S====...#..~..f..i..', // 10
-    '.1..s..1#..~..v.....', // 11
+    '.1..s..1#..~..$.....', // 11
     'm..f....#..~..f..2.m', // 12
     'mm.1.s..#..~....mmmm', // 13
   ],

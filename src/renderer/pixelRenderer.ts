@@ -966,10 +966,33 @@ function drawTile(
     case 'village':
     case 'barracks':
     case 'aerie':
-    case 'harbor': {
+    case 'harbor':
+    case 'war_shrine':
+    case 'aegis_shrine':
+    case 'sun_shrine': {
       drawProperty(ctx, tile, timeMs);
       break;
     }
+  }
+
+  // Optional one-time Gold Supply Cache treasure chest
+  if (tile.supplyGold && tile.supplyGold > 0) {
+    const glint = 0.55 + Math.sin(timeMs / 210 + tile.x) * 0.45;
+    // Wooden iron-bound chest with golden clasp
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px + 13, py + 23, 22, 16);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(px + 14, py + 24, 20, 14);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(px + 14, py + 24, 20, 5);
+    // Gold bands & lock
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(px + 14, py + 29, 20, 2);
+    ctx.fillRect(px + 22, py + 27, 4, 6);
+    ctx.fillStyle = `rgba(254, 240, 138, ${glint.toFixed(2)})`;
+    ctx.fillRect(px + 22, py + 17, 4, 4);
+    ctx.fillRect(px + 23, py + 15, 2, 8);
+    ctx.fillRect(px + 20, py + 18, 8, 2);
   }
 }
 
@@ -1067,6 +1090,57 @@ function drawProperty(ctx: CanvasRenderingContext2D, tile: Tile, timeMs: number)
     ctx.fillStyle = '#b45309';
     ctx.fillRect(px + 33, py + 12, 3, 18);
     ctx.fillRect(px + 28, py + 12, 10, 3);
+  } else if (
+    tile.terrain === 'war_shrine' ||
+    tile.terrain === 'aegis_shrine' ||
+    tile.terrain === 'sun_shrine'
+  ) {
+    // Ancient Stone Shrine Pedestal + Glowing Domain Sigil
+    const pulse = 0.65 + Math.sin(timeMs / 240 + tile.x) * 0.35;
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(px + 8, py + 34, S - 16, 8);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(px + 11, py + 30, S - 22, 5);
+    // Twin stone pillars
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(px + 12, py + 14, 5, 17);
+    ctx.fillRect(px + S - 17, py + 14, 5, 17);
+    ctx.fillStyle = color;
+    ctx.fillRect(px + 10, py + 11, S - 20, 4);
+
+    if (tile.terrain === 'war_shrine') {
+      // Glowing crimson-gold War Flame / Sword Sigil
+      ctx.fillStyle = `rgba(251, 113, 133, ${pulse * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(px + 24, py + 23, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(px + 22, py + 16, 4, 13);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(px + 19, py + 24, 10, 3);
+    } else if (tile.terrain === 'aegis_shrine') {
+      // Glowing sapphire-silver Guardian Shield Obelisk
+      ctx.fillStyle = `rgba(56, 189, 248, ${pulse * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(px + 24, py + 23, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(px + 19, py + 17, 10, 10);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(px + 21, py + 19, 6, 6);
+    } else {
+      // Radiant golden Sun Disc Sanctuary
+      ctx.fillStyle = `rgba(250, 204, 21, ${pulse * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(px + 24, py + 22, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(px + 24, py + 22, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px + 23, py + 21, 2, 2);
+    }
   } else {
     // Village Cottage
     ctx.fillStyle = '#fef3c7';
@@ -1113,7 +1187,10 @@ function drawUnit(
   const px = unit.x * TILE_SIZE + offsetX;
   const py = unit.y * TILE_SIZE + offsetY;
   const isNaval =
-    unit.type === 'longship' || unit.type === 'war_galley' || unit.type === 'galleon';
+    unit.type === 'longship' ||
+    unit.type === 'war_galley' ||
+    unit.type === 'galleon' ||
+    unit.type === 'sea_serpent';
   const bob = unit.acted
     ? 0
     : isNaval
@@ -1959,6 +2036,79 @@ function drawUnit(
       ctx.fillStyle = colors.primary;
       ctx.fillRect(px + 14, cy + 13, 11, 3);
       ctx.fillRect(px + 27, cy + 12, 12, 4);
+      break;
+    }
+
+    case 'sun_cleric': {
+      const auraGlow = 0.6 + Math.sin(timeMs / 200) * 0.35;
+      // White-and-gold solar priestess robes (2-frame stride)
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(px + 17, cy + 18);
+      ctx.lineTo(px + 30, cy + 18);
+      ctx.lineTo(px + 33, cy + 39 - stride);
+      ctx.lineTo(px + 14, cy + 39);
+      ctx.closePath();
+      ctx.fill();
+      // Realm stole & golden sash
+      ctx.fillStyle = colors.primary;
+      ctx.fillRect(px + 20, cy + 19, 7, 18);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px + 16, cy + 35, 15, 2);
+      ctx.fillRect(px + 22, cy + 21, 3, 10);
+      // Hood, face & golden halo circlet
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(px + 17, cy + 9, 13, 9);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(px + 20, cy + 12, 8, 6);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px + 22, cy + 14, 2, 2);
+      ctx.fillRect(px + 26, cy + 14, 2, 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px + 19, cy + 7, 9, 2);
+      // Radiant Sun-Staff
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(px + 34, cy + 13, 3, 25);
+      ctx.fillStyle = `rgba(250, 204, 21, ${auraGlow * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(px + 35, cy + 10, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(px + 35, cy + 10, 4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'sea_serpent': {
+      // Coiled emerald-azure sea-dragon cresting the waves
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+      ctx.fillRect(px + 7 + stride * 2, cy + 35, 32, 3);
+      // Rear & mid coils
+      ctx.fillStyle = colors.dark;
+      ctx.beginPath();
+      ctx.arc(px + 14, cy + 31, 6, Math.PI, 0);
+      ctx.arc(px + 25, cy + 31, 7, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#0d9488';
+      ctx.beginPath();
+      ctx.arc(px + 14, cy + 32, 5, Math.PI, 0);
+      ctx.arc(px + 25, cy + 32, 6, Math.PI, 0);
+      ctx.fill();
+      // Rising neck & horned serpent head
+      ctx.fillStyle = '#14b8a6';
+      ctx.fillRect(px + 29, cy + 16, 7, 19);
+      ctx.fillRect(px + 32, cy + 12, 10, 8);
+      // Realm dorsal fin ridge
+      ctx.fillStyle = colors.primary;
+      ctx.fillRect(px + 26, cy + 15, 4, 10);
+      ctx.fillRect(px + 12, cy + 23, 4, 4);
+      ctx.fillRect(px + 23, cy + 22, 4, 4);
+      // Glowing golden eye & fangs
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px + 37, cy + 14, 3, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px + 39, cy + 19, 2, 3);
       break;
     }
 

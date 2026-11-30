@@ -9,6 +9,7 @@ import {
   computeCombatPreview,
   getAttackableEnemyGates,
   getAttackableEnemyUnits,
+  getHealableAllies,
 } from '@/engine/combat';
 import {
   canActivateHeroPower,
@@ -173,11 +174,34 @@ function scoreUnitActions(
               destTile.terrain === 'aerie' ||
               destTile.terrain === 'harbor'
             ? 560
-            : 360;
+            : destTile.terrain === 'war_shrine' ||
+                destTile.terrain === 'aegis_shrine' ||
+                destTile.terrain === 'sun_shrine'
+              ? 480
+              : 360;
       const score = capBonus - threatPenalty * 0.25 + jitter();
       if (score > bestScore) {
         bestScore = score;
         bestAction = { type: 'MOVE_AND_CAPTURE', unitId: unit.id, to: dest };
+      }
+    }
+
+    // A2. Sun Cleric heals adjacent wounded ally
+    if (unit.type === 'sun_cleric') {
+      const healables = getHealableAllies(state, unit, dest);
+      for (const ally of healables) {
+        const allyCost = ally.heroId ? 14000 : UNIT_DEFS[ally.type].cost || 4000;
+        const missing = 100 - ally.hp;
+        const healScore = (allyCost / 1000) * Math.min(50, missing) * 1.15 - threatPenalty * 0.25 + jitter();
+        if (healScore > bestScore) {
+          bestScore = healScore;
+          bestAction = {
+            type: 'MOVE_AND_HEAL',
+            unitId: unit.id,
+            to: dest,
+            targetUnitId: ally.id,
+          };
+        }
       }
     }
 
@@ -255,8 +279,10 @@ function scoreUnitActions(
       nearestDist = manhattan(dest, influence.enemyCitadel);
     }
 
+    const supplyBonus = destTile.supplyGold && destTile.supplyGold > 0 ? 420 : 0;
     const posScore =
-      110 -
+      110 +
+      supplyBonus -
       nearestDist * 8.5 +
       TERRAIN_DEFS[destTile.terrain].defenseStars * 7 +
       auraBonusHere +

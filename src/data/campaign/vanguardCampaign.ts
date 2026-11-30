@@ -20,8 +20,9 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
     difficulty: 'captain',
     requiresMissionId: 'act1_m5',
     objective: {
-      type: 'capture_or_rout',
-      summary: 'Liberate the coastal Harbors and seize Vespera’s shore Citadel.',
+      type: 'capture_shrines',
+      targetCount: 2,
+      summary: 'Seize 2 Sacred Shrines on Cinder Coast (or capture Vespera’s shore Citadel) to secure the beachhead.',
     },
     parTurns: 14,
     introDialogue: [
@@ -110,8 +111,8 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
     difficulty: 'captain',
     requiresMissionId: 'act2a_m7',
     objective: {
-      type: 'capture_or_rout',
-      summary: 'Breach Kael’s triple-gate foundry and capture his Citadel before more War Golems deploy.',
+      type: 'breach_all_gates',
+      summary: 'Shatter all 3 Foundry Gates (or capture Kael’s Citadel) to shut down the Golem Foundry!',
     },
     parTurns: 15,
     introDialogue: [
@@ -275,8 +276,8 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
     difficulty: 'tactician',
     requiresMissionId: 'act2a_m10',
     objective: {
-      type: 'capture_or_rout',
-      summary: 'Breach Ironhold’s triple-gate outer wall and capture the border Citadel.',
+      type: 'breach_all_gates',
+      summary: 'Shatter all 3 Ironhold Wall Gates across the Ashen Wall (or capture the border Citadel)!',
     },
     parTurns: 15,
     introDialogue: [
