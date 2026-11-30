@@ -5,7 +5,7 @@ import {
   CAMPAIGN_CHAPTERS,
   type CampaignChapterId,
 } from '@/data/campaign';
-import { HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
+import { getSisterBondDef, HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
 import type { MissionDef } from '@/engine/campaign';
 import type { HeroId } from '@/engine/types';
@@ -33,7 +33,8 @@ interface RealmMapScreenProps {
   onStartMission: (
     mission: MissionDef,
     heroOverride?: HeroId,
-    difficultyOverride?: AiDifficulty
+    difficultyOverride?: AiDifficulty,
+    partnerHeroIds?: HeroId[]
   ) => void;
   onQuickLaunchMap: (mapId: MapId) => void;
   onResumeQuicksave: () => void;
@@ -66,6 +67,7 @@ export function RealmMapScreen({
   const [chapterId, setChapterId] = useState<CampaignChapterId>('act1');
   const [selectedId, setSelectedId] = useState<string>(ALL_CAMPAIGN_MISSIONS[0].id);
   const [finaleHero, setFinaleHero] = useState<HeroId>('wren');
+  const [partnerHero, setPartnerHero] = useState<HeroId | null>(null);
   const [difficultyOverride, setDifficultyOverride] = useState<AiDifficulty | null>(null);
   const [devMode, setDevMode] = useState(false);
   const [unlockAll, setUnlockAll] = useState(false);
@@ -358,9 +360,44 @@ export function RealmMapScreen({
             </div>
           </div>
 
+          {selectedMission.number >= 5 && selectedMission.number < 15 && (() => {
+            const lead = selectedMission.solariaHero;
+            const partnerChoices = SOLARIA_HEROES.filter((h) => h !== lead);
+            const activePartner =
+              partnerHero && partnerChoices.includes(partnerHero)
+                ? partnerHero
+                : partnerChoices[0];
+            const bond = getSisterBondDef([lead, activePartner]);
+            return (
+              <div className="finale-hero-pick">
+                <span className="muted small">
+                  ✦ Choose Partner Sister (2-Hero Bond):
+                </span>
+                <div className="map-switcher">
+                  {partnerChoices.map((hid) => (
+                    <button
+                      key={hid}
+                      className={`map-chip ${activePartner === hid ? 'active' : ''}`}
+                      onClick={() => setPartnerHero(hid)}
+                    >
+                      ★ {HERO_DEFS[hid].name}
+                    </button>
+                  ))}
+                </div>
+                {bond && (
+                  <p className="bond-preview-line">
+                    ✦ <strong>{bond.name}:</strong> {bond.summary}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+
           {selectedMission.allowHeroChoice && (
             <div className="finale-hero-pick">
-              <span className="muted small">Choose Lead Sister for the Finale:</span>
+              <span className="muted small">
+                ♛ Finale — All 4 Sisters Deploy Together! Choose Lead Hero Power:
+              </span>
               <div className="map-switcher">
                 {SOLARIA_HEROES.map((hid) => (
                   <button
@@ -372,6 +409,9 @@ export function RealmMapScreen({
                   </button>
                 ))}
               </div>
+              <p className="bond-preview-line">
+                ♛ <strong>Crown of Four Mega-Aura:</strong> +25% Atk, +25% Def, +1 Move &amp; +15 HP heal when 3–4 Sisters overlap!
+              </p>
             </div>
           )}
 
@@ -393,13 +433,26 @@ export function RealmMapScreen({
           <button
             className="btn gold deploy-btn"
             disabled={!unlocked}
-            onClick={() =>
+            onClick={() => {
+              const lead = selectedMission.allowHeroChoice
+                ? finaleHero
+                : selectedMission.solariaHero;
+              const partnerChoices = SOLARIA_HEROES.filter((h) => h !== lead);
+              const chosenPartner =
+                selectedMission.number >= 5 && selectedMission.number < 15
+                  ? [
+                      partnerHero && partnerChoices.includes(partnerHero)
+                        ? partnerHero
+                        : partnerChoices[0],
+                    ]
+                  : undefined;
               onStartMission(
                 selectedMission,
                 selectedMission.allowHeroChoice ? finaleHero : undefined,
-                effectiveDifficulty
-              )
-            }
+                effectiveDifficulty,
+                chosenPartner
+              );
+            }}
           >
             {unlocked ? `⚔ Deploy — ${selectedMission.title}` : '🔒 Clear Previous Mission to Unlock'}
           </button>

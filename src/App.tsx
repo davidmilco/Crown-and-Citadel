@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { AI_PROFILES } from '@/ai/profiles';
 import {
   BATTLE_TRACKS,
+  getDefaultBattleTrackForMap,
   setBgmTrack,
   TRACK_TITLES,
   unlockBgmAudio,
   type BgmTrack,
 } from '@/audio/bgm';
-import { getBiomeForMap } from '@/renderer/biomes';
 import { ALL_CAMPAIGN_MISSIONS, getMissionById } from '@/data/campaign';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY } from '@/data/maps';
@@ -24,7 +24,10 @@ import {
 import {
   canActivateHeroPower,
   canResummonHero,
-  isInCommandAura,
+  getActiveBondAt,
+  getCombatModifiers,
+  getCoveringHeroes,
+  hasSisterResonance,
 } from '@/engine/heroes';
 import { getUnloadableTiles, getUnitAt } from '@/engine/pathfinding';
 import {
@@ -43,6 +46,7 @@ import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
 import { RecruitModal } from '@/ui/RecruitModal';
+import { TitleScreen } from '@/ui/TitleScreen';
 import { TutorialCoachBar } from '@/ui/TutorialCoachBar';
 import { VictoryRankModal } from '@/ui/VictoryRankModal';
 import { WarRoomModal } from '@/ui/WarRoomModal';
@@ -142,6 +146,7 @@ export function App() {
     chooseCampaignBranch,
     startMission,
     startTutorial,
+    enterRealmMap,
     returnToRealmMap,
     dismissDialogue,
     quicksaveBattle,
@@ -193,18 +198,20 @@ export function App() {
     setCustomBattleTrackIdx(null);
   }, [mapId]);
 
-  // Automatically switch warm procedural fantasy BGM track based on screen, map biome & turn state
+  // Automatically switch BGM track based on screen, Campaign Act/Map & turn state
   const activePowerOn = game.players[game.activeRealm].heroPowerActive;
-  const biomeTrack: BgmTrack = `battle_${getBiomeForMap(mapId).id}`;
+  const defaultMapTrack: BgmTrack = getDefaultBattleTrackForMap(mapId);
   const currentBattleTrack: BgmTrack =
-    customBattleTrackIdx !== null ? BATTLE_TRACKS[customBattleTrackIdx] : biomeTrack;
+    customBattleTrackIdx !== null ? BATTLE_TRACKS[customBattleTrackIdx] : defaultMapTrack;
 
   useEffect(() => {
     if (!bgmOn) {
       setBgmTrack(null);
       return;
     }
-    if (screen === 'realm_map') {
+    if (screen === 'title') {
+      setBgmTrack('title_screen');
+    } else if (screen === 'realm_map') {
       setBgmTrack('realm_map');
     } else if (activePowerOn) {
       setBgmTrack('hero_power');
@@ -219,7 +226,7 @@ export function App() {
     const curIdx =
       customBattleTrackIdx !== null
         ? customBattleTrackIdx
-        : Math.max(0, BATTLE_TRACKS.indexOf(biomeTrack));
+        : Math.max(0, BATTLE_TRACKS.indexOf(defaultMapTrack));
     setCustomBattleTrackIdx((curIdx + 1) % BATTLE_TRACKS.length);
   }
 
@@ -430,6 +437,31 @@ export function App() {
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [screen, cancelSelection, confirmWait, selectNextReadyUnit, undoLastMove, pendingMoveTo]);
+
+  // --- SCREEN 0: MEDIEVAL TITLE SCREEN ---
+  if (screen === 'title') {
+    return (
+      <>
+        <TitleScreen
+          bgmOn={bgmOn}
+          onToggleBgm={toggleBgm}
+          onEnterCampaign={enterRealmMap}
+          onStartTutorial={() => startTutorial('tut_1')}
+          onOpenWarRoom={() => setWarRoomOpen(true)}
+        />
+        {warRoomOpen && (
+          <WarRoomModal
+            initialMapId={mapId}
+            initialSolariaHero={solariaHeroId}
+            initialIronholdHero={ironholdHeroId}
+            initialDifficulty={cpuDifficulty}
+            onLaunch={startSkirmish}
+            onClose={() => setWarRoomOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
 
   // --- SCREEN 1: CAMPAIGN REALM MAP HUB ---
   if (screen === 'realm_map') {
@@ -860,9 +892,14 @@ export function App() {
             className={`btn power ${canPopPower ? 'ready' : ''} ${activeTutStep?.action.type === 'hero_power' ? 'tutorial-pulse' : ''}`}
             disabled={!canPopPower}
             onClick={activateHeroPower}
-            title={activeHeroDef.powerDescription}
+            title={
+              hasSisterResonance(game, game.activeRealm)
+                ? `${activeHeroDef.powerDescription} — ★ 2× SISTER RESONANCE ACTIVE (double power on nearby Sisters!)`
+                : activeHeroDef.powerDescription
+            }
           >
             ★ <span className="desktop-only">{activeHeroDef.powerName}</span> ({activePlayer.valor}%)
+            {hasSisterResonance(game, game.activeRealm) ? ' 2×' : ''}
           </button>
           {canResummon && (
             <button className="btn gold" onClick={resummonHero}>
@@ -1366,7 +1403,15 @@ export function App() {
                   </strong>
                   <small>
                     ({combatPreview.attackerDamageMin}–{combatPreview.attackerDamageMax})
-                    {combatPreview.attackerInAura ? ' ★Aura' : ''}
+                    {combatPreview.attackerInAura && previewFrom
+                      ? (() => {
+                          const mod = getCombatModifiers(game, selectedUnit.owner, previewFrom);
+                          const atkBonus = mod.offense - 100;
+                          return mod.bondName
+                            ? ` ✦ ${mod.bondName} (+${atkBonus}%)`
+                            : ` ★ Aura (+${atkBonus}%)`;
+                        })()
+                      : ''}
                   </small>
                 </div>
                 <div>
@@ -1420,9 +1465,38 @@ export function App() {
                         </strong>
                       </p>
                     )}
-                    {isInCommandAura(game, inspectUnit.owner, inspectUnit) && (
-                      <span className="aura-chip">★ Inside Command Aura</span>
-                    )}
+                    {(() => {
+                      const covering = getCoveringHeroes(game, inspectUnit.owner, inspectUnit);
+                      if (covering.length === 0) return null;
+                      const mod = getCombatModifiers(game, inspectUnit.owner, inspectUnit);
+                      const bond = getActiveBondAt(game, inspectUnit.owner, inspectUnit);
+                      const atkDelta = mod.offense - 100;
+                      const defDelta = mod.defense - 100;
+                      const tierClass =
+                        covering.length >= 3 ? 'mega' : covering.length === 2 ? 'bond' : 'single';
+                      const heroNames = covering.map((h) => HERO_DEFS[h.heroId!].name).join(' + ');
+                      const title =
+                        covering.length >= 3
+                          ? `♛ Crown of Four (${covering.length} Sisters!)`
+                          : bond
+                            ? `✦ ${bond.name} (${heroNames})`
+                            : `★ ${heroNames}’s Command Aura`;
+
+                      return (
+                        <div className={`aura-breakdown ${tierClass}`}>
+                          <strong>{title}</strong>
+                          <div className="aura-pills">
+                            {atkDelta > 0 && <span>+{atkDelta}% Atk</span>}
+                            {defDelta > 0 && <span>+{defDelta}% Def</span>}
+                            {bond && bond.moveBonus > 0 && <span>+{bond.moveBonus} Move</span>}
+                            {bond && bond.turnHeal > 0 && <span>+{bond.turnHeal} HP/turn</span>}
+                            {inspectUnit.heroId && covering.length >= 2 && (
+                              <span className="res-pill">2× Power Resonance</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

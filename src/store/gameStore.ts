@@ -60,6 +60,7 @@ import {
 import {
   canActivateHeroPower,
   canResummonHero,
+  spawnPartnerHeroes,
 } from '@/engine/heroes';
 import {
   computeReachableTiles,
@@ -123,7 +124,7 @@ export interface CombatClash {
 export type CutsceneMode = 'player' | 'all' | 'off';
 
 interface GameStore {
-  screen: 'realm_map' | 'battle';
+  screen: 'title' | 'realm_map' | 'battle';
   activeMissionId: string | null;
   activeTutorialId: string | null;
   tutorialStepIndex: number;
@@ -174,9 +175,11 @@ interface GameStore {
   startMission: (
     mission: MissionDef,
     heroOverride?: HeroId,
-    difficultyOverride?: AiDifficulty
+    difficultyOverride?: AiDifficulty,
+    partnerHeroIds?: HeroId[]
   ) => void;
   startTutorial: (lessonId: string) => void;
+  enterRealmMap: () => void;
   returnToRealmMap: () => void;
   dismissDialogue: () => void;
   quicksaveBattle: () => Promise<void>;
@@ -764,7 +767,7 @@ export const useGameStore = create<GameStore>((set, get) => {
   const initialHero = initialGame.units.find((u) => u.heroId === 'wren');
 
   return {
-    screen: 'realm_map',
+    screen: 'title',
     activeMissionId: null,
     activeTutorialId: null,
     tutorialStepIndex: 0,
@@ -855,7 +858,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ campaignProgress: updated, profileSummaries: summaries });
     },
 
-    startMission: (mission, heroOverride, difficultyOverride) => {
+    startMission: (mission, heroOverride, difficultyOverride, partnerHeroIds) => {
       const chosenHero = heroOverride ?? mission.solariaHero;
       const chosenDiff = difficultyOverride ?? mission.difficulty;
       const nextGame = MAP_REGISTRY[mission.mapId].create(
@@ -864,6 +867,14 @@ export const useGameStore = create<GameStore>((set, get) => {
         chosenHero,
         mission.ironholdHero
       );
+      // Missions 15A/15B deploy ALL FOUR SISTERS together; Missions 5-14 deploy Lead + chosen Partner!
+      const partners: HeroId[] =
+        mission.number === 15
+          ? (['wren', 'percy', 'mona', 'tilly'] as HeroId[]).filter((h) => h !== chosenHero)
+          : partnerHeroIds ?? [];
+      if (partners.length > 0) {
+        spawnPartnerHeroes(nextGame, 'solaria', partners);
+      }
       const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
       set((s) => ({
         screen: 'battle',
@@ -892,6 +903,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         focusSeq: s.focusSeq + 1,
       }));
     },
+
+    enterRealmMap: () => set({ screen: 'realm_map' }),
 
     returnToRealmMap: () =>
       set({

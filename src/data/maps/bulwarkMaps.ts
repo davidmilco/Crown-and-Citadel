@@ -6,43 +6,43 @@ import type { GameState, HeroId } from '@/engine/types';
  */
 
 const BORDER_WATCH_BP: GridMapBlueprint = {
-  // 18 x 14 — Hold Solaria's fortified frontier gates (Survive 8 Turns!)
+  // 20 x 14 — Asymmetric Two-Front Siege Defense! Solaria holds SW L-Fortress vs North + East assaults
   rows: [
-    'mm.1.#..~..f..2.mm',
-    '1.s..#..~..v..i..m',
-    'S====g==B=====..2.',
-    '.1...#..~..f...==I',
-    '..s..#..~..v..i...',
-    '..f..#..~..f..2...',
-    '.....g==B=====....',
-    '.....#..~..mm.....',
-    '..f..#..~..f..2...',
-    '..s..#..~..v..i...',
-    '.1...#..~..f...==2',
-    '1.s==g==B=====...m',
-    'm....#..~..v..i.mm',
-    'mm.1.#..~..f..2mmm',
+    'mm.2.i..f..v..f.2.mm', // 0
+    'm...===...f....===i.', // 1
+    'm.2..=...v..mm..===I', // 2
+    '..f..=..f...mm..2...', // 3
+    '...v.===....f....i..', // 4
+    '####g###~..v...f....', // 5
+    '1...=...~..f..===.2.', // 6
+    '.s..=..1B=====...i..', // 7
+    '..f.=...#..~..v.....', // 8
+    '.1..===.g==B=====.2.', // 9
+    'S====...#..~..f..i..', // 10
+    '.1..s..1#..~..v.....', // 11
+    'm..f....#..~..f..2.m', // 12
+    'mm.1.s..#..~....mmmm', // 13
   ],
   solariaHero: 'wren',
   ironholdHero: 'garrick',
-  solariaGold: 6000,
+  solariaGold: 6500,
   ironholdGold: 8000,
-  introLog: 'The Border Watch (18×14) — Hold Solaria’s fortified frontier gates for 8 turns!',
+  introLog: 'The Border Watch (20×14) — Defend the Southwest L-Fortress against Ironhold’s twin North & East assaults for 8 turns!',
   units: [
-    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 2, heroId: 'wren' },
-    { type: 'pikemen', owner: 'solaria', x: 4, y: 2 },
+    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 10, heroId: 'wren' },
     { type: 'pikemen', owner: 'solaria', x: 4, y: 6 },
-    { type: 'pikemen', owner: 'solaria', x: 4, y: 11 },
-    { type: 'ballista', owner: 'solaria', x: 3, y: 5 },
-    { type: 'trebuchet', owner: 'solaria', x: 2, y: 8 },
-    { type: 'knights', owner: 'solaria', x: 3, y: 10 },
-    { type: 'hero_warlord', owner: 'ironhold', x: 14, y: 3, heroId: 'garrick' },
-    { type: 'war_golem', owner: 'ironhold', x: 11, y: 6 },
-    { type: 'knights', owner: 'ironhold', x: 11, y: 2 },
-    { type: 'knights', owner: 'ironhold', x: 11, y: 11 },
-    { type: 'swordsmen', owner: 'ironhold', x: 12, y: 4 },
-    { type: 'trebuchet', owner: 'ironhold', x: 13, y: 8 },
-    { type: 'battle_mage', owner: 'ironhold', x: 12, y: 9 },
+    { type: 'pikemen', owner: 'solaria', x: 7, y: 9 },
+    { type: 'pikemen', owner: 'solaria', x: 6, y: 7 },
+    { type: 'ballista', owner: 'solaria', x: 3, y: 8 },
+    { type: 'trebuchet', owner: 'solaria', x: 2, y: 11 },
+    { type: 'knights', owner: 'solaria', x: 5, y: 10 },
+    { type: 'hero_warlord', owner: 'ironhold', x: 16, y: 2, heroId: 'garrick' },
+    { type: 'war_golem', owner: 'ironhold', x: 13, y: 7 },
+    { type: 'knights', owner: 'ironhold', x: 5, y: 2 },
+    { type: 'knights', owner: 'ironhold', x: 13, y: 9 },
+    { type: 'swordsmen', owner: 'ironhold', x: 6, y: 3 },
+    { type: 'trebuchet', owner: 'ironhold', x: 15, y: 8 },
+    { type: 'battle_mage', owner: 'ironhold', x: 12, y: 5 },
   ],
 };
 
@@ -87,41 +87,37 @@ const RELIEF_HARBOR_BP: GridMapBlueprint = {
 };
 
 const SABOTEUR_BRIDGE_BP: GridMapBlueprint = {
-  // 20 x 14 — Expose Kael's false-flag raid on Solaria's border towns (Slay Kael!)
+  // 26 x 10 — Ultra-Wide Panoramic S-Curve River Valley Chase (Slay Kael!)
   rows: [
-    'mmf.1..~..f..~..2.mm',
-    '1.s===.~..v..~===i.2',
-    'S===...B=====B...==I',
-    '.1..f..~..v..~..f.2.',
-    '..s....~..b..~....i.',
-    '...v...~..f..~...v..',
-    '.......B=====B......',
-    '.......~..f..~......',
-    '...v...~..b..~...v..',
-    '..s....~..v..~....i.',
-    '.1..f..~..f..~..f.2.',
-    '1.===..B=====B..===2',
-    'm......~..v..~.....m',
-    'mmf....~..m..~...fmm',
+    'mm.1..f...~..v..f..mm.2.mm', // 0
+    '1.s===....~...f....~===i.2', // 1
+    'S===...f..B========B....=I', // 2
+    '.1...v....~..b..v..~..f.2.', // 3
+    '..s....f..~..f.....~...i..', // 4
+    '.....v....B========B..f...', // 5
+    '..f.....mm~...v....~...v..', // 6
+    '.1..s===..~..f..b..~===i.2', // 7
+    'm......===B========B===..m', // 8
+    'mmf.......~..mm....~...fmm', // 9
   ],
   solariaHero: 'mona',
   ironholdHero: 'kael',
   solariaGold: 7500,
   ironholdGold: 7500,
-  introLog: 'The Saboteur’s Bridge (20×14) — Catch Artificer Kael red-handed and defeat him!',
+  introLog: 'The Saboteur’s Bridge (26×10) — Panoramic valley chase! Catch Artificer Kael across the twin rivers!',
   units: [
     { type: 'hero_stormmage', owner: 'solaria', x: 3, y: 2, heroId: 'mona' },
     { type: 'knights', owner: 'solaria', x: 5, y: 1 },
-    { type: 'outriders', owner: 'solaria', x: 5, y: 6 },
-    { type: 'pikemen', owner: 'solaria', x: 4, y: 9 },
-    { type: 'ballista', owner: 'solaria', x: 3, y: 5 },
-    { type: 'battle_mage', owner: 'solaria', x: 5, y: 11 },
-    { type: 'hero_warlord', owner: 'ironhold', x: 15, y: 6, heroId: 'kael' },
-    { type: 'war_golem', owner: 'ironhold', x: 14, y: 2 },
-    { type: 'knights', owner: 'ironhold', x: 14, y: 11 },
-    { type: 'outriders', owner: 'ironhold', x: 10, y: 4 },
-    { type: 'ballista', owner: 'ironhold', x: 16, y: 3 },
-    { type: 'swordsmen', owner: 'ironhold', x: 15, y: 9 },
+    { type: 'outriders', owner: 'solaria', x: 6, y: 5 },
+    { type: 'pikemen', owner: 'solaria', x: 5, y: 7 },
+    { type: 'ballista', owner: 'solaria', x: 3, y: 4 },
+    { type: 'battle_mage', owner: 'solaria', x: 6, y: 8 },
+    { type: 'hero_warlord', owner: 'ironhold', x: 21, y: 5, heroId: 'kael' },
+    { type: 'war_golem', owner: 'ironhold', x: 17, y: 2 },
+    { type: 'knights', owner: 'ironhold', x: 17, y: 8 },
+    { type: 'outriders', owner: 'ironhold', x: 14, y: 4 },
+    { type: 'ballista', owner: 'ironhold', x: 22, y: 2 },
+    { type: 'swordsmen', owner: 'ironhold', x: 21, y: 7 },
   ],
 };
 

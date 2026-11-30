@@ -1,5 +1,6 @@
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
+import { getActiveBondAt } from '@/engine/heroes';
 import type { Coord, GameState, RealmId, Unit } from '@/engine/types';
 
 export function coordKey(c: Coord): string {
@@ -38,6 +39,8 @@ export interface ReachableMap {
  */
 export function computeReachableTiles(state: GameState, unit: Unit): ReachableMap {
   const def = UNIT_DEFS[unit.type];
+  const bond = getActiveBondAt(state, unit.owner, unit);
+  const maxMove = def.move + (bond?.moveBonus ?? 0);
   const startKey = coordKey(unit);
   const costByKey = new Map<string, number>([[startKey, 0]]);
   const parentByKey = new Map<string, string | null>([[startKey, null]]);
@@ -85,7 +88,7 @@ export function computeReachableTiles(state: GameState, unit: Unit): ReachableMa
       }
 
       const newCost = current.cost + stepCost;
-      if (newCost > def.move) continue;
+      if (newCost > maxMove) continue;
 
       const nKey = `${nx},${ny}`;
       if (newCost < (costByKey.get(nKey) ?? Infinity)) {

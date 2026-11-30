@@ -188,3 +188,97 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
 
 export const SOLARIA_HEROES: HeroId[] = ['wren', 'percy', 'mona', 'tilly'];
 export const IRONHOLD_HEROES: HeroId[] = ['garrick', 'vespera', 'kael', 'malakor'];
+
+export interface SisterBondDef {
+  id: string;
+  name: string;
+  offenseBonus: number;
+  defenseBonus: number;
+  moveBonus: number;
+  turnHeal: number;
+  summary: string;
+}
+
+export const SISTER_BOND_DEFS: Record<string, SisterBondDef> = {
+  'percy+wren': {
+    id: 'percy+wren',
+    name: 'Sky-Shield Phalanx',
+    offenseBonus: 15,
+    defenseBonus: 15,
+    moveBonus: 0,
+    turnHeal: 0,
+    summary: '+15% Atk & +15% Def in overlapping aura',
+  },
+  'mona+wren': {
+    id: 'mona+wren',
+    name: 'Sunlit Bastion',
+    offenseBonus: 10,
+    defenseBonus: 15,
+    moveBonus: 0,
+    turnHeal: 15,
+    summary: '+10% Atk, +15% Def & +15 HP free turn-start heal in overlap',
+  },
+  'tilly+wren': {
+    id: 'tilly+wren',
+    name: 'Royal Vanguard',
+    offenseBonus: 20,
+    defenseBonus: 10,
+    moveBonus: 0,
+    turnHeal: 0,
+    summary: '+20% Atk & +10% Def in overlapping aura',
+  },
+  'mona+percy': {
+    id: 'mona+percy',
+    name: 'Tempest Arcana',
+    offenseBonus: 20,
+    defenseBonus: 10,
+    moveBonus: 0,
+    turnHeal: 0,
+    summary: '+20% Atk & +10% Def in overlapping aura',
+  },
+  'percy+tilly': {
+    id: 'percy+tilly',
+    name: 'Gale Charge',
+    offenseBonus: 15,
+    defenseBonus: 5,
+    moveBonus: 1,
+    turnHeal: 0,
+    summary: '+15% Atk, +5% Def & +1 Move when starting in overlap',
+  },
+  'mona+tilly': {
+    id: 'mona+tilly',
+    name: 'Storm-Lance',
+    offenseBonus: 25,
+    defenseBonus: 5,
+    moveBonus: 0,
+    turnHeal: 0,
+    summary: '+25% Atk & +5% Def in overlapping aura',
+  },
+};
+
+export const CROWN_OF_FOUR_BOND: SisterBondDef = {
+  id: 'crown_of_four',
+  name: 'Crown of Four',
+  offenseBonus: 25,
+  defenseBonus: 25,
+  moveBonus: 1,
+  turnHeal: 15,
+  summary: 'Mega-Aura (3–4 Sisters): +25% Atk, +25% Def, +1 Move & +15 HP heal!',
+};
+
+export function getSisterBondDef(heroIds: HeroId[]): SisterBondDef | null {
+  const unique = Array.from(new Set(heroIds)).sort();
+  if (unique.length >= 3) return CROWN_OF_FOUR_BOND;
+  if (unique.length === 2) {
+    return SISTER_BOND_DEFS[`${unique[0]}+${unique[1]}`] ?? {
+      id: `${unique[0]}+${unique[1]}`,
+      name: 'Twin Aura Synergy',
+      offenseBonus: 15,
+      defenseBonus: 15,
+      moveBonus: 0,
+      turnHeal: 0,
+      summary: '+15% Atk & +15% Def in overlapping aura',
+    };
+  }
+  return null;
+}

@@ -1,73 +1,214 @@
-import { HERO_DEFS, type HeroDef } from '@/data/heroes';
-import type { Coord, GameState, RealmId, Unit } from '@/engine/types';
+import {
+  getSisterBondDef,
+  HERO_DEFS,
+  type HeroDef,
+  type SisterBondDef,
+} from '@/data/heroes';
+import { TERRAIN_DEFS } from '@/data/terrain';
+import { UNIT_DEFS } from '@/data/units';
+import type { Coord, GameState, HeroId, RealmId, Unit } from '@/engine/types';
 
 export function manhattan(a: Coord, b: Coord): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
 
+/** Returns all living Field Heroes belonging to `realm`. */
+export function getRealmHeroes(state: GameState, realm: RealmId): Unit[] {
+  return state.units.filter((u) => u.owner === realm && u.heroId !== undefined);
+}
+
+/** Returns the realm's Lead Field Hero (or first living Hero if Lead retreated). */
 export function getRealmHero(state: GameState, realm: RealmId): Unit | undefined {
-  return state.units.find((u) => u.owner === realm && u.heroId !== undefined);
+  const leadId = state.players[realm].heroId;
+  const heroes = getRealmHeroes(state, realm);
+  return heroes.find((u) => u.heroId === leadId) ?? heroes[0];
 }
 
 export function getHeroDefForRealm(state: GameState, realm: RealmId): HeroDef {
   return HERO_DEFS[state.players[realm].heroId];
 }
 
+/** Returns all living Heroes of `realm` whose Command Aura covers `coord`. */
+export function getCoveringHeroes(
+  state: GameState,
+  realm: RealmId,
+  coord: Coord
+): Unit[] {
+  return getRealmHeroes(state, realm).filter((h) => {
+    const def = HERO_DEFS[h.heroId!];
+    return manhattan(h, coord) <= def.auraRadius;
+  });
+}
+
 /**
- * Returns true if the unit at `coord` (belonging to `realm`) is within its realm's living Hero's Command Aura.
- * The Hero unit itself is always inside its own aura.
+ * Returns true if the unit at `coord` (belonging to `realm`) is within any living
+ * allied Hero's Command Aura.
  */
 export function isInCommandAura(state: GameState, realm: RealmId, coord: Coord): boolean {
-  const hero = getRealmHero(state, realm);
-  if (!hero) return false;
-  const heroDef = HERO_DEFS[hero.heroId!];
-  return manhattan(hero, coord) <= heroDef.auraRadius;
+  return getCoveringHeroes(state, realm, coord).length > 0;
+}
+
+/** Returns the active Sisterhood Pair Bond (2 heroes) or Crown of Four Mega-Aura (3+ heroes) at `coord`. */
+export function getActiveBondAt(
+  state: GameState,
+  realm: RealmId,
+  coord: Coord
+): SisterBondDef | null {
+  const covering = getCoveringHeroes(state, realm, coord);
+  if (covering.length < 2) return null;
+  return getSisterBondDef(covering.map((h) => h.heroId!));
 }
 
 /**
- * Computes all tiles inside a living Hero's Command Aura for visual rendering.
+ * Returns true if the Lead Hero has at least one allied Sister/Hero within her Command Aura
+ * (triggering 2× Hero Power Resonance on both Heroes!).
  */
-export function getCommandAuraTiles(state: GameState, realm: RealmId): Coord[] {
-  const hero = getRealmHero(state, realm);
-  if (!hero) return [];
-  const radius = HERO_DEFS[hero.heroId!].auraRadius;
-  const result: Coord[] = [];
+export function hasSisterResonance(state: GameState, realm: RealmId): boolean {
+  const lead = getRealmHero(state, realm);
+  if (!lead) return false;
+  const radius = HERO_DEFS[lead.heroId!].auraRadius;
+  return getRealmHeroes(state, realm).some(
+    (other) => other.id !== lead.id && manhattan(lead, other) <= radius
+  );
+}
+
+/**
+ * Computes all tiles inside any living Hero's Command Aura, plus overlapping Bond & Mega-Aura tiles.
+ */
+export function getCommandAuraCoverage(
+  state: GameState,
+  realm: RealmId
+): { auraTiles: Coord[]; bondTiles: Coord[]; megaTiles: Coord[] } {
+  const heroes = getRealmHeroes(state, realm);
+  if (heroes.length === 0) return { auraTiles: [], bondTiles: [], megaTiles: [] };
+
+  const auraTiles: Coord[] = [];
+  const bondTiles: Coord[] = [];
+  const megaTiles: Coord[] = [];
+
   for (let y = 0; y < state.height; y++) {
     for (let x = 0; x < state.width; x++) {
-      if (manhattan(hero, { x, y }) <= radius) {
-        result.push({ x, y });
+      let count = 0;
+      for (const h of heroes) {
+        if (manhattan(h, { x, y }) <= HERO_DEFS[h.heroId!].auraRadius) {
+          count += 1;
+        }
       }
+      if (count >= 1) auraTiles.push({ x, y });
+      if (count === 2) bondTiles.push({ x, y });
+      if (count >= 3) megaTiles.push({ x, y });
     }
   }
-  return result;
+  return { auraTiles, bondTiles, megaTiles };
+}
+
+export function getCommandAuraTiles(state: GameState, realm: RealmId): Coord[] {
+  return getCommandAuraCoverage(state, realm).auraTiles;
 }
 
 /**
- * Computes total Offense and Defense multipliers (default 100) for a unit at `coord`.
+ * Computes total Offense and Defense multipliers (default 100) for a unit at `coord`,
+ * including Command Auras, overlapping Sisterhood Bonds, and 2× Sister Resonance on Hero Powers.
  */
 export function getCombatModifiers(
   state: GameState,
   realm: RealmId,
   coord: Coord
-): { offense: number; defense: number; inAura: boolean } {
+): { offense: number; defense: number; inAura: boolean; bondName?: string } {
   const player = state.players[realm];
-  const heroDef = HERO_DEFS[player.heroId];
-  const inAura = isInCommandAura(state, realm, coord);
+  const leadDef = HERO_DEFS[player.heroId];
+  const covering = getCoveringHeroes(state, realm, coord);
+  const inAura = covering.length > 0;
 
   let offense = 100;
   let defense = 100;
+  let bondName: string | undefined;
 
   if (inAura) {
-    offense += heroDef.auraOffenseBonus;
-    defense += heroDef.auraDefenseBonus;
+    // Use the highest single-hero offense & defense aura covering this tile
+    let bestOff = 0;
+    let bestDef = 0;
+    for (const h of covering) {
+      const d = HERO_DEFS[h.heroId!];
+      if (d.auraOffenseBonus > bestOff) bestOff = d.auraOffenseBonus;
+      if (d.auraDefenseBonus > bestDef) bestDef = d.auraDefenseBonus;
+    }
+    offense += bestOff;
+    defense += bestDef;
+
+    // Overlapping Sisterhood Pair Bond or Crown of Four Mega-Aura
+    if (covering.length >= 2) {
+      const bond = getSisterBondDef(covering.map((h) => h.heroId!));
+      if (bond) {
+        offense += bond.offenseBonus;
+        defense += bond.defenseBonus;
+        bondName = bond.name;
+      }
+    }
   }
 
   if (player.heroPowerActive) {
-    offense += heroDef.powerOffenseBonus;
-    defense += heroDef.powerDefenseBonus;
+    // 2× Sister Resonance: if a Hero is fighting while another Sister is inside the aura, double the Hero Power buff!
+    const unitHere = state.units.find(
+      (u) => u.owner === realm && u.x === coord.x && u.y === coord.y
+    );
+    const isResonantSister =
+      Boolean(unitHere?.heroId) && covering.length >= 2;
+    const mult = isResonantSister ? 2 : 1;
+    offense += leadDef.powerOffenseBonus * mult;
+    defense += leadDef.powerDefenseBonus * mult;
   }
 
-  return { offense, defense, inAura };
+  return { offense, defense, inAura, bondName };
+}
+
+/**
+ * Spawns 1 or more Partner Sisters onto the nearest open passable tiles beside the realm's Lead Hero/Citadel.
+ */
+export function spawnPartnerHeroes(
+  state: GameState,
+  realm: RealmId,
+  partnerHeroIds: HeroId[]
+): GameState {
+  const lead = getRealmHero(state, realm);
+  const citadel = getRealmCitadel(state, realm);
+  const anchor: Coord = lead ?? citadel ?? { x: 1, y: Math.floor(state.height / 2) };
+
+  for (const pid of partnerHeroIds) {
+    if (state.units.some((u) => u.owner === realm && u.heroId === pid)) continue;
+    const def = HERO_DEFS[pid];
+    const moveType = UNIT_DEFS[def.unitType].moveType;
+
+    // Find closest unoccupied, passable tile to anchor
+    let best: Coord | null = null;
+    let bestDist = Infinity;
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 0; x < state.width; x++) {
+        if (state.units.some((u) => u.x === x && u.y === y)) continue;
+        const tile = state.tiles[y][x];
+        if (TERRAIN_DEFS[tile.terrain].moveCost[moveType] === null) continue;
+        const d = manhattan(anchor, { x, y });
+        if (d < bestDist) {
+          bestDist = d;
+          best = { x, y };
+        }
+      }
+    }
+
+    if (best) {
+      state.units.push({
+        id: `${realm}-partner-${pid}`,
+        type: def.unitType,
+        owner: realm,
+        x: best.x,
+        y: best.y,
+        hp: 100,
+        acted: false,
+        heroId: pid,
+      });
+    }
+  }
+  return state;
 }
 
 export function canActivateHeroPower(state: GameState, realm: RealmId): boolean {

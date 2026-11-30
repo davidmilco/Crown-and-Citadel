@@ -6,43 +6,43 @@ import type { GameState, HeroId } from '@/engine/types';
  */
 
 const CINDER_COAST_BP: GridMapBlueprint = {
-  // 20 x 14 — Coastal harbor liberation (Land + Naval)
+  // 22 x 14 — Diagonal SW -> NE coastal beachhead landing (Asymmetric Land + Naval)
   rows: [
-    'mmf.1...f.v...2.fmmm',
-    '1.s===....f...===i.2',
-    'S===..f..v..f..===.I',
-    '.1..s=.......=i...2.',
-    '..f..=...v...=..f...',
-    '...._.=======._.....',
-    '...__WWWWWWWWW__....',
-    '..H_WWWRWWWWRWW_P...',
-    '..__WWWW_v_WWWW__...',
-    '...WWWW__h__WWWW....',
-    '..RWWWWWW_WWWWWWWR..',
-    '..WWWWWRWWWRWWWWWW..',
-    '.HWWWWWWWWWWWWWWWWP.',
-    '..WWWWWWWWWWWWWWWW..',
+    'mmmmm..f..v..f..2.i.mm', // 0
+    'mmm...f..mm....===..2m', // 1
+    'mm..v...m..v..====..I.', // 2
+    'm......f.....=..2.i...', // 3
+    '..f..v...f..=..f..2...', // 4
+    '..._====..__P.W..f....', // 5
+    '.._WWWWW__WWWWWW_.....', // 6
+    '.__WWWRWWWWWWWRWW_v...', // 7
+    '.1.._WWW_.v._WWWWW_...', // 8
+    '..s=._WW__h__WWWWWW_..', // 9
+    '.1.===__WWWWWWWWWRWW..', // 10
+    'S===..f._WWWWWWWWWWW..', // 11
+    '.1..s..HWWWWWWWWWWWW..', // 12
+    'mmm....WWWWWWWWWWWWW..', // 13
   ],
   solariaHero: 'tilly',
   ironholdHero: 'vespera',
   solariaGold: 7000,
   ironholdGold: 7000,
-  introLog: 'Cinder Coast (20×14) — Liberate the coastal Harbors and break Vespera’s blockade!',
+  introLog: 'Cinder Coast (22×14) — Push diagonally Northeast from the southern beachhead to break Vespera’s cliffside blockade!',
   units: [
-    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 2, heroId: 'tilly' },
-    { type: 'knights', owner: 'solaria', x: 5, y: 1 },
-    { type: 'swordsmen', owner: 'solaria', x: 5, y: 3 },
-    { type: 'pikemen', owner: 'solaria', x: 6, y: 5 },
-    { type: 'ballista', owner: 'solaria', x: 3, y: 4 },
-    { type: 'longship', owner: 'solaria', x: 4, y: 7 },
-    { type: 'war_galley', owner: 'solaria', x: 5, y: 9 },
-    { type: 'hero_stormmage', owner: 'ironhold', x: 16, y: 2, heroId: 'vespera' },
-    { type: 'knights', owner: 'ironhold', x: 14, y: 1 },
+    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 11, heroId: 'tilly' },
+    { type: 'knights', owner: 'solaria', x: 4, y: 10 },
+    { type: 'swordsmen', owner: 'solaria', x: 5, y: 9 },
+    { type: 'pikemen', owner: 'solaria', x: 3, y: 8 },
+    { type: 'ballista', owner: 'solaria', x: 2, y: 10 },
+    { type: 'longship', owner: 'solaria', x: 8, y: 11 },
+    { type: 'war_galley', owner: 'solaria', x: 10, y: 12 },
+    { type: 'hero_stormmage', owner: 'ironhold', x: 18, y: 2, heroId: 'vespera' },
+    { type: 'knights', owner: 'ironhold', x: 15, y: 2 },
     { type: 'swordsmen', owner: 'ironhold', x: 14, y: 3 },
-    { type: 'battle_mage', owner: 'ironhold', x: 14, y: 5 },
-    { type: 'longship', owner: 'ironhold', x: 15, y: 7 },
-    { type: 'war_galley', owner: 'ironhold', x: 14, y: 9 },
-    { type: 'galleon', owner: 'ironhold', x: 13, y: 11 },
+    { type: 'battle_mage', owner: 'ironhold', x: 17, y: 4 },
+    { type: 'longship', owner: 'ironhold', x: 14, y: 6 },
+    { type: 'war_galley', owner: 'ironhold', x: 15, y: 8 },
+    { type: 'galleon', owner: 'ironhold', x: 16, y: 10 },
   ],
 };
 
@@ -186,129 +186,129 @@ const FALL_OF_ARMADA_BP: GridMapBlueprint = {
 };
 
 const ASHEN_WALL_BP: GridMapBlueprint = {
-  // 22 x 14 — Breaching Malakor's triple-gate Ironhold border wall
+  // 28 x 10 — Ultra-Wide Panoramic Siege Gauntlet (Staggered Double-Wall Line!)
   rows: [
-    'mmf.1...~...f..#2.immm',
-    '1.s===..~..v...#....2m',
-    'S===..f.B====..G====.I',
-    '.1...s..~..v...#..===.',
-    '..f.....~..f...#..i...',
-    '....v...~..mm..#..2...',
-    '........B====..G====..',
-    '........~..mm..#..2...',
-    '....v...~..f...#..i...',
-    '..f..s..~..v...#..===.',
-    '.1.===..B====..G====.2',
-    '1....f..~..v...#...i.m',
-    'm...f...~...f..#2..mmm',
-    'mmf.....~..mmmm#mmmmmm',
+    'mm.1..f..~..#...v..f.#2.immm', // 0
+    '1.s===...~..#..f..b..#....2m', // 1
+    'S====..f.B==G=======.G====.I', // 2
+    '.1...s...~..#..v.....#..===.', // 3
+    '..f......~..#....mm..#..i...', // 4
+    '....v..f.~..#..f.mm..#..2...', // 5
+    '..s===...B==G======..#..f...', // 6
+    '.....=...~..#..v..=..G====.2', // 7
+    '1....f...~..f..f..===#...i.m', // 8
+    'mmf.....~~...fff.....#2..mmm', // 9
   ],
   solariaHero: 'tilly',
   ironholdHero: 'garrick',
-  solariaGold: 8000,
-  ironholdGold: 8000,
-  introLog: 'The Ashen Wall (22×14) — Breach the outer Ironhold wall across three fortified gates!',
+  solariaGold: 8500,
+  ironholdGold: 8500,
+  introLog: 'The Ashen Wall (28×10) — Panoramic Siege Gauntlet! Punch through two staggered Ironhold fortification lines!',
   units: [
-    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 2, heroId: 'tilly' },
-    { type: 'knights', owner: 'solaria', x: 5, y: 1 },
-    { type: 'knights', owner: 'solaria', x: 5, y: 10 },
-    { type: 'swordsmen', owner: 'solaria', x: 6, y: 2 },
-    { type: 'pikemen', owner: 'solaria', x: 6, y: 6 },
-    { type: 'trebuchet', owner: 'solaria', x: 3, y: 6 },
-    { type: 'war_golem', owner: 'solaria', x: 5, y: 9 },
-    { type: 'battle_mage', owner: 'solaria', x: 4, y: 4 },
-    { type: 'hero_warlord', owner: 'ironhold', x: 17, y: 2, heroId: 'garrick' },
-    { type: 'war_golem', owner: 'ironhold', x: 16, y: 6 },
-    { type: 'knights', owner: 'ironhold', x: 14, y: 2 },
-    { type: 'pikemen', owner: 'ironhold', x: 14, y: 10 },
-    { type: 'trebuchet', owner: 'ironhold', x: 18, y: 5 },
-    { type: 'ballista', owner: 'ironhold', x: 18, y: 9 },
+    { type: 'hero_paladin', owner: 'solaria', x: 4, y: 2, heroId: 'tilly' },
+    { type: 'knights', owner: 'solaria', x: 6, y: 1 },
+    { type: 'knights', owner: 'solaria', x: 6, y: 6 },
+    { type: 'swordsmen', owner: 'solaria', x: 7, y: 2 },
+    { type: 'pikemen', owner: 'solaria', x: 7, y: 7 },
+    { type: 'trebuchet', owner: 'solaria', x: 4, y: 5 },
+    { type: 'war_golem', owner: 'solaria', x: 5, y: 6 },
+    { type: 'battle_mage', owner: 'solaria', x: 5, y: 3 },
+    { type: 'hero_warlord', owner: 'ironhold', x: 24, y: 2, heroId: 'garrick' },
+    { type: 'war_golem', owner: 'ironhold', x: 15, y: 2 },
+    { type: 'knights', owner: 'ironhold', x: 15, y: 6 },
+    { type: 'pikemen', owner: 'ironhold', x: 22, y: 7 },
+    { type: 'trebuchet', owner: 'ironhold', x: 24, y: 5 },
+    { type: 'ballista', owner: 'ironhold', x: 19, y: 3 },
   ],
 };
 
 const GARRICKS_HONOR_BP: GridMapBlueprint = {
-  // 20 x 16 — Wren spares Ironhold towns; Garrick tests her resolve
+  // 22 x 14 — Diagonal NW -> SE Mountain Valley Clash (Asymmetric!)
   rows: [
-    'mmf.1..f..v..f..2.mm',
-    '1.A..s===...===i..E2',
-    'S===....f...f....==I',
-    '.1...v..~...~..v..2.',
-    '..s.....~...~.....i.',
-    '....f...B===B...f...',
-    '...v....~...~....v..',
-    '......b.~.v.~.b.....',
-    '......b.~.v.~.b.....',
-    '...v....~...~....v..',
-    '....f...B===B...f...',
-    '..s.....~...~.....i.',
-    '.1...v..~...~..v..2.',
-    '1.A..===f...f===..E2',
-    'm......f..v..f.....m',
-    'mmf......mmm......mm',
+    'mm.1.A.f....mmmmm..fmm', // 0
+    'S===..s..v...~..mm...m', // 1
+    '.1..===...f..~...v...m', // 2
+    '..s...===....B...f....', // 3
+    '...f....=..v.~..mm....', // 4
+    '....v...===..~...f..v.', // 5
+    '.....f....===B...f....', // 6
+    '....mm..b....~..===...', // 7
+    '...mmm..f....~..=..v..', // 8
+    '....f...v....B===..i..', // 9
+    '...v......f..~..===.2.', // 10
+    'm....mm......~..f..==2', // 11
+    'mm...mmm..v..~..i.===I', // 12
+    'mmm....f.....~..E.2.mm', // 13
   ],
   solariaHero: 'wren',
   ironholdHero: 'garrick',
   solariaGold: 8000,
   ironholdGold: 8000,
-  introLog: 'Garrick’s Honor (20×16) — Defeat Garrick’s garrison while protecting the valley towns!',
+  introLog: 'Garrick’s Honor (22×14) — Advance diagonally Southeast across the valley river while sparing the border towns!',
   units: [
-    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 2, heroId: 'wren' },
-    { type: 'knights', owner: 'solaria', x: 5, y: 1 },
-    { type: 'swordsmen', owner: 'solaria', x: 4, y: 5 },
-    { type: 'pikemen', owner: 'solaria', x: 4, y: 10 },
-    { type: 'ballista', owner: 'solaria', x: 3, y: 7 },
-    { type: 'gryphon_riders', owner: 'solaria', x: 3, y: 13 },
-    { type: 'battle_mage', owner: 'solaria', x: 5, y: 12 },
-    { type: 'hero_warlord', owner: 'ironhold', x: 16, y: 2, heroId: 'garrick' },
-    { type: 'knights', owner: 'ironhold', x: 14, y: 1 },
-    { type: 'war_golem', owner: 'ironhold', x: 15, y: 5 },
-    { type: 'swordsmen', owner: 'ironhold', x: 15, y: 10 },
-    { type: 'gryphon_riders', owner: 'ironhold', x: 16, y: 13 },
-    { type: 'ballista', owner: 'ironhold', x: 16, y: 8 },
+    { type: 'hero_paladin', owner: 'solaria', x: 3, y: 1, heroId: 'wren' },
+    { type: 'knights', owner: 'solaria', x: 5, y: 2 },
+    { type: 'swordsmen', owner: 'solaria', x: 4, y: 3 },
+    { type: 'pikemen', owner: 'solaria', x: 6, y: 4 },
+    { type: 'ballista', owner: 'solaria', x: 2, y: 2 },
+    { type: 'gryphon_riders', owner: 'solaria', x: 5, y: 0 },
+    { type: 'battle_mage', owner: 'solaria', x: 5, y: 5 },
+    { type: 'hero_warlord', owner: 'ironhold', x: 18, y: 12, heroId: 'garrick' },
+    { type: 'knights', owner: 'ironhold', x: 16, y: 10 },
+    { type: 'war_golem', owner: 'ironhold', x: 16, y: 7 },
+    { type: 'swordsmen', owner: 'ironhold', x: 17, y: 9 },
+    { type: 'gryphon_riders', owner: 'ironhold', x: 17, y: 13 },
+    { type: 'ballista', owner: 'ironhold', x: 18, y: 10 },
   ],
 };
 
 const SKYSPIRE_BASTION_BP: GridMapBlueprint = {
-  // 24 x 16 — High-altitude Dragon Aerie fortress clash (Air + Land)
+  // 14 x 22 — Vertical South-to-North Alpine Mountain Ascent!
   rows: [
-    'mm.1.A...mmmmmm...E.2.mm',
-    '1.s===..mm.vv.mm..===i.2',
-    'S===..f.m..a...m.#===..I',
-    '.1...A..m.====.m.G===...',
-    '..f.....mm.ff.mm.#..E...',
-    '....v..mmm....mmm#..i...',
-    '..s===..m..vv..m.#..2...',
-    '....===.m.====.m.G===...',
-    '....===.m.====.m.#..2...',
-    '..s===..m..vv..m.#..i...',
-    '....v..mmm....mmm#..E...',
-    '..f.....mm.ff.mm.G===...',
-    '.1...A..m.====.m.#===..2',
-    '1.s===..m..a...m.#===i.2',
-    'm.......mm.vv.mm..E....m',
-    'mm...A...mmmmmm......mmm',
+    'mm.2..E..2..mm', // 0
+    'm..i.==I==.i.m', // 1
+    'm..2...=...2.m', // 2
+    'mm.#===G===#mm', // 3
+    'm..#..f.f..#.m', // 4
+    'm.E...===...Em', // 5
+    'mm.mm.=v=.mmmm', // 6
+    'm..v..===...mm', // 7
+    'm.f..====.f..m', // 8
+    'mm..mm..==.mmm', // 9
+    'm..a..ff.==..m', // 10
+    'm..==....==a.m', // 11
+    'mm.==.vv.mm.mm', // 12
+    'm..===..==...m', // 13
+    'm.f..====..f.m', // 14
+    'mm.mm.=v=.mm.m', // 15
+    'm.A...===...Am', // 16
+    'm..f..=.=..f.m', // 17
+    'm..1..=.=..1.m', // 18
+    'm..s.=====.s.m', // 19
+    'm..1..=S=..1.m', // 20
+    'mm...A...A..mm', // 21
   ],
   solariaHero: 'percy',
   ironholdHero: 'vespera',
   solariaGold: 10000,
   ironholdGold: 10000,
-  introLog: 'Sky-Spire Bastion (24×16) — Seize the high-altitude Aeries and break Vespera’s Dragon wing!',
+  introLog: 'Sky-Spire Bastion (14×22) — Ascend Northward up the Sunspire switchbacks to storm Vespera’s summit fortress!',
   units: [
-    { type: 'hero_gryphon', owner: 'solaria', x: 4, y: 3, heroId: 'percy' },
-    { type: 'wind_drakes', owner: 'solaria', x: 5, y: 0 },
-    { type: 'wind_drakes', owner: 'solaria', x: 5, y: 12 },
-    { type: 'gryphon_riders', owner: 'solaria', x: 6, y: 3 },
-    { type: 'dragon', owner: 'solaria', x: 5, y: 7 },
-    { type: 'pegasus_skiff', owner: 'solaria', x: 4, y: 13 },
-    { type: 'swordsmen', owner: 'solaria', x: 5, y: 13 },
-    { type: 'battle_mage', owner: 'solaria', x: 5, y: 8 },
-    { type: 'hero_stormmage', owner: 'ironhold', x: 19, y: 3, heroId: 'vespera' },
-    { type: 'dragon', owner: 'ironhold', x: 18, y: 0 },
-    { type: 'dragon', owner: 'ironhold', x: 18, y: 11 },
-    { type: 'wind_drakes', owner: 'ironhold', x: 18, y: 4 },
-    { type: 'gryphon_riders', owner: 'ironhold', x: 18, y: 7 },
-    { type: 'battle_mage', owner: 'ironhold', x: 19, y: 8 },
-    { type: 'knights', owner: 'ironhold', x: 19, y: 13 },
+    { type: 'hero_gryphon', owner: 'solaria', x: 6, y: 18, heroId: 'percy' },
+    { type: 'wind_drakes', owner: 'solaria', x: 3, y: 16 },
+    { type: 'wind_drakes', owner: 'solaria', x: 10, y: 16 },
+    { type: 'gryphon_riders', owner: 'solaria', x: 6, y: 16 },
+    { type: 'dragon', owner: 'solaria', x: 8, y: 17 },
+    { type: 'pegasus_skiff', owner: 'solaria', x: 5, y: 19 },
+    { type: 'swordsmen', owner: 'solaria', x: 6, y: 19 },
+    { type: 'battle_mage', owner: 'solaria', x: 8, y: 18 },
+    { type: 'hero_stormmage', owner: 'ironhold', x: 7, y: 2, heroId: 'vespera' },
+    { type: 'dragon', owner: 'ironhold', x: 3, y: 5 },
+    { type: 'dragon', owner: 'ironhold', x: 10, y: 5 },
+    { type: 'wind_drakes', owner: 'ironhold', x: 6, y: 4 },
+    { type: 'gryphon_riders', owner: 'ironhold', x: 8, y: 5 },
+    { type: 'battle_mage', owner: 'ironhold', x: 7, y: 5 },
+    { type: 'knights', owner: 'ironhold', x: 7, y: 7 },
   ],
 };
 

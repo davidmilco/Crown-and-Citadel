@@ -4,7 +4,14 @@ import { createBorderKeepState } from '@/data/maps/borderKeep';
 import { createIronValleyState } from '@/data/maps/ironValley';
 import { executeAction } from '@/engine/actions';
 import { computeCombatPreview, computeRawDamage, displayedHp } from '@/engine/combat';
-import { canActivateHeroPower, canResummonHero, isInCommandAura } from '@/engine/heroes';
+import {
+  canActivateHeroPower,
+  canResummonHero,
+  getCombatModifiers,
+  hasSisterResonance,
+  isInCommandAura,
+  spawnPartnerHeroes,
+} from '@/engine/heroes';
 import { computeReachableTiles } from '@/engine/pathfinding';
 import { rollInt } from '@/engine/rng';
 import type { GameState } from '@/engine/types';
@@ -280,5 +287,44 @@ describe('Pure Rules Engine — Unit Tests', () => {
     // 20 overflow HP of a 1000G Swordsmen = 200G refund
     expect(merged.state.players.solaria.gold).toBe(goldBefore + 200);
     expect(merged.events.some((e) => e.type === 'unit_merged' && e.refundGold === 200)).toBe(true);
+  });
+
+  it('activates Sisterhood Pair Bonds, Crown of Four Mega-Aura, and 2x Sister Resonance on Hero Powers', () => {
+    const state = createBorderKeepState(77, false);
+    const custom: GameState = structuredClone(state);
+    spawnPartnerHeroes(custom, 'solaria', ['percy']);
+
+    const wren = custom.units.find((u) => u.heroId === 'wren')!;
+    const percy = custom.units.find((u) => u.heroId === 'percy')!;
+    expect(percy).toBeDefined();
+    // Place Percy right beside Wren so their 2-tile auras overlap
+    percy.x = wren.x;
+    percy.y = wren.y + 1;
+    wren.hp = 30;
+    percy.hp = 30;
+
+    // Pair Bond: Wren + Percy = Sky-Shield Phalanx (+15% Atk / +15% Def in overlap)
+    const modBefore = getCombatModifiers(custom, 'solaria', { x: wren.x, y: wren.y });
+    expect(modBefore.bondName).toBe('Sky-Shield Phalanx');
+    expect(hasSisterResonance(custom, 'solaria')).toBe(true);
+
+    // Activate Wren's Aegis Rally (normally +30 HP) -> 2x Sister Resonance heals BOTH sisters +60 HP!
+    custom.players.solaria.valor = 100;
+    const afterPower = executeAction(custom, { type: 'ACTIVATE_HERO_POWER' });
+    const wrenAfter = afterPower.state.units.find((u) => u.heroId === 'wren')!;
+    const percyAfter = afterPower.state.units.find((u) => u.heroId === 'percy')!;
+    expect(wrenAfter.hp).toBe(90); // 30 + 60 (2x 30)
+    expect(percyAfter.hp).toBe(90); // 30 + 60 (2x 30)
+
+    // Spawning Mona & Tilly nearby ignites the "Crown of Four" Mega-Aura!
+    spawnPartnerHeroes(afterPower.state, 'solaria', ['mona', 'tilly']);
+    const mona = afterPower.state.units.find((u) => u.heroId === 'mona')!;
+    mona.x = wrenAfter.x + 1;
+    mona.y = wrenAfter.y;
+    const megaMod = getCombatModifiers(afterPower.state, 'solaria', {
+      x: wrenAfter.x,
+      y: wrenAfter.y,
+    });
+    expect(megaMod.bondName).toBe('Crown of Four');
   });
 });

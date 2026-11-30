@@ -1,10 +1,20 @@
+import titleScreenThemeUrl from './TitleScreenTheme.mp3';
+import livelyMeadowUrl from './Lively Meadow (Song Loop).mp3';
+import battleWinterUrl from './Battle in the winter.mp3';
+import littleTownUrl from './little town - orchestral.ogg';
+import darkDescentUrl from './Dark Descent.mp3';
+import blackmoorTidesUrl from './Blackmoor Tides Loop (No Chants).mp3';
+import type { MapId } from '@/data/maps';
+
 /**
- * Warm Procedural 16-bit Fantasy Soundtrack Sequencer (WebAudio).
- * Uses low-pass filtered flute/lute/harp/cello voices, legato phrasing,
- * and 64-step (~18-22s) multi-section A-A'-B-A melodies matched to each map biome.
+ * Hybrid Fantasy Soundtrack Engine:
+ * - Plays custom MP3/OGG/WAV tracks whenever mapped in CUSTOM_AUDIO_URLS (looped cleanly).
+ * - Seamlessly falls back to our warm low-pass filtered 64-step WebAudio synthesizer
+ *   for any track that does not yet have a custom audio file!
  */
 
 export type BgmTrack =
+  | 'title_screen'
   | 'realm_map'
   | 'battle_solaria'
   | 'battle_alpine'
@@ -14,24 +24,80 @@ export type BgmTrack =
   | 'ironhold_turn'
   | 'hero_power';
 
+/**
+ * Custom audio files mapped to each track:
+ * - Title Screen: TitleScreenTheme.mp3
+ * - Act I (Solaria): Lively Meadow
+ * - Act II-A (Vanguard): Blackmoor Tides Loop (No Chants)
+ * - Act III-A (Vanguard): Battle in the Winter
+ * - Act II-B (Bulwark): Little Town
+ * - Act III-B (Bulwark): Dark Descent
+ */
+const CUSTOM_AUDIO_URLS: Partial<Record<BgmTrack, string>> = {
+  title_screen: titleScreenThemeUrl,
+  battle_solaria: livelyMeadowUrl,
+  battle_archipelago: blackmoorTidesUrl,
+  battle_alpine: battleWinterUrl,
+  battle_cinder: littleTownUrl,
+  battle_obsidian: darkDescentUrl,
+};
+
 export const BATTLE_TRACKS: BgmTrack[] = [
   'battle_solaria',
-  'battle_alpine',
   'battle_archipelago',
+  'battle_alpine',
   'battle_cinder',
   'battle_obsidian',
 ];
 
 export const TRACK_TITLES: Record<BgmTrack, string> = {
+  title_screen: 'Crown & Citadel Theme',
   realm_map: 'Winds of Solaria',
-  battle_solaria: 'Golden Banner',
-  battle_alpine: 'Sunspire Frost',
-  battle_archipelago: 'Sails of the Dawn',
-  battle_cinder: 'Forge & Ember',
-  battle_obsidian: 'Citadel of Shadows',
+  battle_solaria: 'Lively Meadow',
+  battle_archipelago: 'Blackmoor Tides',
+  battle_alpine: 'Battle in the Winter',
+  battle_cinder: 'Little Town',
+  battle_obsidian: 'Dark Descent',
   ironhold_turn: 'Iron Crown March',
   hero_power: 'Valor Rising',
 };
+
+const MAP_DEFAULT_TRACK: Record<MapId, BgmTrack> = {
+  // Act I -> Lively Meadow
+  border_keep: 'battle_solaria',
+  sunspire_pass: 'battle_solaria',
+  twin_citadels: 'battle_solaria',
+  iron_valley: 'battle_solaria',
+  solarias_dawn: 'battle_solaria',
+  // Act II-A Vanguard -> Blackmoor Tides
+  cinder_coast: 'battle_archipelago',
+  shattered_archipelago: 'battle_archipelago',
+  golem_foundry: 'battle_archipelago',
+  twin_tide_strait: 'battle_archipelago',
+  fall_of_armada: 'battle_archipelago',
+  // Act III-A Vanguard -> Battle in the Winter
+  ashen_wall: 'battle_alpine',
+  garricks_honor: 'battle_alpine',
+  skyspire_bastion: 'battle_alpine',
+  arcane_crucible: 'battle_alpine',
+  obsidian_keep: 'battle_alpine',
+  // Act II-B Bulwark -> Little Town
+  border_watch: 'battle_cinder',
+  relief_harbor: 'battle_cinder',
+  saboteur_bridge: 'battle_cinder',
+  skies_solaria: 'battle_cinder',
+  prisoner_exchange: 'battle_cinder',
+  // Act III-B Bulwark -> Dark Descent
+  garricks_defection: 'battle_obsidian',
+  tide_of_iron: 'battle_obsidian',
+  broken_siege: 'battle_obsidian',
+  march_of_tyrant: 'battle_obsidian',
+  solarias_gates: 'battle_obsidian',
+};
+
+export function getDefaultBattleTrackForMap(mapId: MapId): BgmTrack {
+  return MAP_DEFAULT_TRACK[mapId] ?? 'battle_solaria';
+}
 
 interface NoteEvent {
   f: number; // Hz (0 = rest)
@@ -165,22 +231,22 @@ const heroAcc = makeAccompaniment([
   [N.G2, [N.G3, N.B3, N.D4, N.G4]], [N.C3, [N.C4, N.E4, N.G4, N.C5]],
 ]);
 
-const TRACKS: Record<BgmTrack, TrackDef> = {
+const TRACKS: Record<Exclude<BgmTrack, 'title_screen'>, TrackDef> = {
   realm_map: {
     tempoMs: 315,
     leadWave: 'sine',
     cutoffHz: 1700,
     ...realmAcc,
     lead: [
-      n(N.D5, 2), _, n(N.C5, 1), n(N.A4, 1),   n(N.G4, 2), _, n(N.A4, 2), _,
-      n(N.F4, 2), _, n(N.G4, 1), n(N.A4, 1),   n(N.E4, 3), _, _, _,
-      n(N.D5, 2), _, n(N.E5, 1), n(N.F5, 1),   n(N.D5, 2), _, n(N.B4, 2), _,
-      n(N.C5, 2), _, n(N.A4, 1), n(N.G4, 1),   n(N.D4, 3), _, _, _,
+      n(N.D5, 2), _, n(N.C5, 1), n(N.A4, 1), n(N.G4, 2), _, n(N.A4, 2), _,
+      n(N.F4, 2), _, n(N.G4, 1), n(N.A4, 1), n(N.E4, 3), _, _, _,
+      n(N.D5, 2), _, n(N.E5, 1), n(N.F5, 1), n(N.D5, 2), _, n(N.B4, 2), _,
+      n(N.C5, 2), _, n(N.A4, 1), n(N.G4, 1), n(N.D4, 3), _, _, _,
       // B-section
-      n(N.A4, 2), _, n(N.C5, 2), _,            n(N.G4, 2), _, n(N.E4, 2), _,
-      n(N.B4, 2), _, n(N.G4, 2), _,            n(N.A4, 3), _, _, _,
-      n(N.F4, 2), _, n(N.G4, 1), n(N.A4, 1),   n(N.G4, 2), _, n(N.E4, 2), _,
-      n(N.E4, 2), _, n(N.C4, 1), n(N.E4, 1),   n(N.D4, 3.5), _, _, _,
+      n(N.A4, 2), _, n(N.C5, 2), _, n(N.G4, 2), _, n(N.E4, 2), _,
+      n(N.B4, 2), _, n(N.G4, 2), _, n(N.A4, 3), _, _, _,
+      n(N.F4, 2), _, n(N.G4, 1), n(N.A4, 1), n(N.G4, 2), _, n(N.E4, 2), _,
+      n(N.E4, 2), _, n(N.C4, 1), n(N.E4, 1), n(N.D4, 3.5), _, _, _,
     ],
   },
 
@@ -190,15 +256,15 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 1850,
     ...solariaAcc,
     lead: [
-      n(N.G4, 1.5), _, n(N.B4, 1), n(N.D5, 1.5),  n(N.Fs5, 2), _, n(N.D5, 2), _,
-      n(N.E5, 1.5), _, n(N.D5, 1), n(N.B4, 1.5),  n(N.C5, 3), _, _, _,
-      n(N.B4, 1.5), _, n(N.A4, 1), n(N.G4, 1.5),  n(N.E4, 2), _, n(N.G4, 2), _,
-      n(N.A4, 2), _, n(N.Fs4, 2), _,              n(N.G4, 3), _, _, _,
+      n(N.G4, 1.5), _, n(N.B4, 1), n(N.D5, 1.5), n(N.Fs5, 2), _, n(N.D5, 2), _,
+      n(N.E5, 1.5), _, n(N.D5, 1), n(N.B4, 1.5), n(N.C5, 3), _, _, _,
+      n(N.B4, 1.5), _, n(N.A4, 1), n(N.G4, 1.5), n(N.E4, 2), _, n(N.G4, 2), _,
+      n(N.A4, 2), _, n(N.Fs4, 2), _, n(N.G4, 3), _, _, _,
       // B-section
-      n(N.E5, 2), _, n(N.G5, 1), n(N.Fs5, 1),     n(N.D5, 2), _, n(N.B4, 2), _,
-      n(N.C5, 2), _, n(N.E5, 1), n(N.D5, 1),      n(N.B4, 3), _, _, _,
-      n(N.A4, 1.5), _, n(N.B4, 1), n(N.C5, 1.5),  n(N.E5, 2), _, n(N.C5, 2), _,
-      n(N.D5, 2), _, n(N.A4, 2), _,               n(N.G4, 3.5), _, _, _,
+      n(N.E5, 2), _, n(N.G5, 1), n(N.Fs5, 1), n(N.D5, 2), _, n(N.B4, 2), _,
+      n(N.C5, 2), _, n(N.E5, 1), n(N.D5, 1), n(N.B4, 3), _, _, _,
+      n(N.A4, 1.5), _, n(N.B4, 1), n(N.C5, 1.5), n(N.E5, 2), _, n(N.C5, 2), _,
+      n(N.D5, 2), _, n(N.A4, 2), _, n(N.G4, 3.5), _, _, _,
     ],
   },
 
@@ -208,15 +274,15 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 1950,
     ...alpineAcc,
     lead: [
-      n(N.B4, 2), _, n(N.E5, 1), n(N.G5, 1),      n(N.Fs5, 2), _, n(N.D5, 2), _,
-      n(N.E5, 2), _, n(N.C5, 1), n(N.A4, 1),      n(N.B4, 3), _, _, _,
-      n(N.G4, 2), _, n(N.A4, 1), n(N.B4, 1),      n(N.D5, 2), _, n(N.B4, 2), _,
-      n(N.C5, 2), _, n(N.A4, 2), _,               n(N.B4, 3), _, _, _,
+      n(N.B4, 2), _, n(N.E5, 1), n(N.G5, 1), n(N.Fs5, 2), _, n(N.D5, 2), _,
+      n(N.E5, 2), _, n(N.C5, 1), n(N.A4, 1), n(N.B4, 3), _, _, _,
+      n(N.G4, 2), _, n(N.A4, 1), n(N.B4, 1), n(N.D5, 2), _, n(N.B4, 2), _,
+      n(N.C5, 2), _, n(N.A4, 2), _, n(N.B4, 3), _, _, _,
       // B-section
-      n(N.E5, 2), _, n(N.G5, 2), _,               n(N.Fs5, 2), _, n(N.A5, 2), _,
-      n(N.G5, 2), _, n(N.D5, 2), _,               n(N.E5, 3), _, _, _,
-      n(N.C5, 2), _, n(N.B4, 1), n(N.A4, 1),      n(N.G4, 2), _, n(N.E4, 2), _,
-      n(N.Fs4, 2), _, n(N.B4, 2), _,              n(N.E4, 3.5), _, _, _,
+      n(N.E5, 2), _, n(N.G5, 2), _, n(N.Fs5, 2), _, n(N.A5, 2), _,
+      n(N.G5, 2), _, n(N.D5, 2), _, n(N.E5, 3), _, _, _,
+      n(N.C5, 2), _, n(N.B4, 1), n(N.A4, 1), n(N.G4, 2), _, n(N.E4, 2), _,
+      n(N.Fs4, 2), _, n(N.B4, 2), _, n(N.E4, 3.5), _, _, _,
     ],
   },
 
@@ -226,15 +292,15 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 1900,
     ...archAcc,
     lead: [
-      n(N.G4, 1), n(N.C5, 1.5), _, n(N.E5, 1),    n(N.D5, 2), _, n(N.B4, 2), _,
-      n(N.C5, 1.5), _, n(N.A4, 1), n(N.G4, 1),    n(N.A4, 3), _, _, _,
-      n(N.E4, 1), n(N.G4, 1.5), _, n(N.C5, 1),    n(N.A4, 2), _, n(N.C5, 2), _,
-      n(N.D5, 2), _, n(N.B4, 2), _,               n(N.C5, 3), _, _, _,
+      n(N.G4, 1), n(N.C5, 1.5), _, n(N.E5, 1), n(N.D5, 2), _, n(N.B4, 2), _,
+      n(N.C5, 1.5), _, n(N.A4, 1), n(N.G4, 1), n(N.A4, 3), _, _, _,
+      n(N.E4, 1), n(N.G4, 1.5), _, n(N.C5, 1), n(N.A4, 2), _, n(N.C5, 2), _,
+      n(N.D5, 2), _, n(N.B4, 2), _, n(N.C5, 3), _, _, _,
       // B-section
-      n(N.A4, 1.5), _, n(N.C5, 1), n(N.F5, 1.5),  n(N.E5, 2), _, n(N.D5, 2), _,
-      n(N.C5, 1.5), _, n(N.E5, 1), n(N.C5, 1),    n(N.B4, 3), _, _, _,
-      n(N.A4, 1.5), _, n(N.G4, 1), n(N.F4, 1.5),  n(N.F4, 2), _, n(N.A4, 2), _,
-      n(N.G4, 2), _, n(N.B4, 2), _,               n(N.C5, 3.5), _, _, _,
+      n(N.A4, 1.5), _, n(N.C5, 1), n(N.F5, 1.5), n(N.E5, 2), _, n(N.D5, 2), _,
+      n(N.C5, 1.5), _, n(N.E5, 1), n(N.C5, 1), n(N.B4, 3), _, _, _,
+      n(N.A4, 1.5), _, n(N.G4, 1), n(N.F4, 1.5), n(N.F4, 2), _, n(N.A4, 2), _,
+      n(N.G4, 2), _, n(N.B4, 2), _, n(N.C5, 3.5), _, _, _,
     ],
   },
 
@@ -244,15 +310,15 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 1650,
     ...cinderAcc,
     lead: [
-      n(N.E5, 2), _, n(N.C5, 1), n(N.A4, 1),      n(N.B4, 2), _, n(N.G4, 2), _,
-      n(N.A4, 2), _, n(N.F4, 1), n(N.E4, 1),      n(N.E4, 3), _, _, _,
-      n(N.A4, 1.5), _, n(N.B4, 1), n(N.C5, 1.5),  n(N.E5, 2), _, n(N.G5, 2), _,
-      n(N.F5, 2), _, n(N.D5, 2), _,               n(N.E5, 3), _, _, _,
+      n(N.E5, 2), _, n(N.C5, 1), n(N.A4, 1), n(N.B4, 2), _, n(N.G4, 2), _,
+      n(N.A4, 2), _, n(N.F4, 1), n(N.E4, 1), n(N.E4, 3), _, _, _,
+      n(N.A4, 1.5), _, n(N.B4, 1), n(N.C5, 1.5), n(N.E5, 2), _, n(N.G5, 2), _,
+      n(N.F5, 2), _, n(N.D5, 2), _, n(N.E5, 3), _, _, _,
       // B-section
-      n(N.F5, 2), _, n(N.E5, 1), n(N.D5, 1),      n(N.D5, 2), _, n(N.B4, 2), _,
-      n(N.C5, 2), _, n(N.G4, 2), _,               n(N.A4, 3), _, _, _,
-      n(N.D5, 2), _, n(N.C5, 1), n(N.B4, 1),      n(N.A4, 2), _, n(N.F4, 2), _,
-      n(N.Gs4, 2), _, n(N.B4, 2), _,              n(N.A4, 3.5), _, _, _,
+      n(N.F5, 2), _, n(N.E5, 1), n(N.D5, 1), n(N.D5, 2), _, n(N.B4, 2), _,
+      n(N.C5, 2), _, n(N.G4, 2), _, n(N.A4, 3), _, _, _,
+      n(N.D5, 2), _, n(N.C5, 1), n(N.B4, 1), n(N.A4, 2), _, n(N.F4, 2), _,
+      n(N.Gs4, 2), _, n(N.B4, 2), _, n(N.A4, 3.5), _, _, _,
     ],
   },
 
@@ -262,15 +328,15 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 1550,
     ...obsidianAcc,
     lead: [
-      n(N.A4, 2), _, n(N.D5, 1), n(N.F5, 1),      n(N.D5, 2), _, n(N.Bb4, 2), _,
-      n(N.C5, 2), _, n(N.Bb4, 1), n(N.G4, 1),     n(N.A4, 3), _, _, _,
-      n(N.F4, 2), _, n(N.G4, 1), n(N.A4, 1),      n(N.G4, 2), _, n(N.E4, 2), _,
-      n(N.F4, 2), _, n(N.D4, 2), _,               n(N.E4, 3), _, _, _,
+      n(N.A4, 2), _, n(N.D5, 1), n(N.F5, 1), n(N.D5, 2), _, n(N.Bb4, 2), _,
+      n(N.C5, 2), _, n(N.Bb4, 1), n(N.G4, 1), n(N.A4, 3), _, _, _,
+      n(N.F4, 2), _, n(N.G4, 1), n(N.A4, 1), n(N.G4, 2), _, n(N.E4, 2), _,
+      n(N.F4, 2), _, n(N.D4, 2), _, n(N.E4, 3), _, _, _,
       // B-section
-      n(N.G4, 2), _, n(N.Bb4, 1), n(N.D5, 1),     n(N.C5, 2), _, n(N.G4, 2), _,
-      n(N.A4, 2), _, n(N.C5, 2), _,               n(N.D5, 3), _, _, _,
-      n(N.Bb4, 2), _, n(N.A4, 1), n(N.G4, 1),     n(N.A4, 2), _, n(N.Cs5, 2), _,
-      n(N.D5, 3), _, _, _,                        n(N.A4, 3), _, _, _,
+      n(N.G4, 2), _, n(N.Bb4, 1), n(N.D5, 1), n(N.C5, 2), _, n(N.G4, 2), _,
+      n(N.A4, 2), _, n(N.C5, 2), _, n(N.D5, 3), _, _, _,
+      n(N.Bb4, 2), _, n(N.A4, 1), n(N.G4, 1), n(N.A4, 2), _, n(N.Cs5, 2), _,
+      n(N.D5, 3), _, _, _, n(N.A4, 3), _, _, _,
     ],
   },
 
@@ -280,10 +346,10 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 1350,
     ...ironAcc,
     lead: [
-      n(N.D4, 2), _, n(N.F4, 1), n(N.E4, 1),      n(N.Eb4, 2), _, n(N.C4, 2), _,
-      n(N.D4, 2), _, n(N.Bb3, 2), _,              n(N.A3, 3), _, _, _,
-      n(N.G4, 2), _, n(N.F4, 1), n(N.D4, 1),      n(N.E4, 2), _, n(N.Cs4, 2), _,
-      n(N.D4, 2), _, n(N.F4, 2), _,               n(N.E4, 3), _, _, _,
+      n(N.D4, 2), _, n(N.F4, 1), n(N.E4, 1), n(N.Eb4, 2), _, n(N.C4, 2), _,
+      n(N.D4, 2), _, n(N.Bb3, 2), _, n(N.A3, 3), _, _, _,
+      n(N.G4, 2), _, n(N.F4, 1), n(N.D4, 1), n(N.E4, 2), _, n(N.Cs4, 2), _,
+      n(N.D4, 2), _, n(N.F4, 2), _, n(N.E4, 3), _, _, _,
     ],
   },
 
@@ -293,10 +359,10 @@ const TRACKS: Record<BgmTrack, TrackDef> = {
     cutoffHz: 2100,
     ...heroAcc,
     lead: [
-      n(N.G4, 1), n(N.C5, 1), n(N.E5, 1), n(N.G5, 1.5),  n(N.D5, 2), _, n(N.G5, 2), _,
-      n(N.E5, 1.5), _, n(N.C5, 1), n(N.E5, 1.5),         n(N.F5, 3), _, _, _,
-      n(N.G5, 1.5), _, n(N.E5, 1), n(N.C5, 1.5),         n(N.A4, 2), _, n(N.C5, 2), _,
-      n(N.D5, 2), _, n(N.G5, 2), _,                      n(N.E5, 3.5), _, _, _,
+      n(N.G4, 1), n(N.C5, 1), n(N.E5, 1), n(N.G5, 1.5), n(N.D5, 2), _, n(N.G5, 2), _,
+      n(N.E5, 1.5), _, n(N.C5, 1), n(N.E5, 1.5), n(N.F5, 3), _, _, _,
+      n(N.G5, 1.5), _, n(N.E5, 1), n(N.C5, 1.5), n(N.A4, 2), _, n(N.C5, 2), _,
+      n(N.D5, 2), _, n(N.G5, 2), _, n(N.E5, 3.5), _, _, _,
     ],
   },
 };
@@ -307,6 +373,34 @@ let bgmEnabled = true;
 let activeTrack: BgmTrack | null = null;
 let stepIndex = 0;
 let timerId: number | null = null;
+let htmlAudio: HTMLAudioElement | null = null;
+let htmlAudioUrl: string | null = null;
+
+function stopHtmlAudio(): void {
+  if (htmlAudio) {
+    htmlAudio.pause();
+    htmlAudio.currentTime = 0;
+    htmlAudio = null;
+    htmlAudioUrl = null;
+  }
+}
+
+function playHtmlAudio(url: string): void {
+  if (typeof Audio === 'undefined') return;
+  if (htmlAudio && htmlAudioUrl === url) {
+    if (htmlAudio.paused) {
+      htmlAudio.play().catch(() => { });
+    }
+    return;
+  }
+  stopHtmlAudio();
+  const el = new Audio(url);
+  el.loop = true;
+  el.volume = 0.42;
+  htmlAudio = el;
+  htmlAudioUrl = url;
+  el.play().catch(() => { });
+}
 
 function ensureCtx(): { ctx: AudioContext; out: AudioNode } | null {
   if (typeof window === 'undefined') return null;
@@ -353,7 +447,8 @@ function playVoice(
 }
 
 function tickStep(): void {
-  if (!bgmEnabled || !activeTrack) return;
+  if (!bgmEnabled || !activeTrack || activeTrack === 'title_screen') return;
+  if (CUSTOM_AUDIO_URLS[activeTrack]) return;
   const audio = ensureCtx();
   if (!audio || audio.ctx.state !== 'running') return;
 
@@ -412,29 +507,42 @@ function restartLoop(): void {
     window.clearInterval(timerId);
     timerId = null;
   }
-  if (!bgmEnabled || !activeTrack || typeof window === 'undefined') return;
+  if (!bgmEnabled || !activeTrack || typeof window === 'undefined') {
+    stopHtmlAudio();
+    return;
+  }
+  const customUrl = CUSTOM_AUDIO_URLS[activeTrack];
+  if (customUrl) {
+    playHtmlAudio(customUrl);
+    return;
+  }
+  stopHtmlAudio();
+  if (activeTrack === 'title_screen') return;
   const track = TRACKS[activeTrack];
   tickStep();
   timerId = window.setInterval(tickStep, track.tempoMs);
 }
 
 export function unlockBgmAudio(): void {
+  if (bgmEnabled && activeTrack && CUSTOM_AUDIO_URLS[activeTrack]) {
+    playHtmlAudio(CUSTOM_AUDIO_URLS[activeTrack]!);
+  }
   const audio = ensureCtx();
   if (!audio) return;
   if (audio.ctx.state === 'suspended') {
     audio.ctx
       .resume()
       .then(() => {
-        if (bgmEnabled && activeTrack && timerId === null) {
+        if (bgmEnabled && activeTrack && !CUSTOM_AUDIO_URLS[activeTrack] && timerId === null) {
           restartLoop();
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 }
 
 export function setBgmTrack(track: BgmTrack | null): void {
-  if (activeTrack === track && timerId !== null) return;
+  if (activeTrack === track && (timerId !== null || (htmlAudio && !htmlAudio.paused))) return;
   activeTrack = track;
   stepIndex = 0;
   restartLoop();
@@ -442,9 +550,12 @@ export function setBgmTrack(track: BgmTrack | null): void {
 
 export function setBgmEnabled(enabled: boolean): void {
   bgmEnabled = enabled;
-  if (!enabled && timerId !== null) {
-    window.clearInterval(timerId);
-    timerId = null;
+  if (!enabled) {
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
+    stopHtmlAudio();
   } else if (enabled && activeTrack) {
     unlockBgmAudio();
     restartLoop();

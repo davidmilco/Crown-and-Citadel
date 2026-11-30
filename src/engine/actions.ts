@@ -10,9 +10,11 @@ import {
 import {
   canActivateHeroPower,
   canResummonHero,
+  getActiveBondAt,
   getCombatModifiers,
   getRealmCitadel,
   getRealmHero,
+  hasSisterResonance,
   manhattan,
 } from '@/engine/heroes';
 import {
@@ -366,11 +368,18 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       player.valor = 0;
       player.heroPowerActive = true;
 
+      const resonant = hasSisterResonance(state, activeRealm);
       const affectedUnitIds: string[] = [];
       if (heroDef.powerHealAmount > 0) {
         for (const u of state.units) {
           if (u.owner === activeRealm && manhattan(hero, u) <= heroDef.powerHealRadius) {
-            u.hp = Math.min(100, u.hp + heroDef.powerHealAmount);
+            // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
+            const isResonantSister =
+              resonant && Boolean(u.heroId) && manhattan(hero, u) <= heroDef.auraRadius;
+            const healAmt = isResonantSister
+              ? heroDef.powerHealAmount * 2
+              : heroDef.powerHealAmount;
+            u.hp = Math.min(100, u.hp + healAmt);
             affectedUnitIds.push(u.id);
           }
         }
@@ -380,7 +389,11 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         }
       }
 
-      state.log.push(`${heroDef.name} unleashed ${heroDef.powerName}!`);
+      state.log.push(
+        resonant
+          ? `${heroDef.name} unleashed ${heroDef.powerName} with ★ 2× Sister Resonance!`
+          : `${heroDef.name} unleashed ${heroDef.powerName}!`
+      );
       events.push({
         type: 'hero_power',
         heroId: heroDef.id,
@@ -621,6 +634,14 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
               nextPlayer.gold -= repairCost;
               u.hp += healPts;
               healedUnitIds.push(u.id);
+            }
+          }
+          // Free turn-start heal from Sunlit Bastion (Wren+Mona) or Crown of Four Mega-Aura!
+          if (u.hp < 100) {
+            const bond = getActiveBondAt(state, nextRealm, u);
+            if (bond && bond.turnHeal > 0) {
+              u.hp = Math.min(100, u.hp + bond.turnHeal);
+              if (!healedUnitIds.includes(u.id)) healedUnitIds.push(u.id);
             }
           }
         }
