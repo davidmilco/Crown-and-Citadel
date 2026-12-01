@@ -23,6 +23,240 @@ import type { CombatClash, FloatingFx } from '@/store/gameStore';
 
 export const TILE_SIZE = 48;
 
+interface SpriteScratch {
+  rawCanvas: HTMLCanvasElement;
+  rawCtx: CanvasRenderingContext2D;
+  tintCanvas: HTMLCanvasElement;
+  tintCtx: CanvasRenderingContext2D;
+  scale: number;
+}
+
+let cachedSpriteScratch: SpriteScratch | null = null;
+
+function getSpriteScratch(): SpriteScratch | null {
+  if (typeof document === 'undefined') return null;
+  if (cachedSpriteScratch) return cachedSpriteScratch;
+  const scale = 2; // 2x supersampled HD-2D smooth unit rendering
+  const padSize = (TILE_SIZE + 4) * scale;
+  const rawCanvas = document.createElement('canvas');
+  rawCanvas.width = padSize;
+  rawCanvas.height = padSize;
+  const rawCtx = rawCanvas.getContext('2d');
+  const tintCanvas = document.createElement('canvas');
+  tintCanvas.width = padSize;
+  tintCanvas.height = padSize;
+  const tintCtx = tintCanvas.getContext('2d');
+  if (!rawCtx || !tintCtx) return null;
+  rawCtx.imageSmoothingEnabled = true;
+  tintCtx.imageSmoothingEnabled = true;
+  cachedSpriteScratch = { rawCanvas, rawCtx, tintCanvas, tintCtx, scale };
+  return cachedSpriteScratch;
+}
+
+/** Smooth rounded-rect helper for HD-2D sculpted armor, helmets, and shields. */
+function fillRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Smooth Bézier billowing cape with shadow fold and optional trim. */
+function drawFlowingCape(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  wave: number,
+  mainColor: string,
+  shadeColor: string,
+  trimColor?: string
+): void {
+  ctx.fillStyle = shadeColor;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + dx * 0.65, y + dy * 0.35 + wave, x + dx + wave * 0.8, y + dy);
+  ctx.quadraticCurveTo(x + dx * 0.45, y + dy * 0.92, x + 3, y + dy * 0.72);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = mainColor;
+  ctx.beginPath();
+  ctx.moveTo(x + 1, y);
+  ctx.quadraticCurveTo(x + dx * 0.55, y + dy * 0.25 + wave * 0.8, x + dx * 0.88 + wave * 0.6, y + dy - 1.5);
+  ctx.quadraticCurveTo(x + dx * 0.35, y + dy * 0.78, x + 2, y + dy * 0.55);
+  ctx.closePath();
+  ctx.fill();
+
+  if (trimColor) {
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x + dx + wave * 0.8, y + dy);
+    ctx.quadraticCurveTo(x + dx * 0.45, y + dy * 0.92, x + 3, y + dy * 0.72);
+    ctx.stroke();
+  }
+}
+
+/** Sculpted HD-2D warhorse mount with arched neck, flowing mane/tail, tapered legs, and barding. */
+function drawSculptedHorse(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  cy: number,
+  opts: {
+    coat: string;
+    coatShade: string;
+    mane: string;
+    hoof: string;
+    barding: string;
+    bardingTrim: string;
+    chamfron: string;
+    stride: number;
+    wave: number;
+    prancing?: boolean;
+  }
+): void {
+  const { coat, coatShade, mane, hoof, barding, bardingTrim, chamfron, stride, wave, prancing } = opts;
+
+  // Flowing S-curve tail
+  ctx.fillStyle = mane;
+  ctx.beginPath();
+  ctx.moveTo(px + 11, cy + 24);
+  ctx.quadraticCurveTo(px + 4, cy + 25 + wave * 0.7, px + 5 + wave * 0.6, cy + 33);
+  ctx.quadraticCurveTo(px + 9, cy + 31 + wave * 0.4, px + 12, cy + 27);
+  ctx.closePath();
+  ctx.fill();
+
+  // Far-side legs (darker shade)
+  const legLift = prancing ? -2 : 0;
+  ctx.fillStyle = coatShade;
+  ctx.beginPath();
+  ctx.moveTo(px + 14, cy + 30);
+  ctx.lineTo(px + 12 - stride, cy + 39);
+  ctx.lineTo(px + 15 - stride, cy + 39);
+  ctx.lineTo(px + 17, cy + 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(px + 28, cy + 29);
+  ctx.lineTo(px + 30 + stride, cy + 38 + legLift);
+  ctx.lineTo(px + 33 + stride, cy + 38 + legLift);
+  ctx.lineTo(px + 31, cy + 29);
+  ctx.closePath();
+  ctx.fill();
+
+  // Muscular rounded torso
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.ellipse(px + 22, cy + 26.5, 12.5, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Belly shadow
+  ctx.fillStyle = coatShade;
+  ctx.beginPath();
+  ctx.ellipse(px + 22, cy + 29, 10.5, 2.5, 0, 0, Math.PI);
+  ctx.fill();
+
+  // Near-side legs + hooves
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(px + 11, cy + 29);
+  ctx.lineTo(px + 9.5 + stride, cy + 39);
+  ctx.lineTo(px + 12.5 + stride, cy + 39);
+  ctx.lineTo(px + 14.5, cy + 29);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(px + 30, cy + 28);
+  ctx.lineTo(px + 33 - stride, cy + 38 + legLift);
+  ctx.lineTo(px + 36 - stride, cy + 37.5 + legLift);
+  ctx.lineTo(px + 33, cy + 28);
+  ctx.closePath();
+  ctx.fill();
+
+  // Hooves
+  ctx.fillStyle = hoof;
+  fillRoundRect(ctx, px + 9 + stride, cy + 38, 3.8, 2.4, 0.8);
+  fillRoundRect(ctx, px + 12 - stride, cy + 38, 3.5, 2.2, 0.8);
+  fillRoundRect(ctx, px + 30 + stride, cy + 37 + legLift, 3.5, 2.2, 0.8);
+  fillRoundRect(ctx, px + 32.5 - stride, cy + 36.8 + legLift, 3.8, 2.4, 0.8);
+
+  // Draped royal barding cloth with golden trim
+  ctx.fillStyle = barding;
+  ctx.beginPath();
+  ctx.moveTo(px + 11, cy + 23.5);
+  ctx.quadraticCurveTo(px + 22, cy + 22, px + 33, cy + 24);
+  ctx.lineTo(px + 32, cy + 31.5);
+  ctx.quadraticCurveTo(px + 22, cy + 33, px + 12, cy + 31);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = bardingTrim;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(px + 12, cy + 30.8);
+  ctx.quadraticCurveTo(px + 22, cy + 32.8, px + 32, cy + 31.3);
+  ctx.stroke();
+
+  // Arched neck & sculpted equine head
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(px + 29, cy + 26);
+  ctx.quadraticCurveTo(px + 31, cy + 16, px + 35, cy + 13);
+  ctx.lineTo(px + 42.5, cy + 16.5);
+  ctx.quadraticCurveTo(px + 43, cy + 19.5, px + 40, cy + 20);
+  ctx.lineTo(px + 35.5, cy + 19.5);
+  ctx.quadraticCurveTo(px + 35, cy + 24, px + 33.5, cy + 27);
+  ctx.closePath();
+  ctx.fill();
+
+  // Flowing arched mane along crest of neck
+  ctx.fillStyle = mane;
+  ctx.beginPath();
+  ctx.moveTo(px + 34.5, cy + 12.8);
+  ctx.quadraticCurveTo(px + 29.5, cy + 15.5, px + 28.5, cy + 22.5);
+  ctx.lineTo(px + 31.5, cy + 21.5);
+  ctx.quadraticCurveTo(px + 32, cy + 16.5, px + 35.5, cy + 14);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pointed horse ear, chamfron armor, & eye
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(px + 34.5, cy + 13.5);
+  ctx.lineTo(px + 36, cy + 10.2);
+  ctx.lineTo(px + 37.5, cy + 13.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = chamfron;
+  ctx.beginPath();
+  ctx.moveTo(px + 36, cy + 13.2);
+  ctx.lineTo(px + 42, cy + 16.2);
+  ctx.lineTo(px + 40.5, cy + 17.8);
+  ctx.lineTo(px + 35.5, cy + 15.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(px + 37.8, cy + 16.2, 1, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 const REALM_COLORS: Record<RealmId, { primary: string; dark: string; light: string; banner: string }> = {
   solaria: {
     primary: '#2563eb',
@@ -136,8 +370,8 @@ export function renderBattleCanvas(
     }
   }
 
-  // 2. Subtle Pixel Grid Lines
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+  // 2. Subtle Pixel Grid Lines (softened so lush terrain breathes while keeping tactical clarity)
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.11)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= game.width; x++) {
     ctx.beginPath();
@@ -560,6 +794,26 @@ export function renderBattleCanvas(
   // 8b. Ambient Biome Atmosphere (snow, embers, sun-motes, sea spray, obsidian ash)
   updateAndRenderBiomeAtmosphere(ctx, biome.id, viewWidth, viewHeight, dtSec);
 
+  // 8b2. Subtle Biome Directional Sunlight & Diorama Vignette
+  ctx.save();
+  const sunGrad = ctx.createLinearGradient(0, 0, viewWidth * 0.75, viewHeight * 0.75);
+  if (biome.id === 'cinder') {
+    sunGrad.addColorStop(0, 'rgba(251, 146, 60, 0.08)');
+    sunGrad.addColorStop(1, 'rgba(15, 23, 42, 0.12)');
+  } else if (biome.id === 'obsidian') {
+    sunGrad.addColorStop(0, 'rgba(168, 85, 247, 0.07)');
+    sunGrad.addColorStop(1, 'rgba(2, 6, 23, 0.16)');
+  } else if (biome.id === 'alpine') {
+    sunGrad.addColorStop(0, 'rgba(224, 242, 254, 0.09)');
+    sunGrad.addColorStop(1, 'rgba(15, 23, 42, 0.08)');
+  } else {
+    sunGrad.addColorStop(0, 'rgba(254, 249, 195, 0.09)');
+    sunGrad.addColorStop(1, 'rgba(15, 23, 42, 0.07)');
+  }
+  ctx.fillStyle = sunGrad;
+  ctx.fillRect(0, 0, viewWidth, viewHeight);
+  ctx.restore();
+
   // 8c. Turn-Long Supercharged Power Edge Glow when active realm's Hero Power is active
   if (game.players[game.activeRealm].heroPowerActive) {
     const pulse = 0.22 + Math.sin(timeMs / 240) * 0.1;
@@ -649,63 +903,158 @@ function drawTile(
   const px = tile.x * TILE_SIZE;
   const py = tile.y * TILE_SIZE;
   const S = TILE_SIZE;
+  const hash = (tile.x * 37 + tile.y * 73 + tile.x * tile.y * 11) & 255;
 
-  // Base ground
+  // Base ground with subtle checkerboard-free lushness variation
   ctx.fillStyle = biome.plainsBase;
   ctx.fillRect(px, py, S, S);
+  if (hash % 3 === 0) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+    ctx.fillRect(px, py, S, S);
+  } else if (hash % 3 === 1) {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.04)';
+    ctx.fillRect(px, py, S, S);
+  }
 
   switch (tile.terrain) {
     case 'plains': {
+      // Soft painterly grass patches + sculpted 3-blade grass tufts
       ctx.fillStyle = biome.plainsMid;
-      ctx.fillRect(px + 6, py + 8, 4, 4);
-      ctx.fillRect(px + 30, py + 22, 4, 4);
-      ctx.fillRect(px + 16, py + 36, 4, 4);
-      ctx.fillStyle = biome.plainsLight;
-      ctx.fillRect(px + 34, py + 10, 3, 3);
-      // Subtle scattered wildflowers / frost / embers on deterministic tiles
-      if ((tile.x * 7 + tile.y * 13) % 5 === 0) {
+      ctx.fillRect(px + ((hash * 3) % 28) + 4, py + ((hash * 5) % 28) + 4, 10, 6);
+      ctx.fillRect(px + ((hash * 7) % 24) + 14, py + ((hash * 11) % 26) + 12, 8, 5);
+
+      const drawGrassTuft = (gx: number, gy: number) => {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+        ctx.fillRect(gx - 1, gy + 3, 7, 2);
+        ctx.fillStyle = biome.plainsLight;
+        ctx.fillRect(gx, gy + 1, 2, 3);
+        ctx.fillRect(gx + 2, gy - 1, 2, 5);
+        ctx.fillRect(gx + 4, gy + 1, 2, 3);
+      };
+      drawGrassTuft(px + 6 + (hash % 5), py + 9 + ((hash >> 2) % 4));
+      drawGrassTuft(px + 28 + ((hash >> 1) % 6), py + 24 + (hash % 5));
+      drawGrassTuft(px + 13 + ((hash >> 3) % 7), py + 36 + ((hash >> 4) % 3));
+
+      // Subtle scattered wildflowers / frost crystals / cinder sparks on deterministic tiles
+      if ((tile.x * 7 + tile.y * 13) % 4 === 0) {
+        const fx = px + 10 + (hash % 12);
+        const fy = py + 18 + ((hash >> 2) % 10);
+        ctx.fillStyle = biome.treeLeafDark;
+        ctx.fillRect(fx, fy + 2, 2, 2);
         ctx.fillStyle = biome.flowerA;
-        ctx.fillRect(px + 12, py + 22, 2, 2);
+        ctx.fillRect(fx - 1, fy, 3, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(fx, fy, 1, 1);
+
+        const fx2 = px + 32 + (hash % 7);
+        const fy2 = py + 32 + ((hash >> 3) % 7);
         ctx.fillStyle = biome.flowerB;
-        ctx.fillRect(px + 36, py + 34, 2, 2);
+        ctx.fillRect(fx2, fy2, 2, 2);
+        ctx.fillStyle = biome.flowerA;
+        ctx.fillRect(fx2 + 1, fy2 - 1, 1, 1);
       }
       break;
     }
 
     case 'woods': {
+      // Rich mossy forest floor with dappled canopy shade
       ctx.fillStyle = biome.woodsBg;
       ctx.fillRect(px, py, S, S);
-      // Layered pixel pine trees tinted to the theater biome
-      drawTree(ctx, px + 14, py + 24, biome);
-      drawTree(ctx, px + 34, py + 20, biome);
-      drawTree(ctx, px + 24, py + 34, biome);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+      ctx.fillRect(px + 3, py + 4, S - 6, S - 8);
+      ctx.fillStyle = biome.plainsMid;
+      ctx.fillRect(px + 5, py + 6, 8, 4);
+      ctx.fillRect(px + 33, py + 36, 9, 4);
+      // 3-tier shaded pixel pine trees (back-to-front painter's order)
+      drawTree(ctx, px + 13, py + 21, biome, 0.92);
+      drawTree(ctx, px + 34, py + 19, biome, 0.95);
+      drawTree(ctx, px + 23, py + 33, biome, 1.08);
       break;
     }
 
     case 'mountain': {
+      // Grounded rocky base skirt + subtle meadow border
       ctx.fillStyle = biome.mountainBg;
-      ctx.fillRect(px, py, S, S);
-      // Jagged pixel peak
+      ctx.fillRect(px + 2, py + 4, S - 4, S - 6);
+      // Soft ground shadow beneath mountain range
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(px + S / 2 + 2, py + S - 5, 21, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Secondary background ridge (left-rear)
+      ctx.fillStyle = biome.mountainBg;
+      ctx.beginPath();
+      ctx.moveTo(px + 2, py + S - 6);
+      ctx.lineTo(px + 13, py + 14);
+      ctx.lineTo(px + 25, py + S - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(px + 2, py + S - 6);
+      ctx.lineTo(px + 13, py + 14);
+      ctx.lineTo(px + 14, py + S - 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main sculpted peak — sunlit left slope + deeply shaded right slope
       ctx.fillStyle = biome.mountainRock;
       ctx.beginPath();
-      ctx.moveTo(px + 4, py + S - 4);
-      ctx.lineTo(px + S / 2, py + 6);
-      ctx.lineTo(px + S - 4, py + S - 4);
+      ctx.moveTo(px + 6, py + S - 4);
+      ctx.lineTo(px + S / 2 + 2, py + 5);
+      ctx.lineTo(px + S - 3, py + S - 4);
       ctx.closePath();
       ctx.fill();
-      // Peak cap (snow / ember / obsidian glow)
+
+      // Sunlit left ridge face
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(px + 6, py + S - 4);
+      ctx.lineTo(px + S / 2 + 2, py + 5);
+      ctx.lineTo(px + S / 2, py + S - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Shadowed right ridge face
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(px + S / 2 + 2, py + 5);
+      ctx.lineTo(px + S - 3, py + S - 4);
+      ctx.lineTo(px + S / 2, py + S - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crag striations
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.fillRect(px + 17, py + 28, 3, 7);
+      ctx.fillRect(px + 29, py + 24, 3, 9);
+
+      // Jagged sunlit peak cap (snow / ember / obsidian glow)
       ctx.fillStyle = biome.mountainCap;
       ctx.beginPath();
-      ctx.moveTo(px + S / 2 - 7, py + 18);
-      ctx.lineTo(px + S / 2, py + 6);
-      ctx.lineTo(px + S / 2 + 7, py + 18);
+      ctx.moveTo(px + S / 2 - 6, py + 18);
+      ctx.lineTo(px + S / 2 + 2, py + 5);
+      ctx.lineTo(px + S / 2 + 10, py + 18);
+      ctx.lineTo(px + S / 2 + 5, py + 15);
+      ctx.lineTo(px + S / 2 + 2, py + 20);
+      ctx.lineTo(px + S / 2 - 2, py + 15);
       ctx.closePath();
       ctx.fill();
+
+      // Crisp silhouette outline on upper ridge
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 6, py + S - 4);
+      ctx.lineTo(px + S / 2 + 2, py + 5);
+      ctx.lineTo(px + S - 3, py + S - 4);
+      ctx.stroke();
       break;
     }
 
     case 'road': {
-      // Auto-tiled cobblestone road connecting smoothly to neighboring roads, bridges, gates & buildings
+      // Auto-tiled medieval cobblestone road with warm earthen shoulder & stone joints
       const isRoadConn = (nx: number, ny: number) => {
         const t = game.tiles[ny]?.[nx]?.terrain;
         return (
@@ -722,101 +1071,180 @@ function drawTile(
       const connW = isRoadConn(tile.x - 1, tile.y);
       const connE = isRoadConn(tile.x + 1, tile.y);
 
-      const drawRoadRect = (rx: number, ry: number, rw: number, rh: number) => {
+      const drawRoadOuter = (rx: number, ry: number, rw: number, rh: number) => {
+        // Dark earthen verge
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.fillRect(rx - 3, ry - 3, rw + 6, rh + 6);
+        // Stone curbing
         ctx.fillStyle = biome.roadEdge;
         ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 4);
-        ctx.fillStyle = biome.roadBase;
-        ctx.fillRect(rx, ry, rw, rh);
       };
-      // Center hub
-      drawRoadRect(px + 12, py + 12, 24, 24);
-      if (connN) drawRoadRect(px + 12, py, 24, 16);
-      if (connS) drawRoadRect(px + 12, py + 32, 24, 16);
-      if (connW) drawRoadRect(px, py + 12, 16, 24);
-      if (connE) drawRoadRect(px + 32, py + 12, 16, 24);
-      // Re-fill inner road surface cleanly so seams vanish
+      drawRoadOuter(px + 12, py + 12, 24, 24);
+      if (connN) drawRoadOuter(px + 12, py, 24, 16);
+      if (connS) drawRoadOuter(px + 12, py + 32, 24, 16);
+      if (connW) drawRoadOuter(px, py + 12, 16, 24);
+      if (connE) drawRoadOuter(px + 32, py + 12, 16, 24);
+
+      // Clean inner road surface
       ctx.fillStyle = biome.roadBase;
       ctx.fillRect(px + 12, py + 12, 24, 24);
       if (connN) ctx.fillRect(px + 12, py, 24, 16);
       if (connS) ctx.fillRect(px + 12, py + 32, 24, 16);
       if (connW) ctx.fillRect(px, py + 12, 16, 24);
       if (connE) ctx.fillRect(px + 32, py + 12, 16, 24);
-      // Cobblestone flecks
-      ctx.fillStyle = biome.roadEdge;
-      ctx.fillRect(px + 16, py + 18, 6, 3);
-      ctx.fillRect(px + 26, py + 26, 6, 3);
+
+      // Sunlit center crown & individual cobblestone paving blocks
+      const drawCobble = (cx: number, cy: number, cw: number, ch: number) => {
+        ctx.fillStyle = biome.roadEdge;
+        ctx.fillRect(cx, cy + ch - 1, cw, 1);
+        ctx.fillRect(cx + cw - 1, cy, 1, ch);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.fillRect(cx, cy, cw - 1, 1);
+      };
+      drawCobble(px + 15, py + 15, 7, 5);
+      drawCobble(px + 25, py + 17, 7, 5);
+      drawCobble(px + 17, py + 24, 8, 5);
+      drawCobble(px + 27, py + 27, 6, 5);
+      if (connN) drawCobble(px + 20, py + 4, 8, 5);
+      if (connS) drawCobble(px + 18, py + 38, 8, 5);
+      if (connW) drawCobble(px + 4, py + 20, 6, 5);
+      if (connE) drawCobble(px + 38, py + 21, 6, 5);
       break;
     }
 
     case 'river': {
       ctx.fillStyle = biome.waterBase;
       ctx.fillRect(px, py, S, S);
-      // Organic grassy riverbanks on land-facing edges
+      // Subtle deeper current band down the center
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.fillRect(px + 6, py + 6, S - 12, S - 12);
+
+      // Organic grassy + earthen-cliff riverbanks on land-facing edges
       const isWater = (nx: number, ny: number) => {
         const t = game.tiles[ny]?.[nx]?.terrain;
         return t === 'river' || t === 'bridge' || t === 'sea' || t === 'shoal' || t === 'harbor' || t === 'reef';
       };
-      ctx.fillStyle = biome.plainsBase;
-      if (tile.y > 0 && !isWater(tile.x, tile.y - 1)) ctx.fillRect(px, py, S, 5);
-      if (tile.y < game.height - 1 && !isWater(tile.x, tile.y + 1)) ctx.fillRect(px, py + S - 5, S, 5);
-      if (tile.x > 0 && !isWater(tile.x - 1, tile.y)) ctx.fillRect(px, py, 5, S);
-      if (tile.x < game.width - 1 && !isWater(tile.x + 1, tile.y)) ctx.fillRect(px + S - 5, py, 5, S);
+      if (tile.y > 0 && !isWater(tile.x, tile.y - 1)) {
+        ctx.fillStyle = biome.plainsBase;
+        ctx.fillRect(px, py, S, 4);
+        ctx.fillStyle = '#78350f'; // earthen riverbank cliff face
+        ctx.fillRect(px, py + 4, S, 3);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)'; // water shadow under top bank
+        ctx.fillRect(px, py + 7, S, 2);
+      }
+      if (tile.y < game.height - 1 && !isWater(tile.x, tile.y + 1)) {
+        ctx.fillStyle = biome.plainsBase;
+        ctx.fillRect(px, py + S - 5, S, 5);
+        ctx.fillStyle = biome.plainsLight;
+        ctx.fillRect(px, py + S - 5, S, 2);
+      }
+      if (tile.x > 0 && !isWater(tile.x - 1, tile.y)) {
+        ctx.fillStyle = biome.plainsBase;
+        ctx.fillRect(px, py, 5, S);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(px + 4, py, 2, S);
+      }
+      if (tile.x < game.width - 1 && !isWater(tile.x + 1, tile.y)) {
+        ctx.fillStyle = biome.plainsBase;
+        ctx.fillRect(px + S - 5, py, 5, S);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(px + S - 6, py, 2, S);
+      }
 
-      const wave = Math.floor(timeMs / 350) % 2;
+      // Animated water ripples & sunlit caustic glints
+      const wave = Math.sin(timeMs / 420 + tile.x * 0.8 + tile.y * 0.6) * 3;
       ctx.fillStyle = biome.waterWave;
-      ctx.fillRect(px + 8 + wave * 4, py + 14, 12, 3);
-      ctx.fillRect(px + 22 - wave * 4, py + 28, 14, 3);
-      ctx.fillRect(px + 12 + wave * 3, py + 38, 10, 2);
+      ctx.fillRect(px + Math.round(9 + wave), py + 15, 13, 2);
+      ctx.fillRect(px + Math.round(21 - wave), py + 28, 15, 2);
+      ctx.fillRect(px + Math.round(12 + wave * 0.8), py + 37, 10, 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillRect(px + Math.round(13 + wave), py + 14, 5, 1);
+      ctx.fillRect(px + Math.round(26 - wave), py + 27, 4, 1);
       break;
     }
 
     case 'sea': {
       ctx.fillStyle = biome.waterBase;
       ctx.fillRect(px, py, S, S);
-      const wave = Math.floor(timeMs / 450 + tile.x + tile.y) % 2;
+      // Subtle ocean depth undulation
+      if ((tile.x + tile.y) % 2 === 0) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+        ctx.fillRect(px, py, S, S);
+      }
+      const wave = Math.sin(timeMs / 520 + tile.x * 0.9 + tile.y * 0.7) * 3;
+      const glint = 0.32 + (Math.sin(timeMs / 360 + tile.x * 1.4 + tile.y) + 1) * 0.24;
       ctx.fillStyle = biome.waterWave;
-      ctx.fillRect(px + 6 + wave * 4, py + 14, 14, 2);
-      ctx.fillRect(px + 22 - wave * 4, py + 32, 16, 2);
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
-      ctx.fillRect(px + 10 + wave * 4, py + 13, 6, 1);
+      ctx.fillRect(px + Math.round(7 + wave), py + 14, 15, 2);
+      ctx.fillRect(px + Math.round(22 - wave), py + 32, 16, 2);
+      ctx.fillStyle = `rgba(224, 242, 254, ${glint.toFixed(2)})`;
+      ctx.fillRect(px + Math.round(11 + wave), py + 13, 6, 1);
+      ctx.fillRect(px + Math.round(27 - wave), py + 31, 5, 1);
 
-      // Animated coastal foam along land-facing edges
+      // Layered coastal shallows + animated white surf foam along land-facing edges
       const isSeaLike = (nx: number, ny: number) => {
         const t = game.tiles[ny]?.[nx]?.terrain;
         return !t || t === 'sea' || t === 'reef' || t === 'harbor' || t === 'river' || t === 'bridge';
       };
-      ctx.fillStyle = `rgba(224, 242, 254, ${0.42 + wave * 0.2})`;
-      if (!isSeaLike(tile.x, tile.y - 1)) ctx.fillRect(px, py, S, 3);
-      if (!isSeaLike(tile.x, tile.y + 1)) ctx.fillRect(px, py + S - 3, S, 3);
-      if (!isSeaLike(tile.x - 1, tile.y)) ctx.fillRect(px, py, 3, S);
-      if (!isSeaLike(tile.x + 1, tile.y)) ctx.fillRect(px + S - 3, py, 3, S);
+      const foamAlpha = 0.45 + (Math.sin(timeMs / 380 + tile.x + tile.y) + 1) * 0.18;
+      const drawCoast = (rx: number, ry: number, rw: number, rh: number, fx: number, fy: number, fw: number, fh: number) => {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.fillStyle = `rgba(240, 249, 255, ${foamAlpha.toFixed(2)})`;
+        ctx.fillRect(fx, fy, fw, fh);
+      };
+      if (!isSeaLike(tile.x, tile.y - 1)) drawCoast(px, py, S, 7, px, py, S, 3);
+      if (!isSeaLike(tile.x, tile.y + 1)) drawCoast(px, py + S - 7, S, 7, px, py + S - 3, S, 3);
+      if (!isSeaLike(tile.x - 1, tile.y)) drawCoast(px, py, 7, S, px, py, 3, S);
+      if (!isSeaLike(tile.x + 1, tile.y)) drawCoast(px + S - 7, py, 7, S, px + S - 3, py, 3, S);
       break;
     }
 
     case 'shoal': {
+      // Warm golden beach with wet sand rim & gentle lapping turquoise tide
       ctx.fillStyle = '#fde68a';
       ctx.fillRect(px, py, S, S);
       ctx.fillStyle = '#fcd34d';
-      ctx.fillRect(px + 6, py + 10, 10, 4);
-      ctx.fillRect(px + 26, py + 28, 12, 4);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-      ctx.fillRect(px, py + S - 6, S, 6);
+      ctx.fillRect(px + 5, py + 9, 13, 4);
+      ctx.fillRect(px + 25, py + 24, 15, 4);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(px + 10, py + 17, 9, 2);
+      ctx.fillRect(px + 30, py + 12, 8, 2);
+      // Wet sand & lapping tide
+      const tide = Math.round(Math.sin(timeMs / 460 + tile.x) * 1.5);
+      ctx.fillStyle = '#d97706';
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(px, py + S - 10 + tide, S, 4);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.fillRect(px, py + S - 7 + tide, S, 7 - tide);
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.7)';
+      ctx.fillRect(px, py + S - 7 + tide, S, 2);
       break;
     }
 
     case 'reef': {
       ctx.fillStyle = '#0c4a6e';
       ctx.fillRect(px, py, S, S);
-      // Jagged sea rocks + foam
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 8, py + 14, 12, 10);
-      ctx.fillRect(px + 24, py + 24, 14, 10);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(px + 10, py + 11, 7, 5);
-      ctx.fillRect(px + 27, py + 21, 8, 5);
+      // Submerged dark reef halo
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(px + 24, py + 26, 19, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Jagged sea crags with sunlit tips & dark bases
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px + 7, py + 14, 13, 11);
+      ctx.fillRect(px + 23, py + 23, 15, 11);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(px + 8, py + 12, 10, 7);
+      ctx.fillRect(px + 25, py + 21, 11, 7);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(px + 9, py + 11, 6, 3);
+      ctx.fillRect(px + 26, py + 20, 7, 3);
+      // Animated surf foam rings
+      const foamShift = Math.floor(timeMs / 420 + tile.x) % 2;
       ctx.fillStyle = '#bae6fd';
-      ctx.fillRect(px + 6, py + 24, 14, 2);
-      ctx.fillRect(px + 23, py + 34, 16, 2);
+      ctx.fillRect(px + 5 - foamShift, py + 25, 16 + foamShift * 2, 2);
+      ctx.fillRect(px + 22 - foamShift, py + 34, 18 + foamShift * 2, 2);
       break;
     }
 
@@ -831,7 +1259,7 @@ function drawTile(
       const bottomIsRiver = tile.y < game.height - 1 && game.tiles[tile.y + 1][tile.x].terrain === 'river';
       const isVertical = (leftIsRiver || rightIsRiver) && !(topIsRiver || bottomIsRiver);
 
-      // Match the exact 5px grassy riverbanks on the land-facing sides so water never pokes out wider than the river
+      // Match riverbanks on land-facing sides
       ctx.fillStyle = biome.plainsBase;
       if (isVertical) {
         if (tile.y > 0 && !topIsRiver) ctx.fillRect(px, py, S, 5);
@@ -842,31 +1270,55 @@ function drawTile(
       }
 
       if (isVertical) {
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(px + 10, py, S - 20, S);
-        ctx.fillStyle = '#b45309';
-        for (let i = 4; i < S; i += 8) {
-          ctx.fillRect(px + 12, py + i, S - 24, 5);
-        }
+        // Water shadow beneath bridge
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+        ctx.fillRect(px + 13, py, S - 20, S);
+        // Timber deck & planks with highlights
         ctx.fillStyle = '#78350f';
+        ctx.fillRect(px + 9, py, S - 18, S);
+        for (let i = 2; i < S; i += 8) {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(px + 12, py + i, S - 24, 6);
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(px + 13, py + i, S - 26, 2);
+        }
+        // Guardrails & posts
+        ctx.fillStyle = '#451a03';
         ctx.fillRect(px + 9, py, 3, S);
         ctx.fillRect(px + S - 12, py, 3, S);
-      } else {
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(px, py + 10, S, S - 20);
-        ctx.fillStyle = '#b45309';
-        for (let i = 4; i < S; i += 8) {
-          ctx.fillRect(px + i, py + 12, 5, S - 24);
+        ctx.fillStyle = '#f59e0b';
+        for (let i = 4; i < S; i += 16) {
+          ctx.fillRect(px + 9, py + i, 3, 3);
+          ctx.fillRect(px + S - 12, py + i, 3, 3);
         }
+      } else {
+        // Water shadow beneath bridge
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+        ctx.fillRect(px, py + 13, S, S - 20);
+        // Timber deck & planks with highlights
         ctx.fillStyle = '#78350f';
+        ctx.fillRect(px, py + 9, S, S - 18);
+        for (let i = 2; i < S; i += 8) {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(px + i, py + 12, 6, S - 24);
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(px + i, py + 13, 2, S - 26);
+        }
+        // Guardrails & posts
+        ctx.fillStyle = '#451a03';
         ctx.fillRect(px, py + 9, S, 3);
         ctx.fillRect(px, py + S - 12, S, 3);
+        ctx.fillStyle = '#f59e0b';
+        for (let i = 4; i < S; i += 16) {
+          ctx.fillRect(px + i, py + 9, 3, 3);
+          ctx.fillRect(px + i, py + S - 12, 3, 3);
+        }
       }
       break;
     }
 
     case 'wall': {
-      // Auto-tiled stone fortress wall connecting smoothly to neighboring walls & gates
+      // Auto-tiled beveled ashlar stone fortress wall with drop shadow
       const isWall = (nx: number, ny: number) => {
         const t = game.tiles[ny]?.[nx]?.terrain;
         return t === 'wall' || t === 'gate';
@@ -876,23 +1328,44 @@ function drawTile(
       const wW = isWall(tile.x - 1, tile.y);
       const wE = isWall(tile.x + 1, tile.y);
 
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(px + (wW ? 0 : 4), py + (wN ? 0 : 4), S - (wW ? 0 : 4) - (wE ? 0 : 4), S - (wN ? 0 : 4) - (wS ? 0 : 4));
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(px + (wW ? 0 : 6), py + (wN ? 0 : 6), S - (wW ? 0 : 6) - (wE ? 0 : 6), S - (wN ? 0 : 6) - (wS ? 0 : 6));
-      // Stone crenellations along top edge when exposed
-      ctx.fillStyle = '#94a3b8';
-      if (!wN) {
-        ctx.fillRect(px + 4, py + 3, 10, 7);
-        ctx.fillRect(px + 19, py + 3, 10, 7);
-        ctx.fillRect(px + 34, py + 3, 10, 7);
-      } else {
-        ctx.fillRect(px + 10, py + 12, 8, 5);
-        ctx.fillRect(px + 28, py + 28, 8, 5);
+      const x0 = wW ? 0 : 4;
+      const y0 = wN ? 0 : 4;
+      const ww = S - x0 - (wE ? 0 : 4);
+      const wh = S - y0 - (wS ? 0 : 4);
+
+      // Ground drop shadow
+      if (!wS) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+        ctx.fillRect(px + x0 + 2, py + y0 + wh, ww, 4);
       }
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 12, py + 22, 10, 4);
-      ctx.fillRect(px + 26, py + 34, 10, 4);
+
+      // Outer dark masonry border + midtone stone body
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(px + x0, py + y0, ww, wh);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(px + x0 + 2, py + y0 + 2, ww - 4, wh - 4);
+      // Sunlit upper-left bevel
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(px + x0 + 2, py + y0 + 2, ww - 4, 3);
+
+      // Stone crenellations along top edge when exposed
+      if (!wN) {
+        for (const cx of [4, 19, 34]) {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(px + cx - 1, py + 2, 12, 9);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(px + cx, py + 3, 10, 7);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(px + cx, py + 7, 10, 3);
+        }
+      }
+      // Ashlar brick mortar lines
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px + x0 + 4, py + 22, ww - 8, 2);
+      ctx.fillRect(px + x0 + 4, py + 33, ww - 8, 2);
+      ctx.fillRect(px + 22, py + 14, 2, 8);
+      ctx.fillRect(px + 14, py + 24, 2, 9);
+      ctx.fillRect(px + 32, py + 24, 2, 9);
       break;
     }
 
@@ -921,26 +1394,28 @@ function drawTile(
         ctx.fillRect(px, py + 12, S, 24);
       }
 
-      // Stone gatehouse frame seamlessly matching the 4px inset of adjacent auto-tiled walls
+      // Stone gatehouse frame seamlessly matching adjacent auto-tiled walls
       const gx0 = wW ? 0 : 4;
       const gy0 = wN ? 0 : 4;
       const gw = S - gx0 - (wE ? 0 : 4);
       const gh = S - gy0 - (wS ? 0 : 4);
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#1e293b';
       ctx.fillRect(px + gx0, py + gy0, gw, gh);
       ctx.fillStyle = '#64748b';
       ctx.fillRect(px + gx0 + 2, py + gy0 + 2, gw - 4, gh - 4);
 
       // Twin stone buttresses & top lintel crenellations
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#cbd5e1';
       ctx.fillRect(px + gx0 + 2, py + gy0 + 1, 8, 6);
       ctx.fillRect(px + gx0 + gw - 10, py + gy0 + 1, 8, 6);
 
       // Arched timber & iron-bound portcullis door
-      ctx.fillStyle = '#451a03';
+      ctx.fillStyle = '#2e1005';
       ctx.fillRect(px + 11, py + 11, S - 22, S - 19);
       ctx.fillStyle = '#78350f';
       ctx.fillRect(px + 13, py + 13, S - 26, S - 22);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(px + 14, py + 13, S - 28, 4);
       ctx.fillStyle = '#1e293b';
       for (let gx = 15; gx <= S - 16; gx += 6) {
         ctx.fillRect(px + gx, py + 13, 2, S - 22);
@@ -957,7 +1432,6 @@ function drawTile(
       }
 
       const hpRatio = Math.max(0, (tile.gateHp ?? MAX_GATE_HP) / MAX_GATE_HP);
-      // Visible cracks on damaged Castle Gates
       if (hpRatio < 0.65) {
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2;
@@ -992,6 +1466,10 @@ function drawTile(
   // Optional one-time Gold Supply Cache treasure chest
   if (tile.supplyGold && tile.supplyGold > 0) {
     const glint = 0.55 + Math.sin(timeMs / 210 + tile.x) * 0.45;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px + 24, py + 39, 12, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
     // Wooden iron-bound chest with golden clasp
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(px + 13, py + 23, 22, 16);
@@ -1014,19 +1492,56 @@ function drawTree(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  biome: BiomePalette
+  biome: BiomePalette,
+  scale = 1
 ): void {
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(cx - 2, cy + 4, 4, 6);
-  ctx.fillStyle = biome.treeLeafDark;
+  const s = scale;
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
   ctx.beginPath();
-  ctx.moveTo(cx - 9, cy + 5);
-  ctx.lineTo(cx, cy - 11);
-  ctx.lineTo(cx + 9, cy + 5);
-  ctx.closePath();
+  ctx.ellipse(cx + 1, cy + 8 * s, 9 * s, 3.5 * s, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = biome.treeLeafLight;
-  ctx.fillRect(cx - 3, cy - 6, 4, 4);
+
+  // Bark trunk with highlight
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(Math.round(cx - 2.5 * s), Math.round(cy + 3 * s), Math.round(5 * s), Math.round(7 * s));
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(Math.round(cx - 1.5 * s), Math.round(cy + 3 * s), Math.round(2 * s), Math.round(6 * s));
+
+  // 3-tier layered pine canopy (bottom, mid, crown) with dark silhouette + sunlit upper-left highlight
+  const tiers: [number, number, number][] = [
+    [cy + 5 * s, 10 * s, 8 * s],
+    [cy - 1 * s, 8.5 * s, 8 * s],
+    [cy - 7 * s, 6.5 * s, 7.5 * s],
+  ];
+  for (const [baseY, halfW, h] of tiers) {
+    // Dark outline / shadow silhouette
+    ctx.fillStyle = '#0f291e';
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW - 1, baseY + 1);
+    ctx.lineTo(cx, baseY - h - 1);
+    ctx.lineTo(cx + halfW + 1, baseY + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Base dark foliage
+    ctx.fillStyle = biome.treeLeafDark;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW, baseY);
+    ctx.lineTo(cx, baseY - h);
+    ctx.lineTo(cx + halfW, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sunlit upper-left boughs
+    ctx.fillStyle = biome.treeLeafLight;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW + 1.5, baseY - 1);
+    ctx.lineTo(cx, baseY - h + 0.5);
+    ctx.lineTo(cx + 1, baseY - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawProperty(ctx: CanvasRenderingContext2D, tile: Tile, timeMs: number): void {
@@ -1035,118 +1550,213 @@ function drawProperty(ctx: CanvasRenderingContext2D, tile: Tile, timeMs: number)
   const S = TILE_SIZE;
   const color = tile.owner ? REALM_COLORS[tile.owner].primary : '#94a3b8';
   const dark = tile.owner ? REALM_COLORS[tile.owner].dark : '#475569';
+  const light = tile.owner ? REALM_COLORS[tile.owner].light : '#cbd5e1';
   const flagWave = Math.floor(timeMs / 280) % 2;
 
+  // Ground contact shadow beneath land structures
+  if (tile.terrain !== 'harbor') {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(px + S / 2 + 1, py + S - 5, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   if (tile.terrain === 'citadel') {
-    // Grand Castle Keep
+    // Grand Multi-Towered Royal Keep
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 5, py + 15, S - 10, S - 19);
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(px + 6, py + 16, S - 12, S - 20);
+    ctx.fillRect(px + 6, py + 16, S - 12, S - 21);
+    // Shaded right wall & sunlit left wall
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(px + S / 2, py + 16, S / 2 - 6, S - 21);
+
+    // Central high keep tower
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 14, py + 7, 20, S - 11);
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(px + 15, py + 8, 18, S - 12);
-    // Roofs / Banners
-    ctx.fillStyle = color;
-    ctx.fillRect(px + 6, py + 12, 10, 6);
-    ctx.fillRect(px + S - 16, py + 12, 10, 6);
-    ctx.fillRect(px + 15, py + 4, 18, 6);
-    // Doorway
+    ctx.fillRect(px + 15, py + 8, 18, S - 13);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(px + 25, py + 8, 8, S - 13);
+
+    // Roofs / Realm Turret Spires with sunlit ridge
     ctx.fillStyle = dark;
-    ctx.fillRect(px + 20, py + 30, 8, 14);
-    // Waving flag
+    ctx.fillRect(px + 5, py + 11, 11, 7);
+    ctx.fillRect(px + S - 16, py + 11, 11, 7);
+    ctx.fillRect(px + 14, py + 3, 20, 7);
+    ctx.fillStyle = color;
+    ctx.fillRect(px + 6, py + 11, 9, 5);
+    ctx.fillRect(px + S - 15, py + 11, 9, 5);
+    ctx.fillRect(px + 15, py + 3, 18, 5);
+    ctx.fillStyle = light;
+    ctx.fillRect(px + 16, py + 4, 10, 2);
+
+    // Warm lit castle windows
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(px + 18, py + 15, 3, 4);
+    ctx.fillRect(px + 27, py + 15, 3, 4);
+    ctx.fillRect(px + 9, py + 23, 3, 4);
+    ctx.fillRect(px + S - 12, py + 23, 3, 4);
+
+    // Arched portcullis doorway
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px + 19, py + 29, 10, 14);
+    ctx.fillStyle = dark;
+    ctx.fillRect(px + 20, py + 30, 8, 13);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(px + 22, py + 30, 1, 13);
+    ctx.fillRect(px + 25, py + 30, 1, 13);
+
+    // Waving Royal Standard
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(px + 23, py + 1, 2, 6);
+    ctx.fillRect(px + 23, py + 0, 2, 6);
     ctx.fillStyle = tile.owner ? REALM_COLORS[tile.owner].banner : '#e2e8f0';
-    ctx.fillRect(px + 25, py + 1 + flagWave, 8, 4);
+    ctx.fillRect(px + 25, py + 0 + flagWave, 9, 4);
   } else if (tile.terrain === 'barracks') {
-    // Stone Fortress Armory
+    // Fortified Stone Garrison Armory
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 7, py + 15, S - 14, S - 20);
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(px + 8, py + 16, S - 16, S - 22);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(px + 8, py + 16, 12, S - 22);
+    // Beveled realm roof
+    ctx.fillStyle = dark;
+    ctx.fillRect(px + 5, py + 10, S - 10, 8);
     ctx.fillStyle = color;
-    ctx.fillRect(px + 6, py + 11, S - 12, 7);
+    ctx.fillRect(px + 6, py + 10, S - 12, 6);
+    ctx.fillStyle = light;
+    ctx.fillRect(px + 7, py + 11, S - 18, 2);
+    // Dark arched iron gate + flanking torches
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px + 17, py + 25, 14, 17);
     ctx.fillStyle = dark;
     ctx.fillRect(px + 18, py + 26, 12, 16);
-    // Anvil / sword emblem
+    ctx.fillStyle = '#fb923c';
+    ctx.fillRect(px + 12, py + 25, 2, 3);
+    ctx.fillRect(px + S - 14, py + 25, 2, 3);
+    // Golden sword/anvil crest
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(px + 22, py + 13, 4, 4);
+    ctx.fillRect(px + 22, py + 12, 4, 4);
   } else if (tile.terrain === 'aerie') {
-    // Tall Sky Spire / Mage Tower
+    // Sculpted Sky Spire / Mage Tower
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 13, py + 13, 22, S - 17);
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(px + 14, py + 14, 20, S - 18);
+    ctx.fillRect(px + 14, py + 14, 20, S - 19);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(px + 14, py + 14, 9, S - 19);
+    // Stepped stone base
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(px + 9, py + 32, 30, 11);
     ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(px + 10, py + 32, 28, 12);
+    ctx.fillRect(px + 10, py + 33, 28, 8);
+    // Pointed spire roof with shadow half
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.moveTo(px + 10, py + 16);
+    ctx.lineTo(px + S / 2, py + 2);
+    ctx.lineTo(px + S - 10, py + 16);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(px + 11, py + 15);
     ctx.lineTo(px + S / 2, py + 3);
-    ctx.lineTo(px + S - 11, py + 15);
+    ctx.lineTo(px + S / 2 + 2, py + 15);
     ctx.closePath();
     ctx.fill();
-    // Glowing sky crystal
+    // Pulsing sky crystal window
+    const glow = 0.45 + Math.sin(timeMs / 280 + tile.x) * 0.25;
+    ctx.fillStyle = `rgba(56, 189, 248, ${glow.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(px + 24, py + 23, 7, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(px + 21, py + 19, 6, 8);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(px + 22, py + 20, 2, 5);
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(px + 22, py + 2, 4, 4);
+    ctx.fillRect(px + 22, py + 1, 4, 4);
   } else if (tile.terrain === 'harbor') {
-    // Coastal Shipyard over water
+    // Deep Coastal Shipyard over shimmering water
     ctx.fillStyle = '#0369a1';
     ctx.fillRect(px, py, S, S);
-    // Wooden pier
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(px + 4, py + 28, S - 8, 12);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.fillRect(px + 5 + flagWave * 3, py + 7, 14, 2);
+    // Wooden pier + shadowed pilings
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.fillRect(px + 4, py + 38, S - 8, 5);
     ctx.fillStyle = '#78350f';
+    ctx.fillRect(px + 4, py + 28, S - 8, 12);
+    ctx.fillStyle = '#b45309';
+    for (let x = 6; x < S - 8; x += 6) {
+      ctx.fillRect(px + x, py + 29, 4, 9);
+    }
+    ctx.fillStyle = '#451a03';
     ctx.fillRect(px + 8, py + 38, 4, 6);
     ctx.fillRect(px + S - 12, py + 38, 4, 6);
-    // Boathouse & realm roof
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(px + 10, py + 15, 22, 14);
+    // Boathouse with warm lit window & realm roof
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 9, py + 14, 24, 15);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(px + 10, py + 15, 22, 13);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(px + 14, py + 19, 4, 4);
+    ctx.fillStyle = dark;
+    ctx.fillRect(px + 7, py + 9, 28, 7);
     ctx.fillStyle = color;
-    ctx.fillRect(px + 8, py + 10, 26, 6);
-    // Wooden crane arm
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(px + 33, py + 12, 3, 18);
-    ctx.fillRect(px + 28, py + 12, 10, 3);
+    ctx.fillRect(px + 8, py + 10, 26, 5);
+    // Timber crane arm
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(px + 34, py + 11, 3, 19);
+    ctx.fillRect(px + 28, py + 11, 11, 3);
   } else if (
     tile.terrain === 'war_shrine' ||
     tile.terrain === 'aegis_shrine' ||
     tile.terrain === 'sun_shrine'
   ) {
-    // Ancient Stone Shrine Pedestal + Glowing Domain Sigil
+    // Ancient Carved Stone Shrine Pedestal + Radiant Domain Sigil
     const pulse = 0.65 + Math.sin(timeMs / 240 + tile.x) * 0.35;
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(px + 8, py + 34, S - 16, 8);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(px + 7, py + 33, S - 14, 9);
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(px + 11, py + 30, S - 22, 5);
-    // Twin stone pillars
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(px + 12, py + 14, 5, 17);
-    ctx.fillRect(px + S - 17, py + 14, 5, 17);
+    ctx.fillRect(px + 10, py + 29, S - 20, 5);
+    // Twin fluted stone pillars
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 11, py + 13, 7, 17);
+    ctx.fillRect(px + S - 18, py + 13, 7, 17);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(px + 12, py + 14, 5, 16);
+    ctx.fillRect(px + S - 17, py + 14, 5, 16);
+    // Lintel cap tinted by owner
+    ctx.fillStyle = dark;
+    ctx.fillRect(px + 9, py + 10, S - 18, 5);
     ctx.fillStyle = color;
-    ctx.fillRect(px + 10, py + 11, S - 20, 4);
+    ctx.fillRect(px + 10, py + 11, S - 20, 3);
 
     if (tile.terrain === 'war_shrine') {
-      // Glowing crimson-gold War Flame / Sword Sigil
-      ctx.fillStyle = `rgba(251, 113, 133, ${pulse * 0.45})`;
+      ctx.fillStyle = `rgba(251, 113, 133, ${(pulse * 0.5).toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(px + 24, py + 23, 8, 0, Math.PI * 2);
+      ctx.arc(px + 24, py + 23, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fb7185';
-      ctx.fillRect(px + 22, py + 16, 4, 13);
+      ctx.fillRect(px + 22, py + 15, 4, 14);
       ctx.fillStyle = '#fef08a';
       ctx.fillRect(px + 19, py + 24, 10, 3);
     } else if (tile.terrain === 'aegis_shrine') {
-      // Glowing sapphire-silver Guardian Shield Obelisk
-      ctx.fillStyle = `rgba(56, 189, 248, ${pulse * 0.45})`;
+      ctx.fillStyle = `rgba(56, 189, 248, ${(pulse * 0.5).toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(px + 24, py + 23, 8, 0, Math.PI * 2);
+      ctx.arc(px + 24, py + 23, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(px + 19, py + 17, 10, 10);
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(px + 21, py + 19, 6, 6);
     } else {
-      // Radiant golden Sun Disc Sanctuary
-      ctx.fillStyle = `rgba(250, 204, 21, ${pulse * 0.5})`;
+      ctx.fillStyle = `rgba(250, 204, 21, ${(pulse * 0.55).toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(px + 24, py + 22, 9, 0, Math.PI * 2);
+      ctx.arc(px + 24, py + 22, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#facc15';
       ctx.beginPath();
@@ -1156,18 +1766,54 @@ function drawProperty(ctx: CanvasRenderingContext2D, tile: Tile, timeMs: number)
       ctx.fillRect(px + 23, py + 21, 2, 2);
     }
   } else {
-    // Village Cottage
+    // Half-Timbered Medieval Village Cottage with warm glowing window & chimney
+    // Stone chimney + gentle smoke puff
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(px + 30, py + 10, 5, 10);
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.55)';
+    ctx.fillRect(px + 31 + flagWave, py + 6 - flagWave, 3, 3);
+
+    // Plaster walls with timber beams
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 11, py + 21, S - 22, S - 26);
     ctx.fillStyle = '#fef3c7';
     ctx.fillRect(px + 12, py + 22, S - 24, S - 28);
-    ctx.fillStyle = color;
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(px + 26, py + 22, 10, S - 28);
+    // Timber crossbeam
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(px + 12, py + 28, S - 24, 2);
+
+    // Pitched roof with sunlit left & shadowed right slopes
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(px + 6, py + 24);
+    ctx.lineTo(px + S / 2, py + 7);
+    ctx.lineTo(px + S - 6, py + 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = dark;
     ctx.beginPath();
     ctx.moveTo(px + 8, py + 23);
     ctx.lineTo(px + S / 2, py + 9);
     ctx.lineTo(px + S - 8, py + 23);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = dark;
-    ctx.fillRect(px + 21, py + 31, 6, 11);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(px + 8, py + 23);
+    ctx.lineTo(px + S / 2, py + 9);
+    ctx.lineTo(px + S / 2 + 1, py + 23);
+    ctx.closePath();
+    ctx.fill();
+
+    // Door & warm lantern-lit window
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(px + 16, py + 31, 6, 11);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(px + 26, py + 31, 5, 5);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(px + 27, py + 32, 2, 2);
   }
 
   // Waving realm banner on owned Barracks, Villages, Aeries & Harbors
@@ -1189,7 +1835,7 @@ function drawProperty(ctx: CanvasRenderingContext2D, tile: Tile, timeMs: number)
 }
 
 function drawUnit(
-  ctx: CanvasRenderingContext2D,
+  outCtx: CanvasRenderingContext2D,
   game: GameState | null,
   unit: Unit,
   timeMs: number,
@@ -1198,6 +1844,7 @@ function drawUnit(
   offsetY = 0,
   hideBadges = false
 ): void {
+  let ctx: CanvasRenderingContext2D = outCtx;
   const px = unit.x * TILE_SIZE + offsetX;
   const py = unit.y * TILE_SIZE + offsetY;
   const isNaval =
@@ -1219,10 +1866,14 @@ function drawUnit(
   ctx.save();
   ctx.globalAlpha = unit.acted ? alpha * 0.62 : alpha;
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+  // Grounded 2-layer elliptical shadow (soft outer + crisp core)
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
   ctx.beginPath();
-  ctx.ellipse(px + 24, py + 40, 14, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(px + 24, py + 40.5, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(px + 24, py + 40, 11.5, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const cy = py + bob;
@@ -1286,66 +1937,111 @@ function drawUnit(
     }
   }
 
-  // Draw distinct pixel-art unit silhouettes (Ironhold faces left toward Solaria)
-  ctx.save();
-  if (heroPowerBlazing && !hideBadges) {
-    ctx.shadowColor = unit.owner === 'solaria' ? '#fde047' : '#ef4444';
-    ctx.shadowBlur = 10;
-  }
-  if (unit.owner === 'ironhold') {
-    ctx.translate(px + TILE_SIZE, 0);
-    ctx.scale(-1, 1);
-    ctx.translate(-px, 0);
+  // Draw unit silhouettes into 2x supersampled HD-2D scratch buffer for smooth anti-aliased edges
+  const scratch = getSpriteScratch();
+  const pad = 2;
+  if (scratch) {
+    const padSize = (TILE_SIZE + pad * 2) * scratch.scale;
+    scratch.rawCtx.clearRect(0, 0, padSize, padSize);
+    scratch.rawCtx.save();
+    scratch.rawCtx.scale(scratch.scale, scratch.scale);
+    scratch.rawCtx.translate(pad - px, pad - cy);
+    if (unit.owner === 'ironhold') {
+      scratch.rawCtx.translate(px + TILE_SIZE, 0);
+      scratch.rawCtx.scale(-1, 1);
+      scratch.rawCtx.translate(-px, 0);
+    }
+    ctx = scratch.rawCtx;
+  } else {
+    ctx.save();
+    if (heroPowerBlazing && !hideBadges) {
+      ctx.shadowColor = unit.owner === 'solaria' ? '#fde047' : '#ef4444';
+      ctx.shadowBlur = 10;
+    }
+    if (unit.owner === 'ironhold') {
+      ctx.translate(px + TILE_SIZE, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-px, 0);
+    }
   }
 
   switch (unit.type) {
     case 'swordsmen': {
-      // Boots & armored legs (2-frame stride)
+      // Sculpted armored legs & boots (2-frame stride)
       ctx.fillStyle = '#334155';
-      ctx.fillRect(px + 18, cy + 32 - stride, 4, 8);
-      ctx.fillRect(px + 26, cy + 32 + stride, 4, 8 - stride);
+      fillRoundRect(ctx, px + 17.5, cy + 31.5 - stride, 4.2, 8.2, 1.5);
+      fillRoundRect(ctx, px + 25.8, cy + 31.5 + stride, 4.2, 8.2 - stride * 0.5, 1.5);
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(px + 17, cy + 38 - stride, 5, 3);
-      ctx.fillRect(px + 26, cy + 38, 6, 3);
-      // Realm surcoat / tunic & leather belt
+      fillRoundRect(ctx, px + 16.5, cy + 37.5 - stride, 5.5, 3, 1.2);
+      fillRoundRect(ctx, px + 25.5, cy + 37.5, 6, 3, 1.2);
+      // Rounded realm surcoat, shading & buckled leather belt
+      ctx.fillStyle = colors.dark;
+      fillRoundRect(ctx, px + 16.5, cy + 19.5, 15, 13.5, 3.8);
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 17, cy + 20, 14, 13);
+      fillRoundRect(ctx, px + 17.2, cy + 20, 11.5, 12, 3);
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 17, cy + 28, 14, 2);
+      fillRoundRect(ctx, px + 17, cy + 28, 14, 2.2, 0.8);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 23, cy + 28, 3, 2);
-      // Steel pauldrons (shoulders)
+      fillRoundRect(ctx, px + 22.5, cy + 27.6, 3.4, 2.8, 0.8);
+      // Rounded steel pauldrons with top glint
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(px + 15, cy + 20, 4, 4);
-      ctx.fillRect(px + 29, cy + 20, 4, 4);
-      // Face & open-face steel helmet with noseguard
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(px + 20, cy + 14, 8, 6);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(px + 18, cy + 10, 12, 5);
-      ctx.fillRect(px + 18, cy + 14, 3, 5);
-      ctx.fillRect(px + 23, cy + 14, 2, 4); // noseguard
-      // Pointed heater shield (left hand)
-      ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 11, cy + 22, 8, 9);
       ctx.beginPath();
-      ctx.moveTo(px + 11, cy + 31);
-      ctx.lineTo(px + 15, cy + 35);
-      ctx.lineTo(px + 19, cy + 31);
+      ctx.arc(px + 16.8, cy + 21.5, 2.9, 0, Math.PI * 2);
+      ctx.arc(px + 30.8, cy + 21.5, 2.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(px + 16.1, cy + 20.8, 1.1, 0, Math.PI * 2);
+      ctx.arc(px + 30.1, cy + 20.8, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Rounded face & domed open-face steel helmet with noseguard
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(px + 24, cy + 16.2, 4.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(px + 24, cy + 14.5, 5.3, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      fillRoundRect(ctx, px + 18.6, cy + 14.5, 2.6, 4.4, 1);
+      fillRoundRect(ctx, px + 23.2, cy + 14.2, 1.8, 3.8, 0.7);
+      // Curved heater shield (left hand)
+      ctx.fillStyle = colors.dark;
+      ctx.beginPath();
+      ctx.moveTo(px + 10.5, cy + 21.5);
+      ctx.lineTo(px + 19.5, cy + 21.5);
+      ctx.lineTo(px + 19.2, cy + 29.5);
+      ctx.quadraticCurveTo(px + 15, cy + 35, px + 10.8, cy + 29.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = colors.primary;
+      ctx.beginPath();
+      ctx.moveTo(px + 11.6, cy + 22.6);
+      ctx.lineTo(px + 18.4, cy + 22.6);
+      ctx.lineTo(px + 18.2, cy + 29);
+      ctx.quadraticCurveTo(px + 15, cy + 33.4, px + 11.8, cy + 29);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 13, cy + 24, 4, 5);
-      // Raised broadsword with golden crossguard (right hand)
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 30, cy + 22, 7, 2);
+      fillRoundRect(ctx, px + 13.5, cy + 24.4, 3, 4.8, 1);
+      // Tapered gleaming broadsword with golden crossguard
+      ctx.fillStyle = '#ca8a04';
+      fillRoundRect(ctx, px + 29.5, cy + 21.5, 7.5, 2.2, 0.8);
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 32, cy + 24, 3, 4);
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 3;
+      fillRoundRect(ctx, px + 32, cy + 23.5, 2.6, 4, 0.8);
+      ctx.fillStyle = '#e2e8f0';
       ctx.beginPath();
-      ctx.moveTo(px + 33, cy + 22);
-      ctx.lineTo(px + 40, cy + 9);
+      ctx.moveTo(px + 31.8, cy + 21.5);
+      ctx.lineTo(px + 40.5, cy + 7.5);
+      ctx.lineTo(px + 34.8, cy + 21.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 33.2, cy + 21);
+      ctx.lineTo(px + 40, cy + 8.5);
       ctx.stroke();
       break;
     }
@@ -1353,183 +2049,218 @@ function drawUnit(
     case 'pikemen': {
       // Braced greaved legs (2-frame stride)
       ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 15, cy + 32 - stride, 4, 8);
-      ctx.fillRect(px + 26, cy + 32 + stride, 4, 8 - stride);
+      fillRoundRect(ctx, px + 15.2, cy + 31.5 - stride, 4.4, 8.2, 1.5);
+      fillRoundRect(ctx, px + 25.8, cy + 31.5 + stride, 4.4, 8.2 - stride * 0.5, 1.5);
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(px + 14, cy + 38 - stride, 6, 3);
-      ctx.fillRect(px + 26, cy + 38, 6, 3);
-      // Heavy brigandine torso & realm tabard
+      fillRoundRect(ctx, px + 14.2, cy + 37.5 - stride, 6, 3, 1.2);
+      fillRoundRect(ctx, px + 25.5, cy + 37.5, 6.2, 3, 1.2);
+      // Rounded heavy brigandine torso & realm tabard
       ctx.fillStyle = '#64748b';
-      ctx.fillRect(px + 16, cy + 20, 14, 13);
+      fillRoundRect(ctx, px + 15.5, cy + 19.5, 15, 13.5, 3.8);
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 18, cy + 21, 10, 12);
+      fillRoundRect(ctx, px + 18, cy + 20.5, 10, 12, 2.4);
       ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 21, cy + 23, 4, 5);
-      // Face & iconic wide-brimmed kettle-hat helmet
+      fillRoundRect(ctx, px + 21, cy + 22.8, 4, 5, 1.2);
+      // Rounded face & iconic sculpted wide-brimmed kettle-hat helmet
       ctx.fillStyle = '#fde68a';
-      ctx.fillRect(px + 19, cy + 15, 8, 5);
+      ctx.beginPath();
+      ctx.arc(px + 23, cy + 16.5, 4, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(px + 18, cy + 10, 10, 5);
+      ctx.beginPath();
+      ctx.arc(px + 23, cy + 14.5, 5.2, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(px + 14, cy + 14, 18, 3); // kettle brim
-      // Diagonal long halberd/pike across body
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(px + 23, cy + 14.8, 9.2, 2.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Diagonal long halberd/pike shaft
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(px + 12, cy + 37);
-      ctx.lineTo(px + 38, cy + 6);
+      ctx.lineTo(px + 38.5, cy + 6);
       ctx.stroke();
-      // Gleaming halberd spear-point + axe blade
+      // Gleaming halberd spear-point + curved axe blade
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
       ctx.moveTo(px + 35, cy + 9);
-      ctx.lineTo(px + 42, cy + 2);
-      ctx.lineTo(px + 40, cy + 11);
+      ctx.lineTo(px + 42.8, cy + 1.8);
+      ctx.lineTo(px + 39.8, cy + 11.2);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(px + 34, cy + 10, 6, 4); // axe flange
-      // Small realm tassel below blade
+      ctx.beginPath();
+      ctx.moveTo(px + 35.5, cy + 9.5);
+      ctx.quadraticCurveTo(px + 41.5, cy + 11, px + 39, cy + 15.5);
+      ctx.lineTo(px + 33.5, cy + 12);
+      ctx.closePath();
+      ctx.fill();
+      // Realm tassel
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 31, cy + 12, 4, 4);
+      ctx.beginPath();
+      ctx.ellipse(px + 32.5, cy + 13.8, 2.2, 3, -0.3, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
     case 'outriders': {
-      // Light horse legs & hooves (2-frame trot)
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 13 - stride, cy + 31, 3, 8);
-      ctx.fillRect(px + 18 + stride, cy + 32, 3, 7);
-      ctx.fillRect(px + 28 - stride, cy + 31, 3, 8);
-      ctx.fillRect(px + 33 + stride, cy + 30, 3, 8);
-      // Tail
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(px + 8, cy + 25, 4, 7);
-      // Horse torso, neck & head
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(px + 12, cy + 24, 22, 8);
-      ctx.fillRect(px + 31, cy + 17, 5, 9);
-      ctx.fillRect(px + 34, cy + 16, 6, 5);
-      // Ear
-      ctx.fillRect(px + 33, cy + 14, 2, 3);
-      // Light rider & cloak
+      const wave = Math.sin(timeMs / 210) * 1.4;
+      // Sleek light scout horse
+      drawSculptedHorse(ctx, px, cy, {
+        coat: '#92400e',
+        coatShade: '#6b2c0a',
+        mane: '#292524',
+        hoof: '#1c1917',
+        barding: colors.dark,
+        bardingTrim: colors.light,
+        chamfron: '#78350f',
+        stride: stride * 1.1,
+        wave,
+      });
+      // Flowing scout cloak + nimble rider
+      drawFlowingCape(ctx, px + 18, cy + 14.5, -9, 7, wave, colors.dark, '#0f172a');
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 18, cy + 14, 9, 10);
-      ctx.fillStyle = colors.dark;
-      ctx.fillRect(px + 13, cy + 16, 5, 7);
+      fillRoundRect(ctx, px + 17.5, cy + 13.5, 9.5, 10, 3);
       ctx.fillStyle = '#fde68a';
-      ctx.fillRect(px + 20, cy + 9, 6, 5);
+      ctx.beginPath();
+      ctx.arc(px + 22.5, cy + 10.2, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Scout leather hood / cap
+      ctx.fillStyle = colors.dark;
+      ctx.beginPath();
+      ctx.arc(px + 22, cy + 9, 3.9, Math.PI * 0.9, Math.PI * 2.05);
+      ctx.fill();
+      // Short curved cavalry saber
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px + 26, cy + 18);
+      ctx.quadraticCurveTo(px + 33, cy + 15, px + 37, cy + 9);
+      ctx.stroke();
       break;
     }
 
     case 'knights': {
-      // Warhorse legs & hooves (2-frame trot)
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 12 - stride, cy + 32, 3, 8);
-      ctx.fillRect(px + 17 + stride, cy + 33, 3, 7);
-      ctx.fillRect(px + 27 - stride, cy + 32, 3, 8);
-      ctx.fillRect(px + 32 + stride, cy + 31, 3, 9);
-      // Flowing tail
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(px + 7, cy + 24, 4, 8);
-      ctx.fillRect(px + 6, cy + 28, 3, 5);
-      // Horse body & draped cloth caparison
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(px + 11, cy + 23, 23, 9);
-      ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 12, cy + 25, 21, 7);
-      ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 12, cy + 30, 21, 2);
-      // Curved horse neck, armored chanfron & head
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(px + 31, cy + 16, 6, 10);
-      ctx.fillRect(px + 34, cy + 15, 7, 6);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(px + 36, cy + 15, 5, 3); // steel head armor
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(px + 30, cy + 16, 2, 7); // mane
-      // Armored knight rider in saddle
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(px + 18, cy + 13, 9, 11);
-      // Steel great helm + dark visor slit
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(px + 19, cy + 6, 8, 7);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(px + 23, cy + 9, 4, 2);
+      const wave = Math.sin(timeMs / 220) * 1.4;
+      // Heavy steel-barded warhorse
+      drawSculptedHorse(ctx, px, cy, {
+        coat: '#64748b',
+        coatShade: '#334155',
+        mane: '#1e293b',
+        hoof: '#0f172a',
+        barding: colors.primary,
+        bardingTrim: colors.banner,
+        chamfron: '#cbd5e1',
+        stride: stride * 0.9,
+        wave,
+      });
       // Flowing helmet plume
-      ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 14, cy + 5, 6, 3);
-      ctx.fillRect(px + 12, cy + 7, 4, 3);
-      // Pointed heater shield on side
+      drawFlowingCape(ctx, px + 20, cy + 6.5, -8.5, 4.5, wave, colors.banner, colors.primary);
+      // Armored knight rider in saddle
+      ctx.fillStyle = '#cbd5e1';
+      fillRoundRect(ctx, px + 17.5, cy + 13, 10, 11, 3);
+      ctx.fillStyle = '#f8fafc';
+      fillRoundRect(ctx, px + 18.5, cy + 13.5, 5.5, 6.5, 2);
+      // Rounded steel great-helm + dark visor slit
+      ctx.fillStyle = '#e2e8f0';
+      fillRoundRect(ctx, px + 18.8, cy + 6.2, 8.4, 7.6, 3);
+      ctx.fillStyle = '#0f172a';
+      fillRoundRect(ctx, px + 22.5, cy + 9, 4.4, 1.8, 0.7);
+      // Curved heater shield on flank
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 15, cy + 16, 7, 8);
-      ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 17, cy + 18, 3, 4);
-      // Angled jousting lance with fluttering pennant (no tank barrel!)
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(px + 25, cy + 19);
-      ctx.lineTo(px + 42, cy + 4);
+      ctx.moveTo(px + 14.5, cy + 16);
+      ctx.lineTo(px + 22, cy + 16);
+      ctx.lineTo(px + 21.8, cy + 22);
+      ctx.quadraticCurveTo(px + 18.2, cy + 26, px + 14.8, cy + 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = colors.banner;
+      fillRoundRect(ctx, px + 16.8, cy + 18, 3, 4.2, 1);
+      // Angled tapered jousting lance with fluttering pennant
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(px + 24, cy + 19.5);
+      ctx.lineTo(px + 43, cy + 3.5);
       ctx.stroke();
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 35, cy + 8, 6, 4);
+      ctx.beginPath();
+      ctx.moveTo(px + 37, cy + 8.5);
+      ctx.lineTo(px + 31, cy + 12 + wave * 0.5);
+      ctx.lineTo(px + 35, cy + 10.5);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'war_golem': {
       const coreGlow = 0.75 + Math.sin(timeMs / 240) * 0.25;
-      // Massive stone legs
+      // Massive sculpted stone legs & iron-shod feet
       ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 13, cy + 30, 7, 10);
-      ctx.fillRect(px + 28, cy + 30, 7, 10);
+      fillRoundRect(ctx, px + 13, cy + 29.5, 7.2, 10, 2.4);
+      fillRoundRect(ctx, px + 27.8, cy + 29.5, 7.2, 10, 2.4);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(px + 12, cy + 37, 9, 4);
-      ctx.fillRect(px + 27, cy + 37, 9, 4);
-      // Broad armored stone torso & realm waist sash
+      fillRoundRect(ctx, px + 11.8, cy + 36.8, 9.4, 4, 1.6);
+      fillRoundRect(ctx, px + 26.8, cy + 36.8, 9.4, 4, 1.6);
+      // Broad monolithic stone torso & realm waist sash
       ctx.fillStyle = '#64748b';
-      ctx.fillRect(px + 13, cy + 14, 22, 17);
+      fillRoundRect(ctx, px + 12.5, cy + 13.5, 23, 18, 5.5);
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 15, cy + 26, 18, 5);
-      // Hunched stone shoulder slabs
+      fillRoundRect(ctx, px + 14.5, cy + 26, 19, 4.8, 1.8);
+      // Hunched boulder shoulder domes & heavy stone gauntlets
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(px + 7, cy + 12, 8, 9);
-      ctx.fillRect(px + 33, cy + 12, 8, 9);
-      // Heavy hanging stone fists
+      ctx.beginPath();
+      ctx.arc(px + 11.5, cy + 16.5, 5.2, 0, Math.PI * 2);
+      ctx.arc(px + 36.5, cy + 16.5, 5.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#475569';
-      ctx.fillRect(px + 6, cy + 21, 7, 11);
-      ctx.fillRect(px + 35, cy + 20, 7, 11);
+      fillRoundRect(ctx, px + 6.5, cy + 21, 7.2, 11, 3);
+      fillRoundRect(ctx, px + 34.3, cy + 20.5, 7.2, 11, 3);
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(px + 6, cy + 28, 7, 4);
-      ctx.fillRect(px + 35, cy + 27, 7, 4);
-      // Monolithic head with glowing arcane eyes
+      fillRoundRect(ctx, px + 6.5, cy + 27.5, 7.2, 4.5, 2);
+      fillRoundRect(ctx, px + 34.3, cy + 27, 7.2, 4.5, 2);
+      // Sculpted rune-carved head with glowing arcane eyes
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(px + 19, cy + 7, 10, 8);
+      fillRoundRect(ctx, px + 18.8, cy + 6.8, 10.4, 8.2, 3.4);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(px + 21, cy + 10, 2, 2);
-      ctx.fillRect(px + 25, cy + 10, 2, 2);
-      // Pulsing arcane rune core on chest
-      ctx.fillStyle = `rgba(56, 189, 248, ${coreGlow})`;
-      ctx.fillRect(px + 20, cy + 17, 8, 7);
+      ctx.beginPath();
+      ctx.arc(px + 22, cy + 11, 1.2, 0, Math.PI * 2);
+      ctx.arc(px + 26, cy + 11, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Pulsing radial arcane rune core on chest
+      const gCore = ctx.createRadialGradient(px + 24, cy + 20.5, 1, px + 24, cy + 20.5, 6.2);
+      gCore.addColorStop(0, '#e0f2fe');
+      gCore.addColorStop(0.55, `rgba(56, 189, 248, ${coreGlow.toFixed(2)})`);
+      gCore.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = gCore;
+      ctx.beginPath();
+      ctx.arc(px + 24, cy + 20.5, 6.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(px + 22, cy + 19, 4, 3);
+      ctx.beginPath();
+      ctx.arc(px + 24, cy + 20.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
     case 'ballista': {
       // Heavy timber carriage tilted slightly upward
       ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(px + 9, cy + 31);
       ctx.lineTo(px + 36, cy + 20);
       ctx.stroke();
-      // Support strut
+      ctx.lineCap = 'butt';
+      // Support strut & realm banner cloth
       ctx.fillStyle = '#92400e';
-      ctx.fillRect(px + 22, cy + 24, 4, 9);
-      // Realm banner cloth on carriage
+      fillRoundRect(ctx, px + 22, cy + 24, 4.2, 9, 1.2);
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 15, cy + 25, 11, 5);
+      fillRoundRect(ctx, px + 14.5, cy + 25, 11.5, 5.2, 1.5);
       // Two spoked wooden wheels with iron rims
       for (const wx of [14, 30]) {
         ctx.fillStyle = '#451a03';
@@ -1537,10 +2268,10 @@ function drawUnit(
         ctx.arc(px + wx, cy + 34, 6, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         ctx.stroke();
-        // Spokes
         ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(px + wx - 4, cy + 34);
         ctx.lineTo(px + wx + 4, cy + 34);
@@ -1548,16 +2279,18 @@ function drawUnit(
         ctx.lineTo(px + wx, cy + 38);
         ctx.stroke();
       }
-      // Curved torsion crossbow arms (prod)
+      // Curved torsion crossbow arms
       ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(px + 27, cy + 11);
-      ctx.quadraticCurveTo(px + 35, cy + 19, px + 29, cy + 27);
+      ctx.quadraticCurveTo(px + 35.5, cy + 19, px + 29, cy + 27);
       ctx.stroke();
-      // Taut bowstring pulled back to windlass
+      ctx.lineCap = 'butt';
+      // Taut bowstring
       ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(px + 27, cy + 11);
       ctx.lineTo(px + 15, cy + 26);
@@ -1565,20 +2298,20 @@ function drawUnit(
       ctx.stroke();
       // Loaded heavy siege bolt + iron arrowhead + fletching
       ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(px + 15, cy + 26);
       ctx.lineTo(px + 42, cy + 14);
       ctx.stroke();
       ctx.fillStyle = '#cbd5e1';
       ctx.beginPath();
-      ctx.moveTo(px + 44, cy + 13);
+      ctx.moveTo(px + 44.5, cy + 13);
       ctx.lineTo(px + 38, cy + 13);
       ctx.lineTo(px + 40, cy + 18);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 13, cy + 25, 4, 3); // fletching
+      fillRoundRect(ctx, px + 12.5, cy + 24.8, 4.2, 3, 1);
       break;
     }
 
@@ -1586,485 +2319,892 @@ function drawUnit(
       const orbPulse = 0.7 + Math.sin(timeMs / 200) * 0.3;
       // Dark boots peeking below robe
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(px + 17, cy + 36, 4, 4);
-      ctx.fillRect(px + 25, cy + 36, 4, 4);
-      // Flared wizard robe with gold hem & sash
-      ctx.fillStyle = colors.primary;
-      ctx.beginPath();
-      ctx.moveTo(px + 17, cy + 19);
-      ctx.lineTo(px + 29, cy + 19);
-      ctx.lineTo(px + 32, cy + 37);
-      ctx.lineTo(px + 14, cy + 37);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 15, cy + 35, 16, 2); // gold hem
-      ctx.fillRect(px + 21, cy + 20, 4, 15); // front stole
-      // Face & flowing wizard beard
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(px + 19, cy + 15, 8, 4);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(px + 20, cy + 18, 6, 4);
-      // Wide-brimmed pointed wizard hat with bent tip
+      fillRoundRect(ctx, px + 16.5, cy + 36, 4.5, 4, 1.5);
+      fillRoundRect(ctx, px + 24.5, cy + 36, 4.5, 4, 1.5);
+      // Graceful flared wizard robe with gold hem & stole
       ctx.fillStyle = colors.dark;
-      ctx.fillRect(px + 12, cy + 14, 22, 3); // wide brim
       ctx.beginPath();
-      ctx.moveTo(px + 15, cy + 14);
-      ctx.lineTo(px + 22, cy + 4);
-      ctx.lineTo(px + 17, cy + 5);
-      ctx.lineTo(px + 30, cy + 14);
+      ctx.moveTo(px + 16.5, cy + 18.5);
+      ctx.lineTo(px + 29.5, cy + 18.5);
+      ctx.quadraticCurveTo(px + 32, cy + 28, px + 33, cy + 37.5);
+      ctx.quadraticCurveTo(px + 23, cy + 39.5, px + 13, cy + 37.5);
+      ctx.quadraticCurveTo(px + 14, cy + 28, px + 16.5, cy + 18.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = colors.primary;
+      fillRoundRect(ctx, px + 18.2, cy + 19.5, 9.6, 17, 3);
+      ctx.fillStyle = '#facc15';
+      fillRoundRect(ctx, px + 21.2, cy + 20, 3.6, 14.5, 1.2);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px + 14.5, cy + 36.2);
+      ctx.quadraticCurveTo(px + 23, cy + 38.2, px + 31.5, cy + 36.2);
+      ctx.stroke();
+      // Rounded face & flowing silver wizard beard
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(px + 23, cy + 16.5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(px + 19.5, cy + 17.5);
+      ctx.quadraticCurveTo(px + 23, cy + 24.5, px + 26.5, cy + 17.5);
+      ctx.closePath();
+      ctx.fill();
+      // Sculpted wide-brimmed pointed wizard hat
+      ctx.fillStyle = colors.dark;
+      ctx.beginPath();
+      ctx.ellipse(px + 23, cy + 14.8, 11, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 15.5, cy + 14.5);
+      ctx.quadraticCurveTo(px + 20, cy + 6.5, px + 22.5, cy + 3.5);
+      ctx.lineTo(px + 18, cy + 5.2);
+      ctx.quadraticCurveTo(px + 26.5, cy + 8.5, px + 30.2, cy + 14.5);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 16, cy + 12, 13, 2); // gold hatband
-      // Gnarled wooden staff + pulsing glowing arcane orb
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 34, cy + 13, 3, 25);
-      ctx.fillStyle = `rgba(56, 189, 248, ${orbPulse * 0.45})`;
+      fillRoundRect(ctx, px + 17, cy + 12.2, 12, 2, 0.8);
+      // Gnarled wooden staff + glowing radial arcane orb
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(px + 35, cy + 10, 7, 0, Math.PI * 2);
+      ctx.moveTo(px + 35, cy + 38);
+      ctx.lineTo(px + 35.5, cy + 13);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(56, 189, 248, ${(orbPulse * 0.5).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(px + 35.5, cy + 10, 7.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.arc(px + 35, cy + 10, 4, 0, Math.PI * 2);
+      ctx.arc(px + 35.5, cy + 10, 3.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(px + 34, cy + 8, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px + 34.4, cy + 8.8, 1.3, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
     case 'hero_paladin': {
-      const capeWave = Math.round(Math.sin(timeMs / 200) * 1.5);
+      const capeWave = Math.sin(timeMs / 210) * 1.8;
       if (unit.heroId === 'tilly') {
-        // --- TILLY: Storm-Cavalry Champion on a Chestnut Charger with Crackling Lightning Lance ---
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(px + 10, cy + 32, 3, 8);
-        ctx.fillRect(px + 16, cy + 33, 3, 7);
-        ctx.fillRect(px + 28, cy + 31, 3, 9);
-        ctx.fillRect(px + 33, cy + 30, 3, 9);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 10, cy + 38, 3, 2);
-        ctx.fillRect(px + 16, cy + 38, 3, 2);
-        ctx.fillRect(px + 28, cy + 38, 3, 2);
-        ctx.fillRect(px + 33, cy + 37, 3, 2);
-        ctx.fillStyle = '#1c1917';
-        ctx.fillRect(px + 5, cy + 23 + capeWave, 5, 8);
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(px + 10, cy + 22, 24, 10);
-        ctx.fillStyle = '#0284c7';
-        ctx.fillRect(px + 13, cy + 24, 18, 7);
+        // --- TILLY: Storm-Cavalry Champion on Sculpted Chestnut Charger with Storm-Lance ---
+        drawSculptedHorse(ctx, px, cy, {
+          coat: '#9a3412',
+          coatShade: '#5c1d0a',
+          mane: '#292524',
+          hoof: '#0f172a',
+          barding: '#0284c7',
+          bardingTrim: '#38bdf8',
+          chamfron: '#f8fafc',
+          stride: stride * 1.2,
+          wave: capeWave,
+          prancing: true,
+        });
+
+        // Windswept crimson-gold cavalier scarf
+        drawFlowingCape(ctx, px + 18, cy + 14.5, -12, 6, capeWave, '#ef4444', '#991b1b', '#facc15');
+
+        // Sculpted light-cavalry breastplate & pauldrons
+        ctx.fillStyle = '#0369a1';
+        fillRoundRect(ctx, px + 16.5, cy + 13.5, 11, 10.5, 3);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(px + 14, cy + 29, 16, 2);
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(px + 31, cy + 14, 6, 11);
-        ctx.fillRect(px + 34, cy + 13, 8, 6);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(px + 39, cy + 14, 3, 4);
-        ctx.fillStyle = '#1c1917';
-        ctx.fillRect(px + 29, cy + 14, 3, 8);
-        // Windswept crimson-gold scarf/cape
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(px + 7, cy + 13 + capeWave, 9, 5);
+        fillRoundRect(ctx, px + 17.5, cy + 14, 7.5, 6.5, 2.2);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 8, cy + 17 + capeWave, 7, 2);
-        // Tilly's armored torso
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 16, cy + 13, 12, 11);
-        ctx.fillStyle = '#0ea5e9';
-        ctx.fillRect(px + 17, cy + 14, 10, 9);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 17, cy + 20, 10, 2);
-        // Tilly's face, eyes, rich brown hair & white-gold headband
-        ctx.fillStyle = '#fde68a';
-        ctx.fillRect(px + 19, cy + 8, 7, 6);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 23, cy + 10, 2, 2);
-        ctx.fillStyle = '#5c3317';
-        ctx.fillRect(px + 17, cy + 5, 9, 4);
-        ctx.fillRect(px + 16, cy + 8, 3, 6);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(px + 18, cy + 6, 8, 2);
-        // Forward-couched crackling cyan Storm-Lance
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(px + 19, cy + 18);
-        ctx.lineTo(px + 45, cy + 11);
-        ctx.stroke();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(px + 33, cy + 14);
-        ctx.lineTo(px + 46, cy + 11);
-        ctx.stroke();
-      } else {
-        // --- WREN: Paladin-Knight on a White Destrier with Sun-Shield & Golden Greatsword ---
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(px + 11, cy + 32, 3, 8);
-        ctx.fillRect(px + 17, cy + 33, 3, 7);
-        ctx.fillRect(px + 27, cy + 32, 3, 8);
-        ctx.fillRect(px + 32, cy + 31, 3, 9);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(px + 11, cy + 38, 3, 2);
-        ctx.fillRect(px + 17, cy + 38, 3, 2);
-        ctx.fillRect(px + 27, cy + 38, 3, 2);
-        ctx.fillRect(px + 32, cy + 38, 3, 2);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(px + 6, cy + 24 + capeWave, 4, 8);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(px + 10, cy + 22, 24, 10);
-        ctx.fillStyle = '#1d4ed8';
-        ctx.fillRect(px + 12, cy + 24, 20, 8);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 12, cy + 30, 20, 2);
-        ctx.fillRect(px + 20, cy + 25, 4, 4);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(px + 31, cy + 14, 6, 11);
-        ctx.fillRect(px + 34, cy + 13, 8, 6);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 36, cy + 13, 5, 3);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 38, cy + 16, 1, 1);
-        ctx.fillStyle = '#1e40af';
-        ctx.fillRect(px + 9, cy + 13 + capeWave, 8, 10);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 16, cy + 13, 12, 11);
+        fillRoundRect(ctx, px + 17, cy + 20.5, 10, 2, 0.8);
+        // Rounded shoulder pauldron
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(px + 17, cy + 14, 10, 9);
-        ctx.fillStyle = '#2563eb';
-        ctx.fillRect(px + 19, cy + 15, 6, 7);
-        // Wren's face, eyes, bright blonde hair & golden royal crown
+        ctx.beginPath();
+        ctx.arc(px + 18, cy + 15.5, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tilly's rounded head, warm rich brown windswept ponytail & white-gold headband
+        ctx.fillStyle = '#5c3317';
+        ctx.beginPath();
+        ctx.moveTo(px + 18.5, cy + 8.5);
+        ctx.quadraticCurveTo(px + 11.5, cy + 7.5 + capeWave * 0.6, px + 10.5 + capeWave * 0.5, cy + 13.5);
+        ctx.quadraticCurveTo(px + 15.5, cy + 13, px + 19, cy + 11);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = '#fde68a';
-        ctx.fillRect(px + 19, cy + 8, 7, 6);
+        ctx.beginPath();
+        ctx.arc(px + 22.5, cy + 10.2, 3.8, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 23, cy + 10, 2, 2);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(px + 16, cy + 6, 10, 3);
-        ctx.fillRect(px + 15, cy + 8, 4, 7);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 18, cy + 4, 8, 3);
-        ctx.fillRect(px + 21, cy + 2, 2, 2);
-        // Radiant golden Sun-Shield on flank
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 14, cy + 16, 7, 9);
+        ctx.beginPath();
+        ctx.arc(px + 24.4, cy + 10.2, 0.95, 0, Math.PI * 2);
+        ctx.fill();
+        // Rich brown hair crown + bangs
+        ctx.fillStyle = '#5c3317';
+        ctx.beginPath();
+        ctx.arc(px + 21.8, cy + 8.6, 4.1, Math.PI * 0.85, Math.PI * 2.05);
+        ctx.fill();
+        // White-gold headband
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px + 22.2, cy + 9.2, 3.8, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+
+        // Forward-couched crackling cyan Storm-Lance + fluttering pennant
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(px + 18, cy + 19);
+        ctx.lineTo(px + 37, cy + 13.5);
+        ctx.stroke();
+        // Gleaming tapered lance head
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(px + 34, cy + 12.2);
+        ctx.lineTo(px + 46.5, cy + 10.6);
+        ctx.lineTo(px + 35.5, cy + 15.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(px + 35, cy + 13.9);
+        ctx.lineTo(px + 46, cy + 10.8);
+        ctx.stroke();
+        // Crimson-gold lance pennant
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(px + 34, cy + 14.8);
+        ctx.lineTo(px + 26, cy + 18.5 + capeWave * 0.6);
+        ctx.lineTo(px + 31, cy + 15.8);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // --- WREN: Sun-Paladin Princess on Sculpted White Destrier with Sun-Shield & Greatsword ---
+        drawSculptedHorse(ctx, px, cy, {
+          coat: '#f8fafc',
+          coatShade: '#cbd5e1',
+          mane: '#e2e8f0',
+          hoof: '#334155',
+          barding: '#1d4ed8',
+          bardingTrim: '#facc15',
+          chamfron: '#facc15',
+          stride: stride * 0.9,
+          wave: capeWave,
+        });
+        // Golden sun emblem on horse barding
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(px + 22, cy + 27.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Flowing royal blue paladin cape with gold trim
+        drawFlowingCape(ctx, px + 18, cy + 14.5, -11, 10, capeWave, '#2563eb', '#1e3a8a', '#facc15');
+
+        // Sculpted silver-and-gold paladin plate torso
+        ctx.fillStyle = '#cbd5e1';
+        fillRoundRect(ctx, px + 16.5, cy + 13.5, 11.5, 11, 3.2);
+        ctx.fillStyle = '#f8fafc';
+        fillRoundRect(ctx, px + 17.5, cy + 14, 6.5, 7, 2);
         ctx.fillStyle = '#2563eb';
-        ctx.fillRect(px + 15, cy + 17, 5, 7);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(px + 17, cy + 19, 2, 3);
-        // Raised gleaming Sunblade greatsword
+        fillRoundRect(ctx, px + 19.5, cy + 15.5, 5.5, 7, 1.5);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 27, cy + 15, 7, 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(px + 29, cy + 2, 3, 13);
+        fillRoundRect(ctx, px + 17, cy + 20.8, 10.5, 1.8, 0.7);
+        // Gleaming golden pauldrons
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(px + 18, cy + 15.2, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.arc(px + 17.4, cy + 14.5, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Wren's rounded face, flowing bright golden-blonde hair & royal crown
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(px + 19, cy + 8.5);
+        ctx.quadraticCurveTo(px + 13.5, cy + 10.5 + capeWave * 0.4, px + 14.5, cy + 16.5);
+        ctx.quadraticCurveTo(px + 18.5, cy + 15.5, px + 20, cy + 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(px + 22.5, cy + 10.2, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(px + 24.3, cy + 10.2, 0.95, 0, Math.PI * 2);
+        ctx.fill();
+        // Bright blonde crown-braid hair
         ctx.fillStyle = '#fef08a';
-        ctx.fillRect(px + 30, cy + 3, 1, 11);
+        ctx.beginPath();
+        ctx.arc(px + 22, cy + 8.6, 4.2, Math.PI * 0.85, Math.PI * 2.05);
+        ctx.fill();
+        // Sculpted golden royal crown
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.moveTo(px + 18.5, cy + 6.8);
+        ctx.lineTo(px + 19.5, cy + 3.6);
+        ctx.lineTo(px + 21.3, cy + 5.4);
+        ctx.lineTo(px + 22.6, cy + 2.6);
+        ctx.lineTo(px + 24, cy + 5.4);
+        ctx.lineTo(px + 25.6, cy + 3.8);
+        ctx.lineTo(px + 26.2, cy + 6.8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Curved heater Sun-Shield on flank
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(px + 14.5, cy + 16.5);
+        ctx.lineTo(px + 22.5, cy + 16.5);
+        ctx.lineTo(px + 22.2, cy + 22.5);
+        ctx.quadraticCurveTo(px + 18.5, cy + 26.8, px + 14.8, cy + 22.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath();
+        ctx.moveTo(px + 15.8, cy + 17.8);
+        ctx.lineTo(px + 21.2, cy + 17.8);
+        ctx.lineTo(px + 21, cy + 22);
+        ctx.quadraticCurveTo(px + 18.5, cy + 25, px + 16, cy + 22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(px + 18.5, cy + 20.5, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Raised gleaming tapered Sunblade greatsword
+        ctx.fillStyle = '#ca8a04';
+        fillRoundRect(ctx, px + 26.5, cy + 14.8, 7.5, 2.2, 0.9);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(px + 28.6, cy + 14.8);
+        ctx.lineTo(px + 30.2, cy + 1.5);
+        ctx.lineTo(px + 32, cy + 14.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.moveTo(px + 29.4, cy + 14.5);
+        ctx.lineTo(px + 30.2, cy + 2.5);
+        ctx.lineTo(px + 30.9, cy + 14.5);
+        ctx.closePath();
+        ctx.fill();
       }
       break;
     }
 
     case 'hero_warlord': {
-      const capeWave = Math.round(Math.sin(timeMs / 210) * 1.5);
+      const capeWave = Math.sin(timeMs / 210) * 1.8;
       if (unit.heroId === 'kael') {
-        // --- HIGH ARTIFICER KAEL: Bronze Steam-Forged Exo-Knight with Glowing Furnace Core ---
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(px + 13, cy + 31, 7, 9);
-        ctx.fillRect(px + 26, cy + 31, 7, 9);
-        ctx.fillStyle = '#1c1917';
-        ctx.fillRect(px + 12, cy + 37, 9, 4);
-        ctx.fillRect(px + 25, cy + 37, 9, 4);
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(px + 11, cy + 14, 24, 18);
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(px + 13, cy + 16, 20, 14);
-        ctx.fillStyle = '#f97316';
-        ctx.fillRect(px + 19, cy + 20, 8, 7);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(px + 21, cy + 22, 4, 3);
+        // --- HIGH ARTIFICER KAEL: Sculpted Bronze Steam-Forged Exo-Knight with Furnace Core ---
+        const puff = Math.sin(timeMs / 170) * 2;
+        // Twin brass exhaust stacks + rising steam puffs
         ctx.fillStyle = '#475569';
-        ctx.fillRect(px + 10, cy + 8, 4, 8);
-        ctx.fillRect(px + 32, cy + 8, 4, 8);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(px + 9, cy + 7, 6, 2);
-        ctx.fillRect(px + 31, cy + 7, 6, 2);
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(px + 18, cy + 8, 10, 7);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(px + 20, cy + 10, 6, 2);
-        ctx.fillStyle = '#64748b';
-        ctx.fillRect(px + 36, cy + 10, 3, 27);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(px + 32, cy + 6, 11, 7);
-        ctx.fillStyle = '#f97316';
-        ctx.fillRect(px + 35, cy + 8, 5, 3);
-      } else if (unit.heroId === 'malakor') {
-        // --- HIGH REGENT MALAKOR: Towering Obsidian Dread Sovereign with Flaming Greatsword ---
-        ctx.fillStyle = '#581c87';
-        ctx.beginPath();
-        ctx.moveTo(px + 13, cy + 15);
-        ctx.lineTo(px + 5 + capeWave, cy + 38);
-        ctx.lineTo(px + 22, cy + 36);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#1e1b4b';
-        ctx.fillRect(px + 15, cy + 30, 6, 10);
-        ctx.fillRect(px + 26, cy + 30, 6, 10);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 13, cy + 15, 20, 16);
-        ctx.fillStyle = '#991b1b';
-        ctx.fillRect(px + 17, cy + 17, 12, 12);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 14, cy + 27, 18, 2);
-        ctx.fillStyle = '#312e81';
-        ctx.fillRect(px + 9, cy + 13, 6, 7);
-        ctx.fillRect(px + 31, cy + 13, 6, 7);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(px + 18, cy + 8, 10, 8);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(px + 20, cy + 11, 2, 2);
-        ctx.fillRect(px + 25, cy + 11, 2, 2);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 17, cy + 5, 12, 3);
-        ctx.fillRect(px + 17, cy + 2, 2, 3);
-        ctx.fillRect(px + 22, cy + 1, 2, 4);
-        ctx.fillRect(px + 27, cy + 2, 2, 3);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 32, cy + 20, 8, 2);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(px + 34, cy + 3, 4, 17);
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(px + 35, cy + 5, 2, 14);
-      } else {
-        // --- WARDEN GARRICK: Armored Ironhold Warlord with Horned Helm & Battle-Maul ---
-        ctx.fillStyle = colors.dark;
-        ctx.beginPath();
-        ctx.moveTo(px + 14, cy + 16);
-        ctx.lineTo(px + 7 + capeWave, cy + 36);
-        ctx.lineTo(px + 20, cy + 35);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(px + 15, cy + 31, 6, 9);
-        ctx.fillRect(px + 26, cy + 31, 6, 9);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 14, cy + 37, 7, 4);
-        ctx.fillRect(px + 26, cy + 37, 8, 4);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(px + 14, cy + 16, 19, 16);
-        ctx.fillStyle = colors.primary;
-        ctx.fillRect(px + 17, cy + 18, 13, 12);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 15, cy + 28, 17, 2);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(px + 10, cy + 15, 6, 6);
-        ctx.fillRect(px + 31, cy + 15, 6, 6);
+        fillRoundRect(ctx, px + 9.5, cy + 7.5, 4.2, 9, 1.4);
+        fillRoundRect(ctx, px + 32.3, cy + 7.5, 4.2, 9, 1.4);
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(px + 18, cy + 8, 11, 8);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 19, cy + 11, 9, 3);
-        ctx.fillStyle = '#f87171';
-        ctx.fillRect(px + 21, cy + 12, 2, 2);
-        ctx.fillRect(px + 25, cy + 12, 2, 2);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 14, cy + 7, 4, 3);
-        ctx.fillRect(px + 13, cy + 4, 3, 4);
-        ctx.fillRect(px + 29, cy + 7, 4, 3);
-        ctx.fillRect(px + 31, cy + 4, 3, 4);
+        fillRoundRect(ctx, px + 8.8, cy + 6.5, 5.6, 2.2, 0.8);
+        fillRoundRect(ctx, px + 31.6, cy + 6.5, 5.6, 2.2, 0.8);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+        ctx.beginPath();
+        ctx.arc(px + 11.5, cy + 4 + puff * 0.5, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + 34.5, cy + 3.5 - puff * 0.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Heavy armored exo-legs & iron greaves
+        ctx.fillStyle = '#451a03';
+        fillRoundRect(ctx, px + 13.5, cy + 30, 6.8, 9.5, 2.2);
+        fillRoundRect(ctx, px + 25.7, cy + 30, 6.8, 9.5, 2.2);
+        ctx.fillStyle = '#1c1917';
+        fillRoundRect(ctx, px + 12, cy + 37, 9, 3.8, 1.5);
+        fillRoundRect(ctx, px + 25, cy + 37, 9, 3.8, 1.5);
+
+        // Sculpted domed bronze breastplate & boiler pauldrons
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(px + 36, cy + 14, 3, 24);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(px + 31, cy + 6, 13, 9);
+        fillRoundRect(ctx, px + 11, cy + 14, 24, 18, 6);
+        ctx.fillStyle = '#b45309';
+        fillRoundRect(ctx, px + 13, cy + 15.5, 20, 14.5, 5);
+        ctx.fillStyle = '#d97706';
+        fillRoundRect(ctx, px + 14.5, cy + 16, 10, 5.5, 2.5);
+        // Rounded riveted shoulder domes
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.arc(px + 11.5, cy + 17.5, 4.5, 0, Math.PI * 2);
+        ctx.arc(px + 34.5, cy + 17.5, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing radial furnace core
+        const coreGlow = ctx.createRadialGradient(px + 23, cy + 23.5, 1, px + 23, cy + 23.5, 6.5);
+        coreGlow.addColorStop(0, '#fef08a');
+        coreGlow.addColorStop(0.5, '#f97316');
+        coreGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = coreGlow;
+        ctx.beginPath();
+        ctx.arc(px + 23, cy + 23.5, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(px + 23, cy + 23.5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Domed artificer helm & glowing cyan visor goggles
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.arc(px + 23, cy + 11.5, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        fillRoundRect(ctx, px + 18.8, cy + 10, 8.4, 3, 1.4);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px + 21, cy + 11.5, 1.3, 0, Math.PI * 2);
+        ctx.arc(px + 25, cy + 11.5, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Blazing Runic Forge-Hammer
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(px + 37.5, cy + 37);
+        ctx.lineTo(px + 37.5, cy + 9);
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        fillRoundRect(ctx, px + 31.5, cy + 5.5, 12, 7.2, 2);
+        ctx.fillStyle = '#f97316';
+        fillRoundRect(ctx, px + 34.5, cy + 7.5, 6, 3.2, 1.2);
+      } else if (unit.heroId === 'malakor') {
+        // --- HIGH REGENT MALAKOR: Sculpted Obsidian Dread Sovereign with Flaming Runeblade ---
+        drawFlowingCape(ctx, px + 16, cy + 15, -12, 23, capeWave, '#7e22ce', '#3b0764', '#ef4444');
+
+        // Obsidian greaves & armored boots
+        ctx.fillStyle = '#1e1b4b';
+        fillRoundRect(ctx, px + 15, cy + 29.5, 6, 10, 2);
+        fillRoundRect(ctx, px + 26, cy + 29.5, 6, 10, 2);
+        ctx.fillStyle = '#0f172a';
+        fillRoundRect(ctx, px + 14, cy + 37, 7.5, 3.5, 1.4);
+        fillRoundRect(ctx, px + 25.5, cy + 37, 7.5, 3.5, 1.4);
+
+        // Sculpted obsidian-and-crimson royal breastplate
+        ctx.fillStyle = '#0f172a';
+        fillRoundRect(ctx, px + 13, cy + 14.5, 20.5, 16.5, 5);
+        ctx.fillStyle = '#991b1b';
+        fillRoundRect(ctx, px + 16.5, cy + 16.5, 13.5, 12, 3.5);
+        ctx.fillStyle = '#dc2626';
+        fillRoundRect(ctx, px + 18, cy + 17.2, 6, 7.5, 2);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 36, cy + 4, 3, 2);
+        fillRoundRect(ctx, px + 14.5, cy + 27, 17.5, 2.2, 0.9);
+
+        // Spiked obsidian pauldrons
+        ctx.fillStyle = '#312e81';
+        ctx.beginPath();
+        ctx.moveTo(px + 8, cy + 13);
+        ctx.quadraticCurveTo(px + 11, cy + 11, px + 16, cy + 14.5);
+        ctx.lineTo(px + 14.5, cy + 20.5);
+        ctx.quadraticCurveTo(px + 9.5, cy + 19.5, px + 8, cy + 13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px + 38.5, cy + 13);
+        ctx.quadraticCurveTo(px + 35.5, cy + 11, px + 30.5, cy + 14.5);
+        ctx.lineTo(px + 32, cy + 20.5);
+        ctx.quadraticCurveTo(px + 37, cy + 19.5, px + 38.5, cy + 13);
+        ctx.closePath();
+        ctx.fill();
+
+        // Obsidian dread-helm, glowing crimson eyes & tall spiked imperial crown
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(px + 23.2, cy + 11.5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(px + 21.3, cy + 11.8, 1.15, 0, Math.PI * 2);
+        ctx.arc(px + 25.2, cy + 11.8, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(px + 17.5, cy + 8);
+        ctx.lineTo(px + 18.2, cy + 2.5);
+        ctx.lineTo(px + 20.6, cy + 6);
+        ctx.lineTo(px + 23.2, cy + 1.2);
+        ctx.lineTo(px + 25.8, cy + 6);
+        ctx.lineTo(px + 28.2, cy + 2.5);
+        ctx.lineTo(px + 28.9, cy + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Towering Flaming Crimson Runeblade
+        ctx.fillStyle = '#facc15';
+        fillRoundRect(ctx, px + 31.5, cy + 19.5, 8.5, 2.4, 1);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(px + 33.8, cy + 19.5);
+        ctx.lineTo(px + 35.8, cy + 1.8);
+        ctx.lineTo(px + 37.8, cy + 19.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(px + 34.8, cy + 19);
+        ctx.lineTo(px + 35.8, cy + 4);
+        ctx.lineTo(px + 36.8, cy + 19);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // --- WARDEN GARRICK: Sculpted Ironhold Warlord with Horned Greathelm & Battle-Maul ---
+        drawFlowingCape(ctx, px + 16, cy + 15.5, -10.5, 21, capeWave, '#991b1b', '#450a0a', '#cbd5e1');
+
+        // Heavy steel greaves & boots
+        ctx.fillStyle = '#334155';
+        fillRoundRect(ctx, px + 15, cy + 30.5, 6.2, 9.5, 2);
+        fillRoundRect(ctx, px + 25.8, cy + 30.5, 6.2, 9.5, 2);
+        ctx.fillStyle = '#0f172a';
+        fillRoundRect(ctx, px + 14, cy + 37, 7.6, 3.6, 1.4);
+        fillRoundRect(ctx, px + 25.4, cy + 37, 7.6, 3.6, 1.4);
+
+        // Broad fortress breastplate & beveled steel pauldrons
+        ctx.fillStyle = '#475569';
+        fillRoundRect(ctx, px + 13.5, cy + 15.5, 19.5, 16, 4.8);
         ctx.fillStyle = colors.primary;
-        ctx.fillRect(px + 33, cy + 15, 3, 4);
+        fillRoundRect(ctx, px + 16.8, cy + 17.5, 13, 11.5, 3);
+        ctx.fillStyle = '#facc15';
+        fillRoundRect(ctx, px + 15, cy + 27.5, 16.5, 2.2, 0.9);
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(px + 13, cy + 18, 4, 0, Math.PI * 2);
+        ctx.arc(px + 33.5, cy + 18, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(px + 12.2, cy + 17, 1.5, 0, Math.PI * 2);
+        ctx.arc(px + 32.7, cy + 17, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Curved golden war-horns + rounded steel greathelm + glowing crimson visor
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(px + 18.5, cy + 9.5);
+        ctx.quadraticCurveTo(px + 13, cy + 8.5, px + 12.5, cy + 3.8);
+        ctx.quadraticCurveTo(px + 15.8, cy + 6.8, px + 19.5, cy + 7.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px + 28, cy + 9.5);
+        ctx.quadraticCurveTo(px + 33.5, cy + 8.5, px + 34, cy + 3.8);
+        ctx.quadraticCurveTo(px + 30.7, cy + 6.8, px + 27, cy + 7.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(px + 23.2, cy + 11.5, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        fillRoundRect(ctx, px + 18.8, cy + 10.6, 8.8, 2.8, 1.2);
+        ctx.fillStyle = '#f87171';
+        ctx.beginPath();
+        ctx.arc(px + 21.4, cy + 12, 1, 0, Math.PI * 2);
+        ctx.arc(px + 25.1, cy + 12, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Massive sculpted Iron Battle-Maul
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(px + 37.5, cy + 38);
+        ctx.lineTo(px + 37.5, cy + 11);
+        ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        fillRoundRect(ctx, px + 31.2, cy + 5.8, 12.8, 8.2, 2.2);
+        ctx.fillStyle = '#cbd5e1';
+        fillRoundRect(ctx, px + 32.2, cy + 6.5, 10.8, 2.6, 1);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(px + 36, cy + 5.8);
+        ctx.lineTo(px + 37.6, cy + 2.8);
+        ctx.lineTo(px + 39.2, cy + 5.8);
+        ctx.closePath();
+        ctx.fill();
       }
       break;
     }
 
     case 'war_wagon': {
-      // Armored covered medieval transport wagon
+      // Sculpted armored covered medieval transport wagon
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 8, cy + 25, 32, 9);
-      ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 10, cy + 15, 28, 12);
+      fillRoundRect(ctx, px + 7.5, cy + 25, 33, 9.5, 2.5);
+      // Curved canvas canopy & realm side-panel
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(px + 12, cy + 12, 24, 5); // rounded canopy top
+      ctx.beginPath();
+      ctx.moveTo(px + 9.5, cy + 22);
+      ctx.quadraticCurveTo(px + 10.5, cy + 11, px + 24, cy + 11);
+      ctx.quadraticCurveTo(px + 37.5, cy + 11, px + 38.5, cy + 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = colors.primary;
+      fillRoundRect(ctx, px + 9.5, cy + 16.5, 29, 9.5, 2.5);
       ctx.fillStyle = colors.banner;
-      ctx.fillRect(px + 10, cy + 22, 28, 3);
-      // Spoked wheels
+      fillRoundRect(ctx, px + 9.5, cy + 22.2, 29, 2.6, 1);
+      // Spoked iron-rimmed wheels
       for (const wx of [14, 34]) {
         ctx.fillStyle = '#451a03';
         ctx.beginPath();
-        ctx.arc(px + wx, cy + 35, 5.5, 0, Math.PI * 2);
+        ctx.arc(px + wx, cy + 35, 5.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px + wx - 4, cy + 35);
+        ctx.lineTo(px + wx + 4, cy + 35);
+        ctx.moveTo(px + wx, cy + 31);
+        ctx.lineTo(px + wx, cy + 39);
         ctx.stroke();
       }
       break;
     }
 
     case 'trebuchet': {
-      // Towering wooden A-frame siege engine
+      // Heavy timber base beam
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 8, cy + 32, 32, 5);
+      fillRoundRect(ctx, px + 7.5, cy + 32, 33, 5.2, 1.8);
       // A-frame struts
       ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(px + 14, cy + 33);
-      ctx.lineTo(px + 24, cy + 14);
-      ctx.lineTo(px + 34, cy + 33);
+      ctx.moveTo(px + 13.5, cy + 33);
+      ctx.lineTo(px + 24, cy + 13.5);
+      ctx.lineTo(px + 34.5, cy + 33);
       ctx.stroke();
-      // Long throwing arm
+      // Long tapered throwing arm
       ctx.strokeStyle = '#b45309';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(px + 10, cy + 22);
       ctx.lineTo(px + 39, cy + 7);
       ctx.stroke();
-      // Heavy counterweight box (right/front)
+      ctx.lineCap = 'butt';
+      // Swinging armored counterweight basket
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 29, cy + 16, 9, 10);
+      fillRoundRect(ctx, px + 28.5, cy + 16, 9.5, 10.5, 2.4);
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(px + 31, cy + 18, 5, 6);
-      // Boulder in sling (left/back)
-      ctx.fillStyle = '#94a3b8';
+      fillRoundRect(ctx, px + 30.5, cy + 18, 5.5, 6.5, 1.5);
+      // Sling cord & shaded stone boulder
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.arc(px + 10, cy + 25, 4, 0, Math.PI * 2);
+      ctx.moveTo(px + 10, cy + 22);
+      ctx.lineTo(px + 10, cy + 26);
+      ctx.stroke();
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.arc(px + 10, cy + 26, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(px + 8.8, cy + 24.8, 1.7, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
 
     case 'pegasus_skiff': {
-      const flap = Math.round(Math.sin(timeMs / 140) * 4);
-      // White winged Pegasus
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 13, cy + 22, 20, 8);
-      ctx.fillRect(px + 30, cy + 15, 5, 9);
-      ctx.fillRect(px + 33, cy + 14, 6, 4);
-      // Flapping wings
-      ctx.fillStyle = '#e0f2fe';
+      const flap = Math.sin(timeMs / 150) * 4;
+      // Far feathered wing
+      ctx.fillStyle = '#bae6fd';
       ctx.beginPath();
-      ctx.moveTo(px + 16, cy + 22);
-      ctx.lineTo(px + 10, cy + 8 + flap);
-      ctx.lineTo(px + 26, cy + 18);
+      ctx.moveTo(px + 23, cy + 20);
+      ctx.quadraticCurveTo(px + 31, cy + 6 + flap * 0.7, px + 38, cy + 8 + flap);
+      ctx.quadraticCurveTo(px + 33, cy + 17 + flap * 0.4, px + 27, cy + 21);
+      ctx.closePath();
+      ctx.fill();
+      // Graceful winged Pegasus body, arched neck & tail
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(px + 12, cy + 24);
+      ctx.quadraticCurveTo(px + 5, cy + 25, px + 6.5, cy + 31);
+      ctx.quadraticCurveTo(px + 10, cy + 29, px + 13, cy + 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(px + 22, cy + 25.5, 10.5, 4.8, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 28, cy + 25);
+      ctx.quadraticCurveTo(px + 30, cy + 16, px + 34, cy + 13.5);
+      ctx.lineTo(px + 40.5, cy + 16.5);
+      ctx.quadraticCurveTo(px + 40.5, cy + 19, px + 38, cy + 19.5);
+      ctx.lineTo(px + 34, cy + 19);
+      ctx.lineTo(px + 32, cy + 26);
       ctx.closePath();
       ctx.fill();
       // Realm saddle harness
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 17, cy + 21, 11, 7);
+      fillRoundRect(ctx, px + 16.5, cy + 21, 11.5, 7.5, 2.2);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 19, cy + 23, 7, 3);
+      fillRoundRect(ctx, px + 18.5, cy + 23.2, 7.5, 3, 1);
+      // Foreground curved feathered wing
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(px + 19, cy + 23);
+      ctx.quadraticCurveTo(px + 9, cy + 13 + flap, px + 6.5, cy + 6 + flap);
+      ctx.quadraticCurveTo(px + 16, cy + 8 + flap * 0.7, px + 26, cy + 19.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.moveTo(px + 18, cy + 21);
+      ctx.quadraticCurveTo(px + 11, cy + 14 + flap * 0.85, px + 9, cy + 9 + flap);
+      ctx.quadraticCurveTo(px + 16, cy + 12 + flap * 0.6, px + 23, cy + 19);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'gryphon_riders': {
-      const flap = Math.round(Math.sin(timeMs / 130) * 4);
-      // Golden lion hindquarters + eagle chest
+      const flap = Math.sin(timeMs / 140) * 4;
+      // Sculpted golden gryphon body & snow-white eagle chest
       ctx.fillStyle = '#d97706';
-      ctx.fillRect(px + 11, cy + 23, 20, 8);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 27, cy + 17, 7, 10);
-      // Eagle beak
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 34, cy + 19, 5, 3);
-      // Sweeping wings
-      ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
-      ctx.moveTo(px + 16, cy + 23);
-      ctx.lineTo(px + 8, cy + 7 + flap);
-      ctx.lineTo(px + 28, cy + 18);
+      ctx.ellipse(px + 20, cy + 26.5, 10.5, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(px + 29.5, cy + 22, 5.2, 6.2, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px + 33, cy + 17.5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Hooked golden beak & eye
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(px + 35.8, cy + 16.5);
+      ctx.quadraticCurveTo(px + 41, cy + 17, px + 40, cy + 20.5);
+      ctx.lineTo(px + 35.8, cy + 19.2);
       ctx.closePath();
       ctx.fill();
-      // Armored rider + spear
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px + 34.2, cy + 17.2, 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      // Armored rider + sky-lance
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 18, cy + 14, 8, 9);
+      fillRoundRect(ctx, px + 17.5, cy + 14, 8.5, 9.5, 2.6);
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(px + 19, cy + 9, 6, 5);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 26, cy + 13, 12, 2);
+      ctx.beginPath();
+      ctx.arc(px + 22, cy + 11.2, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px + 24, cy + 16);
+      ctx.lineTo(px + 40, cy + 11.5);
+      ctx.stroke();
+      // Sweeping curved feathered wing
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.moveTo(px + 18, cy + 23.5);
+      ctx.quadraticCurveTo(px + 8, cy + 13 + flap, px + 6, cy + 6 + flap);
+      ctx.quadraticCurveTo(px + 16, cy + 9 + flap * 0.7, px + 26, cy + 19.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(px + 17, cy + 21);
+      ctx.quadraticCurveTo(px + 10.5, cy + 14.5 + flap * 0.85, px + 8.5, cy + 9 + flap);
+      ctx.quadraticCurveTo(px + 15.5, cy + 12 + flap * 0.6, px + 23, cy + 19);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'wind_drakes': {
-      const flap = Math.round(Math.sin(timeMs / 110) * 4);
-      // Sleek aerial interceptor drake
-      ctx.fillStyle = '#0ea5e9';
-      ctx.fillRect(px + 10, cy + 22, 24, 6);
-      ctx.fillRect(px + 32, cy + 17, 8, 6);
-      // Swept interceptor wings
-      ctx.fillStyle = colors.primary;
+      const flap = Math.sin(timeMs / 120) * 4;
+      // Sleek streamlined aerial interceptor drake
+      ctx.fillStyle = '#0284c7';
       ctx.beginPath();
-      ctx.moveTo(px + 14, cy + 22);
-      ctx.lineTo(px + 6, cy + 6 + flap);
-      ctx.lineTo(px + 28, cy + 19);
+      ctx.ellipse(px + 21, cy + 24.5, 12.5, 3.8, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      // Tail fin
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(px + 9, cy + 24.5);
+      ctx.lineTo(px + 3.5, cy + 21.5);
+      ctx.lineTo(px + 5.5, cy + 27.5);
+      ctx.closePath();
+      ctx.fill();
+      // Streamlined crested head & glowing eye
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.moveTo(px + 30, cy + 24);
+      ctx.quadraticCurveTo(px + 33, cy + 17, px + 41.5, cy + 18.5);
+      ctx.quadraticCurveTo(px + 41, cy + 23, px + 32.5, cy + 26);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(px + 35, cy + 18, 3, 2); // eye
-      ctx.fillRect(px + 6, cy + 24, 6, 3); // tail fin
+      ctx.beginPath();
+      ctx.arc(px + 37, cy + 19.5, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Swept interceptor wings with lighter edge
+      ctx.fillStyle = colors.primary;
+      ctx.beginPath();
+      ctx.moveTo(px + 16, cy + 23);
+      ctx.quadraticCurveTo(px + 7, cy + 12 + flap, px + 4.5, cy + 5 + flap);
+      ctx.quadraticCurveTo(px + 17, cy + 9 + flap * 0.7, px + 29, cy + 20.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = colors.light;
+      ctx.beginPath();
+      ctx.moveTo(px + 16, cy + 21);
+      ctx.quadraticCurveTo(px + 10, cy + 13 + flap * 0.85, px + 8, cy + 8.5 + flap);
+      ctx.quadraticCurveTo(px + 17, cy + 12 + flap * 0.6, px + 26, cy + 19.8);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'dragon': {
-      const flap = Math.round(Math.sin(timeMs / 160) * 4);
-      // Massive winged wyrm
+      const flap = Math.sin(timeMs / 170) * 4.2;
+      // Far dark bat-wing behind body
       ctx.fillStyle = colors.dark;
       ctx.beginPath();
-      ctx.moveTo(px + 12, cy + 24);
-      ctx.lineTo(px + 5, cy + 5 + flap);
-      ctx.lineTo(px + 24, cy + 12 + flap);
-      ctx.lineTo(px + 28, cy + 22);
+      ctx.moveTo(px + 22, cy + 22);
+      ctx.quadraticCurveTo(px + 28, cy + 6 + flap * 0.7, px + 36, cy + 7 + flap);
+      ctx.quadraticCurveTo(px + 32, cy + 15 + flap * 0.4, px + 26, cy + 22);
       ctx.closePath();
       ctx.fill();
-      // Scaly body & curled tail
+      // Coiled tail + muscular scaled wyrm torso
+      ctx.strokeStyle = colors.dark;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px + 13, cy + 27);
+      ctx.quadraticCurveTo(px + 4, cy + 29, px + 6.5, cy + 35);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 12, cy + 23, 21, 10);
-      ctx.fillRect(px + 5, cy + 27, 8, 4);
-      // Long neck & horned dragon head
-      ctx.fillRect(px + 30, cy + 14, 6, 12);
-      ctx.fillRect(px + 33, cy + 12, 9, 7);
+      ctx.beginPath();
+      ctx.ellipse(px + 22, cy + 27, 11.5, 5.5, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      // Armored belly plates
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.ellipse(px + 22.5, cy + 30.2, 8.5, 2.2, 0, 0, Math.PI);
+      ctx.fill();
+      // Curved serpentine neck & horned dragon head
+      ctx.fillStyle = colors.primary;
+      ctx.beginPath();
+      ctx.moveTo(px + 29, cy + 26);
+      ctx.quadraticCurveTo(px + 30, cy + 15, px + 34, cy + 12.5);
+      ctx.lineTo(px + 42.5, cy + 14.5);
+      ctx.quadraticCurveTo(px + 43, cy + 19, px + 38.5, cy + 19.5);
+      ctx.lineTo(px + 35, cy + 19);
+      ctx.quadraticCurveTo(px + 35, cy + 24, px + 33, cy + 27.5);
+      ctx.closePath();
+      ctx.fill();
+      // Swept golden horns & glowing eye
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 31, cy + 9, 3, 4); // horn
-      ctx.fillRect(px + 38, cy + 14, 2, 2); // glowing eye
-      // Flickering flame ember at snout
+      ctx.beginPath();
+      ctx.moveTo(px + 33.5, cy + 13);
+      ctx.lineTo(px + 29.5, cy + 7.5);
+      ctx.lineTo(px + 35.8, cy + 12.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px + 38.5, cy + 15.2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Flickering flame breath at snout
       ctx.fillStyle = stride ? '#facc15' : '#fb923c';
-      ctx.fillRect(px + 42, cy + 15 - stride, 4 + stride, 3);
+      ctx.beginPath();
+      ctx.ellipse(px + 44, cy + 16.5, 3 + stride * 0.8, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Sweeping foreground bat-wing with scalloped membrane
+      ctx.fillStyle = colors.dark;
+      ctx.beginPath();
+      ctx.moveTo(px + 18, cy + 24);
+      ctx.quadraticCurveTo(px + 7, cy + 11 + flap, px + 4, cy + 4 + flap);
+      ctx.quadraticCurveTo(px + 16, cy + 6 + flap * 0.7, px + 27, cy + 19.5);
+      ctx.quadraticCurveTo(px + 20, cy + 18 + flap * 0.3, px + 18, cy + 24);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'longship': {
-      // Viking transport longship with shields
+      // Sculpted curved Viking transport hull with dragon prow
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 8, cy + 26, 32, 9);
-      ctx.fillRect(px + 37, cy + 18, 4, 11); // dragon prow
+      ctx.beginPath();
+      ctx.moveTo(px + 6, cy + 27);
+      ctx.quadraticCurveTo(px + 24, cy + 30, px + 40, cy + 25.5);
+      ctx.quadraticCurveTo(px + 37, cy + 35.5, px + 24, cy + 36);
+      ctx.quadraticCurveTo(px + 10, cy + 35.5, px + 6, cy + 27);
+      ctx.closePath();
+      ctx.fill();
+      // Swept dragon figurehead prow
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.moveTo(px + 37, cy + 27);
+      ctx.quadraticCurveTo(px + 41, cy + 21, px + 42.5, cy + 16.5);
+      ctx.lineTo(px + 39.5, cy + 18);
+      ctx.quadraticCurveTo(px + 37.5, cy + 22, px + 35, cy + 27);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 39, cy + 16, 4, 4);
-      // Row of round realm shields
-      for (const sx of [13, 20, 27, 33]) {
+      ctx.beginPath();
+      ctx.arc(px + 41.5, cy + 17.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Row of round realm shields with golden bosses
+      for (const sx of [13, 20, 27, 33.5]) {
         ctx.fillStyle = colors.primary;
         ctx.beginPath();
-        ctx.arc(px + sx, cy + 28, 3, 0, Math.PI * 2);
+        ctx.arc(px + sx, cy + 29.2, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = colors.banner;
+        ctx.beginPath();
+        ctx.arc(px + sx, cy + 29.2, 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Mast & compact sail
+      // Mast & gently billowing sail
       ctx.fillStyle = '#451a03';
-      ctx.fillRect(px + 22, cy + 11, 2, 16);
+      fillRoundRect(ctx, px + 22, cy + 10.5, 2.2, 17, 0.8);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 16, cy + 13, 14, 8);
+      ctx.beginPath();
+      ctx.moveTo(px + 15.5, cy + 12.5);
+      ctx.quadraticCurveTo(px + 23, cy + 11.5, px + 30.5, cy + 12.5);
+      ctx.quadraticCurveTo(px + 32.5, cy + 17, px + 30.5, cy + 21.5);
+      ctx.quadraticCurveTo(px + 23, cy + 20.5, px + 15.5, cy + 21.5);
+      ctx.quadraticCurveTo(px + 17.5, cy + 17, px + 15.5, cy + 12.5);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'war_galley': {
-      // Sleek oared warship with bronze ram & realm sail
+      // Sleek curved oared warship hull with bronze ram
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 7, cy + 27, 31, 8);
+      ctx.beginPath();
+      ctx.moveTo(px + 6.5, cy + 27.5);
+      ctx.quadraticCurveTo(px + 23, cy + 29, px + 39, cy + 27.5);
+      ctx.quadraticCurveTo(px + 36, cy + 35.5, px + 22.5, cy + 35.8);
+      ctx.quadraticCurveTo(px + 9.5, cy + 35.5, px + 6.5, cy + 27.5);
+      ctx.closePath();
+      ctx.fill();
+      // Bronze beak ram
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 38, cy + 30, 6, 3); // bronze ram
+      ctx.beginPath();
+      ctx.moveTo(px + 37.5, cy + 29.5);
+      ctx.lineTo(px + 45, cy + 31.5);
+      ctx.lineTo(px + 36.5, cy + 33.5);
+      ctx.closePath();
+      ctx.fill();
       // Sweeping oars (2-frame rowing stroke)
       ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       const oarSweep = stride ? -2 : 2;
       for (const ox of [12, 18, 24, 30]) {
         ctx.beginPath();
@@ -2072,264 +3212,601 @@ function drawUnit(
         ctx.lineTo(px + ox - 3 + oarSweep, cy + 40);
         ctx.stroke();
       }
-      // Subtle animated sea-foam wake
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.7)';
-      ctx.fillRect(px + 8 + stride * 2, cy + 36, 12, 2);
-      ctx.fillRect(px + 25 - stride * 2, cy + 36, 11, 2);
-      // Tall billowing square sail
+      // Animated sea-foam wake
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+      fillRoundRect(ctx, px + 8 + stride * 2, cy + 36.2, 12, 2.2, 1);
+      fillRoundRect(ctx, px + 25 - stride * 2, cy + 36.2, 11, 2.2, 1);
+      // Tall billowing realm square sail
       ctx.fillStyle = '#451a03';
-      ctx.fillRect(px + 22, cy + 7, 2, 21);
+      fillRoundRect(ctx, px + 22, cy + 6.5, 2.2, 21.5, 0.8);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 13, cy + 9, 18, 14);
+      ctx.beginPath();
+      ctx.moveTo(px + 13, cy + 8.5);
+      ctx.quadraticCurveTo(px + 23, cy + 7.5, px + 32, cy + 8.5);
+      ctx.quadraticCurveTo(px + 34.5, cy + 15.5, px + 32, cy + 23);
+      ctx.quadraticCurveTo(px + 23, cy + 21.5, px + 13, cy + 23);
+      ctx.quadraticCurveTo(px + 15.5, cy + 15.5, px + 13, cy + 8.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 13, cy + 14, 18, 4);
+      fillRoundRect(ctx, px + 14.5, cy + 14, 17, 4, 1.2);
       break;
     }
 
     case 'galleon': {
-      // Grand multi-masted dreadnought flagship
+      // Grand multi-masted dreadnought flagship with curved hull & stern castle
       ctx.fillStyle = '#451a03';
-      ctx.fillRect(px + 6, cy + 25, 36, 12);
+      ctx.beginPath();
+      ctx.moveTo(px + 5.5, cy + 25);
+      ctx.lineTo(px + 42.5, cy + 25.5);
+      ctx.quadraticCurveTo(px + 39.5, cy + 37, px + 24, cy + 37.5);
+      ctx.quadraticCurveTo(px + 8.5, cy + 37, px + 5.5, cy + 25);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(px + 6, cy + 20, 12, 8); // stern castle
-      // Cannon ports
+      fillRoundRect(ctx, px + 5.5, cy + 19.5, 12.5, 8, 2);
+      // Golden cannon ports
       ctx.fillStyle = '#facc15';
       for (const cx of [14, 21, 28, 35]) {
-        ctx.fillRect(px + cx, cy + 30, 3, 3);
+        ctx.beginPath();
+        ctx.arc(px + cx, cy + 31.2, 1.7, 0, Math.PI * 2);
+        ctx.fill();
       }
-      // Twin masts & sails
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 14, cy + 8, 11, 14);
-      ctx.fillRect(px + 27, cy + 6, 12, 16);
-      ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 14, cy + 13, 11, 3);
-      ctx.fillRect(px + 27, cy + 12, 12, 4);
+      // Twin masts & billowing sails with realm stripes
+      const drawSail = (sx: number, sy: number, sw: number, sh: number) => {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(sx + sw / 2, sy - 1.2, sx + sw, sy);
+        ctx.quadraticCurveTo(sx + sw + 2.5, sy + sh / 2, sx + sw, sy + sh);
+        ctx.quadraticCurveTo(sx + sw / 2, sy + sh - 1.2, sx, sy + sh);
+        ctx.quadraticCurveTo(sx + 2, sy + sh / 2, sx, sy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = colors.primary;
+        fillRoundRect(ctx, sx + 1, sy + sh * 0.36, sw - 0.5, 3.6, 1);
+      };
+      drawSail(px + 13.5, cy + 8, 11, 14);
+      drawSail(px + 26.5, cy + 6, 12.5, 16);
       break;
     }
 
     case 'sun_cleric': {
       const auraGlow = 0.6 + Math.sin(timeMs / 200) * 0.35;
-      // White-and-gold solar priestess robes (2-frame stride)
+      // White-and-gold draped solar priestess robes (2-frame stride)
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
-      ctx.moveTo(px + 17, cy + 18);
-      ctx.lineTo(px + 30, cy + 18);
-      ctx.lineTo(px + 33, cy + 39 - stride);
-      ctx.lineTo(px + 14, cy + 39);
+      ctx.moveTo(px + 16.5, cy + 17.5);
+      ctx.lineTo(px + 29.5, cy + 17.5);
+      ctx.quadraticCurveTo(px + 32.5, cy + 28, px + 33.5, cy + 39 - stride);
+      ctx.quadraticCurveTo(px + 23, cy + 41, px + 13, cy + 39);
+      ctx.quadraticCurveTo(px + 14, cy + 28, px + 16.5, cy + 17.5);
       ctx.closePath();
       ctx.fill();
-      // Realm stole & golden sash
+      // Realm stole & golden hem
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 20, cy + 19, 7, 18);
+      fillRoundRect(ctx, px + 19.5, cy + 18.5, 7, 18.5, 2.2);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 16, cy + 35, 15, 2);
-      ctx.fillRect(px + 22, cy + 21, 3, 10);
-      // Hood, face & golden halo circlet
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(px + 17, cy + 9, 13, 9);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(px + 20, cy + 12, 8, 6);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(px + 22, cy + 14, 2, 2);
-      ctx.fillRect(px + 26, cy + 14, 2, 2);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 19, cy + 7, 9, 2);
-      // Radiant Sun-Staff
-      ctx.fillStyle = '#ca8a04';
-      ctx.fillRect(px + 34, cy + 13, 3, 25);
-      ctx.fillStyle = `rgba(250, 204, 21, ${auraGlow * 0.55})`;
+      fillRoundRect(ctx, px + 21.6, cy + 20, 2.8, 11.5, 1);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(px + 35, cy + 10, 7, 0, Math.PI * 2);
+      ctx.moveTo(px + 15, cy + 37.2);
+      ctx.quadraticCurveTo(px + 23, cy + 39, px + 31, cy + 37.2);
+      ctx.stroke();
+      // Sculpted draped hood, clean jawline & golden halo circlet
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(px + 23, cy + 13, 6, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.lineTo(px + 28, cy + 18.5);
+      ctx.lineTo(px + 18, cy + 18.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(px + 23, cy + 13.5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px + 21.7, cy + 13.6, 0.85, 0, Math.PI * 2);
+      ctx.arc(px + 24.5, cy + 13.6, 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(px + 23, cy + 6.8, 5.2, 1.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Radiant Sun-Staff
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(px + 35, cy + 38);
+      ctx.lineTo(px + 35.5, cy + 13);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(250, 204, 21, ${(auraGlow * 0.55).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(px + 35.5, cy + 10, 7.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(px + 35, cy + 10, 4, 0, Math.PI * 2);
+      ctx.arc(px + 35.5, cy + 10, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px + 34.5, cy + 8.8, 1.2, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
 
     case 'sea_serpent': {
-      // Coiled emerald-azure sea-dragon cresting the waves
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
-      ctx.fillRect(px + 7 + stride * 2, cy + 35, 32, 3);
-      // Rear & mid coils
+      // Animated surf cresting around the emerald-azure sea-dragon
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.75)';
+      fillRoundRect(ctx, px + 6.5 + stride * 2, cy + 34.5, 33, 3.2, 1.5);
+      // Rear & mid sinuous coils
       ctx.fillStyle = colors.dark;
       ctx.beginPath();
-      ctx.arc(px + 14, cy + 31, 6, Math.PI, 0);
-      ctx.arc(px + 25, cy + 31, 7, Math.PI, 0);
+      ctx.arc(px + 13.5, cy + 34, 6.5, Math.PI, 0);
+      ctx.arc(px + 24.5, cy + 34, 7.5, Math.PI, 0);
       ctx.fill();
       ctx.fillStyle = '#0d9488';
       ctx.beginPath();
-      ctx.arc(px + 14, cy + 32, 5, Math.PI, 0);
-      ctx.arc(px + 25, cy + 32, 6, Math.PI, 0);
+      ctx.arc(px + 13.5, cy + 34.5, 5.2, Math.PI, 0);
+      ctx.arc(px + 24.5, cy + 34.5, 6.2, Math.PI, 0);
       ctx.fill();
-      // Rising neck & horned serpent head
+      // Sweeping S-curved neck & horned serpent head
       ctx.fillStyle = '#14b8a6';
-      ctx.fillRect(px + 29, cy + 16, 7, 19);
-      ctx.fillRect(px + 32, cy + 12, 10, 8);
-      // Realm dorsal fin ridge
+      ctx.beginPath();
+      ctx.moveTo(px + 28, cy + 35);
+      ctx.quadraticCurveTo(px + 27.5, cy + 18, px + 33, cy + 12.5);
+      ctx.lineTo(px + 42.5, cy + 14.5);
+      ctx.quadraticCurveTo(px + 43, cy + 19.5, px + 38, cy + 20);
+      ctx.lineTo(px + 35, cy + 19.5);
+      ctx.quadraticCurveTo(px + 35.5, cy + 27, px + 35.5, cy + 35);
+      ctx.closePath();
+      ctx.fill();
+      // Finned realm dorsal crest
       ctx.fillStyle = colors.primary;
-      ctx.fillRect(px + 26, cy + 15, 4, 10);
-      ctx.fillRect(px + 12, cy + 23, 4, 4);
-      ctx.fillRect(px + 23, cy + 22, 4, 4);
-      // Glowing golden eye & fangs
+      ctx.beginPath();
+      ctx.moveTo(px + 30.5, cy + 14);
+      ctx.lineTo(px + 24.5, cy + 15.5);
+      ctx.lineTo(px + 28.5, cy + 24.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 11.5, cy + 27.5);
+      ctx.lineTo(px + 13.5, cy + 22.5);
+      ctx.lineTo(px + 15.5, cy + 27.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 22.5, cy + 26.5);
+      ctx.lineTo(px + 24.5, cy + 21.5);
+      ctx.lineTo(px + 26.5, cy + 26.5);
+      ctx.closePath();
+      ctx.fill();
+      // Glowing golden eye & sharp fang
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 37, cy + 14, 3, 2);
+      ctx.beginPath();
+      ctx.arc(px + 38, cy + 15.2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(px + 39, cy + 19, 2, 3);
+      ctx.beginPath();
+      ctx.moveTo(px + 38.5, cy + 19.5);
+      ctx.lineTo(px + 40, cy + 23);
+      ctx.lineTo(px + 41.2, cy + 19.5);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'hero_gryphon': {
-      const flap = Math.round(Math.sin(timeMs / 130) * 4);
-      // --- PERCY: Royal Gryphon Lord with Layered Feathered Wings & Sky-Halberd ---
-      // Golden lion hindquarters & tufted tail
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(px + 6, cy + 25, 5, 3);
+      const flap = Math.sin(timeMs / 150) * 4;
+      const tailWave = Math.sin(timeMs / 220) * 1.6;
+      // --- PERCY: Sky-Gryphon Lord on Sculpted Golden Gryphon with Layered Feathered Wings ---
+      // Curved lion tail with golden tuft
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(px + 11, cy + 26);
+      ctx.quadraticCurveTo(px + 4, cy + 22 + tailWave, px + 6, cy + 31);
+      ctx.stroke();
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(px + 6, cy + 31.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Far wing (soft sky-shaded silhouette behind rider)
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.moveTo(px + 25, cy + 19);
+      ctx.quadraticCurveTo(px + 34, cy + 4 + flap * 0.7, px + 42, cy + 6 + flap);
+      ctx.quadraticCurveTo(px + 36, cy + 16 + flap * 0.4, px + 29, cy + 21);
+      ctx.closePath();
+      ctx.fill();
+
+      // Muscular golden lion body & tapered legs + eagle talons
       ctx.fillStyle = '#d97706';
-      ctx.fillRect(px + 10, cy + 22, 22, 9);
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(px + 12, cy + 31, 4, 6);
-      ctx.fillRect(px + 26, cy + 31, 4, 6);
+      ctx.beginPath();
+      ctx.ellipse(px + 21, cy + 26.5, 11.5, 5.2, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.ellipse(px + 20, cy + 29, 9.5, 2.5, 0, 0, Math.PI);
+      ctx.fill();
+
+      // Hind & fore legs + golden talons
+      ctx.fillStyle = '#b45309';
+      fillRoundRect(ctx, px + 11.5, cy + 29.5, 3.8, 7.5, 1.4);
+      ctx.fillStyle = '#d97706';
+      fillRoundRect(ctx, px + 26.5, cy + 29, 3.8, 7.5, 1.4);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 11, cy + 36, 5, 2); // golden talons
-      ctx.fillRect(px + 26, cy + 36, 5, 2);
-      // Snow-white eagle chest, neck & hooked golden beak
+      fillRoundRect(ctx, px + 10.5, cy + 36, 5.5, 2.3, 0.9);
+      fillRoundRect(ctx, px + 26, cy + 35.5, 5.5, 2.3, 0.9);
+
+      // Snow-white feathered eagle breast, curved neck & hooked golden beak
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(px + 26, cy + 15, 10, 13);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 36, cy + 17, 6, 3);
-      ctx.fillRect(px + 40, cy + 19, 2, 2);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(px + 33, cy + 17, 2, 2); // sharp eagle eye
-      // Majestic animated feathered wings (white + sky-blue + gold tips)
+      ctx.beginPath();
+      ctx.ellipse(px + 31, cy + 22, 5.8, 7.2, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px + 34.5, cy + 16.5, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      // Eagle crest feathers
       ctx.fillStyle = '#e0f2fe';
       ctx.beginPath();
-      ctx.moveTo(px + 14, cy + 22);
-      ctx.lineTo(px + 4, cy + 3 + flap);
-      ctx.lineTo(px + 28, cy + 16);
+      ctx.moveTo(px + 32, cy + 13.2);
+      ctx.lineTo(px + 28.5, cy + 10.8);
+      ctx.lineTo(px + 33.5, cy + 12.6);
+      ctx.closePath();
+      ctx.fill();
+      // Hooked golden eagle beak & fierce eye
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(px + 37.5, cy + 15.2);
+      ctx.quadraticCurveTo(px + 43.5, cy + 16, px + 42.5, cy + 20.5);
+      ctx.quadraticCurveTo(px + 40.5, cy + 18.8, px + 37.5, cy + 18.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px + 35.8, cy + 16, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Percy's sky-captain scarf, sculpted sky-blue & gold armor, honey-blonde ponytail
+      drawFlowingCape(ctx, px + 18, cy + 13.5, -10, 6.5, tailWave, '#0ea5e9', '#0369a1', '#e0f2fe');
+      ctx.fillStyle = '#0284c7';
+      fillRoundRect(ctx, px + 17, cy + 13, 9.5, 10, 3);
+      ctx.fillStyle = '#38bdf8';
+      fillRoundRect(ctx, px + 18, cy + 13.5, 6, 5.5, 2);
+      ctx.fillStyle = '#facc15';
+      fillRoundRect(ctx, px + 17.5, cy + 19.5, 8.5, 1.8, 0.7);
+
+      // Percy's rounded head, warm dirty-blonde/honey-brown ponytail & winged headband
+      ctx.fillStyle = '#c28b42';
+      ctx.beginPath();
+      ctx.moveTo(px + 18.5, cy + 8);
+      ctx.quadraticCurveTo(px + 12.5, cy + 7 + tailWave * 0.5, px + 11.5, cy + 12.5);
+      ctx.quadraticCurveTo(px + 16, cy + 12, px + 19, cy + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(px + 22, cy + 9.8, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px + 23.8, cy + 9.8, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c28b42';
+      ctx.beginPath();
+      ctx.arc(px + 21.5, cy + 8.4, 3.9, Math.PI * 0.85, Math.PI * 2.05);
+      ctx.fill();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(px + 21.8, cy + 8.8, 3.6, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+
+      // Majestic foreground layered feathered wing (white + sky-blue + golden tips)
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(px + 19, cy + 23);
+      ctx.quadraticCurveTo(px + 6, cy + 12 + flap, px + 3, cy + 4 + flap);
+      ctx.quadraticCurveTo(px + 14, cy + 6 + flap * 0.7, px + 26, cy + 19);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(px + 8, cy + 10 + flap, 12, 3);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 6, cy + 5 + flap, 7, 3);
-      // Percy's sky-captain armor, face, dirty-blonde/honey-brown hair & winged headband
-      ctx.fillStyle = '#0284c7';
-      ctx.fillRect(px + 17, cy + 14, 9, 9);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px + 17, cy + 19, 9, 2);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(px + 19, cy + 8, 7, 6);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(px + 23, cy + 10, 2, 2);
-      ctx.fillStyle = '#c28b42'; // warm dirty-blonde / honey-brown hair
-      ctx.fillRect(px + 16, cy + 6, 10, 3);
-      ctx.fillRect(px + 16, cy + 8, 3, 6);
-      ctx.fillStyle = '#e0f2fe'; // winged sky-captain band
-      ctx.fillRect(px + 17, cy + 6, 8, 2);
-      // Gleaming sky-halberd raised diagonally
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(px + 24, cy + 19);
-      ctx.lineTo(px + 41, cy + 4);
+      ctx.moveTo(px + 17, cy + 20);
+      ctx.quadraticCurveTo(px + 9, cy + 13 + flap * 0.85, px + 6.5, cy + 7.5 + flap);
+      ctx.quadraticCurveTo(px + 14, cy + 10 + flap * 0.6, px + 23, cy + 18.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(px + 7.5, cy + 8.5 + flap);
+      ctx.lineTo(px + 3, cy + 4 + flap);
+      ctx.lineTo(px + 10, cy + 6.5 + flap * 0.85);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gleaming tapered Sky-Halberd raised diagonally
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(px + 22, cy + 20);
+      ctx.lineTo(px + 40, cy + 4);
       ctx.stroke();
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(px + 38, cy + 2, 5, 5);
+      ctx.beginPath();
+      ctx.moveTo(px + 37, cy + 3);
+      ctx.lineTo(px + 43.5, cy + 1.5);
+      ctx.lineTo(px + 41, cy + 8);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'hero_stormmage': {
       const orbPulse = 0.7 + Math.sin(timeMs / 180) * 0.3;
-      const hover = Math.round(Math.sin(timeMs / 240) * 2);
+      const hover = Math.sin(timeMs / 240) * 2.2;
+      const robeWave = Math.sin(timeMs / 210) * 1.5;
       if (unit.heroId === 'mona') {
-        // --- MONA: Sun-Arcane Archmage with Floating Sun-Orb Staff & Orbiting Rune ---
+        // --- MONA: Sun-Arcane Archmage with Draped Violet-Gold Robes & Radiant Sun-Staff ---
         const my = cy + hover;
-        // Flowing royal-indigo & gold archmage robes
+        // Flowing royal-violet outer mantle
+        drawFlowingCape(ctx, px + 18, my + 16, -10, 19, robeWave, '#4338ca', '#1e1b4b', '#facc15');
+
+        // Graceful flared archmage gown
         ctx.fillStyle = '#312e81';
         ctx.beginPath();
-        ctx.moveTo(px + 15, my + 18);
-        ctx.lineTo(px + 31, my + 18);
-        ctx.lineTo(px + 35, my + 39);
-        ctx.lineTo(px + 11, my + 39);
+        ctx.moveTo(px + 16.5, my + 17);
+        ctx.lineTo(px + 29.5, my + 17);
+        ctx.quadraticCurveTo(px + 33, my + 28, px + 34.5, my + 39);
+        ctx.quadraticCurveTo(px + 23, my + 41.5, px + 11.5, my + 39);
+        ctx.quadraticCurveTo(px + 13.5, my + 28, px + 16.5, my + 17);
         ctx.closePath();
         ctx.fill();
+
+        // Highlighted center tunic & gold arcane stole
         ctx.fillStyle = '#4f46e5';
-        ctx.fillRect(px + 18, my + 19, 10, 18);
+        fillRoundRect(ctx, px + 18.5, my + 18, 9, 19, 3);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 14, my + 36, 18, 2);
-        ctx.fillRect(px + 21, my + 22, 4, 10); // gold arcane stole
-        // Mona's face, expressive eyes, rich brown hair & golden crescent circlet
-        ctx.fillStyle = '#fde68a';
-        ctx.fillRect(px + 19, my + 11, 8, 6);
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px + 21, my + 13, 2, 2);
-        ctx.fillRect(px + 25, my + 13, 2, 2);
-        ctx.fillStyle = '#5c3317'; // rich brown hair
-        ctx.fillRect(px + 16, my + 7, 14, 5);
-        ctx.fillRect(px + 15, my + 10, 4, 8);
-        ctx.fillRect(px + 27, my + 10, 4, 8);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 19, my + 6, 8, 2);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(px + 22, my + 5, 2, 2);
-        // Golden Sun-Arcane Staff + radiant floating sun-orb
-        ctx.fillStyle = '#ca8a04';
-        ctx.fillRect(px + 35, my + 12, 3, 25);
-        ctx.fillStyle = `rgba(250, 204, 21, ${orbPulse * 0.55})`;
+        fillRoundRect(ctx, px + 21.3, my + 19, 3.4, 14, 1.2);
+        // Gold hem filigree
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(px + 36, my + 9, 8, 0, Math.PI * 2);
+        ctx.moveTo(px + 13, my + 37.5);
+        ctx.quadraticCurveTo(px + 23, my + 40, px + 33, my + 37.5);
+        ctx.stroke();
+
+        // Mona's flowing rich brown hair (side locks framing her shoulders — clean chin & golden collar!)
+        ctx.fillStyle = '#5c3317';
+        // Left & right flowing hair locks behind shoulders
+        ctx.beginPath();
+        ctx.moveTo(px + 17.5, my + 8.5);
+        ctx.quadraticCurveTo(px + 14.2, my + 14, px + 15.2, my + 20.5);
+        ctx.quadraticCurveTo(px + 18.2, my + 19.5, px + 19.2, my + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px + 28.5, my + 8.5);
+        ctx.quadraticCurveTo(px + 31.8, my + 14, px + 30.8, my + 20.5);
+        ctx.quadraticCurveTo(px + 27.8, my + 19.5, px + 26.8, my + 14);
+        ctx.closePath();
+        ctx.fill();
+        // Rounded shoulder mantle & crisp golden collar under chin
+        ctx.fillStyle = '#6366f1';
+        fillRoundRect(ctx, px + 15, my + 16.5, 16, 4.2, 2);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(px + 19.5, my + 16.5);
+        ctx.lineTo(px + 23, my + 19.5);
+        ctx.lineTo(px + 26.5, my + 16.5);
+        ctx.closePath();
+        ctx.fill();
+        // Clean neck & rounded face
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(px + 21.5, my + 15, 3, 2.2);
+        ctx.beginPath();
+        ctx.arc(px + 23, my + 12, 4.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(px + 21.6, my + 12.1, 0.9, 0, Math.PI * 2);
+        ctx.arc(px + 24.6, my + 12.1, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        // Rich brown hair crown + parted bangs
+        ctx.fillStyle = '#5c3317';
+        ctx.beginPath();
+        ctx.arc(px + 23, my + 10.2, 4.6, Math.PI * 0.92, Math.PI * 2.08);
+        ctx.fill();
+        // Golden crescent circlet + sapphire jewel
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px + 23, my + 9.2, 4.1, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px + 23, my + 5.6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ornate Golden Sun-Staff + glowing solar orb + orbiting arcane rune
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(px + 35.5, my + 38);
+        ctx.lineTo(px + 36.5, my + 12);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(250, 204, 21, ${(orbPulse * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px + 36.5, my + 9, 8.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#fef08a';
         ctx.beginPath();
-        ctx.arc(px + 36, my + 9, 4, 0, Math.PI * 2);
+        ctx.arc(px + 36.5, my + 9, 4.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px + 35.5, my + 7.8, 1.4, 0, Math.PI * 2);
         ctx.fill();
         // Orbiting cyan arcane mote
-        const rx = px + 36 + Math.cos(timeMs / 260) * 7;
+        const rx = px + 36.5 + Math.cos(timeMs / 260) * 7.5;
         const ry = my + 9 + Math.sin(timeMs / 260) * 4;
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(rx - 1, ry - 1, 3, 3);
-      } else {
-        // --- ADMIRAL VESPERA: Storm Archmage with Sea-Crown & Lightning Trident-Staff ---
-        const vy = cy + hover;
-        ctx.fillStyle = '#4c1d95';
         ctx.beginPath();
-        ctx.moveTo(px + 15, vy + 18);
-        ctx.lineTo(px + 31, vy + 18);
-        ctx.lineTo(px + 35, vy + 39);
-        ctx.lineTo(px + 11, vy + 39);
+        ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // --- ADMIRAL VESPERA: Storm-Fleet Sorceress with Sea-Crown & Lightning Trident-Staff ---
+        const vy = cy + hover;
+        drawFlowingCape(ctx, px + 18, vy + 16, -11, 20, robeWave, '#581c87', '#1e1b4b', '#e2e8f0');
+
+        // Sculpted midnight-indigo & crimson-trimmed naval-mage coat
+        ctx.fillStyle = '#3b0764';
+        ctx.beginPath();
+        ctx.moveTo(px + 16.5, vy + 17);
+        ctx.lineTo(px + 29.5, vy + 17);
+        ctx.quadraticCurveTo(px + 33.5, vy + 28, px + 35, vy + 39);
+        ctx.quadraticCurveTo(px + 23, vy + 41.2, px + 11, vy + 39);
+        ctx.quadraticCurveTo(px + 13, vy + 28, px + 16.5, vy + 17);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = '#7e22ce';
-        ctx.fillRect(px + 18, vy + 19, 10, 18);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(px + 14, vy + 36, 18, 2);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(px + 19, vy + 12, 8, 5);
-        ctx.fillStyle = '#a855f7';
-        ctx.fillRect(px + 20, vy + 14, 2, 2);
-        ctx.fillRect(px + 24, vy + 14, 2, 2);
+        fillRoundRect(ctx, px + 18.5, vy + 18, 9, 18.5, 3);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(px + 13, vy + 37.5);
+        ctx.quadraticCurveTo(px + 23, vy + 39.8, px + 33, vy + 37.5);
+        ctx.stroke();
+
+        // Vespera's dark flowing side-locks, clean pale jawline, glowing violet eyes & silver sea-crown
         ctx.fillStyle = '#1e1b4b';
-        ctx.fillRect(px + 16, vy + 7, 14, 6);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(px + 17, vy + 4, 12, 3);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(px + 34, vy + 11, 3, 27);
-        ctx.fillStyle = `rgba(168, 85, 247, ${orbPulse * 0.55})`;
         ctx.beginPath();
-        ctx.arc(px + 35, vy + 9, 8, 0, Math.PI * 2);
+        ctx.moveTo(px + 17.5, vy + 8.5);
+        ctx.quadraticCurveTo(px + 14.2, vy + 14, px + 15.2, vy + 20.5);
+        ctx.quadraticCurveTo(px + 18.2, vy + 19.5, px + 19.2, vy + 14);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#e879f9';
         ctx.beginPath();
-        ctx.arc(px + 35, vy + 9, 4, 0, Math.PI * 2);
+        ctx.moveTo(px + 28.5, vy + 8.5);
+        ctx.quadraticCurveTo(px + 31.8, vy + 14, px + 30.8, vy + 20.5);
+        ctx.quadraticCurveTo(px + 27.8, vy + 19.5, px + 26.8, vy + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.moveTo(px + 19.5, vy + 16.5);
+        ctx.lineTo(px + 23, vy + 19.5);
+        ctx.lineTo(px + 26.5, vy + 16.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(px + 21.5, vy + 15, 3, 2.2);
+        ctx.beginPath();
+        ctx.arc(px + 23, vy + 12, 4.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath();
+        ctx.arc(px + 21.5, vy + 12.1, 1, 0, Math.PI * 2);
+        ctx.arc(px + 24.7, vy + 12.1, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.arc(px + 23, vy + 10.2, 4.6, Math.PI * 0.92, Math.PI * 2.08);
+        ctx.fill();
+        // Ornate silver-gold spiked sea-crown
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(px + 18, vy + 8);
+        ctx.lineTo(px + 19, vy + 4);
+        ctx.lineTo(px + 21, vy + 6.5);
+        ctx.lineTo(px + 23, vy + 3);
+        ctx.lineTo(px + 25, vy + 6.5);
+        ctx.lineTo(px + 27, vy + 4);
+        ctx.lineTo(px + 28, vy + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Silver Lightning Trident-Staff + crackling violet storm orb
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(px + 35, vy + 38);
+        ctx.lineTo(px + 36, vy + 11);
+        ctx.stroke();
+        // Triple trident prongs
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(px + 32.5, vy + 6);
+        ctx.quadraticCurveTo(px + 32.5, vy + 11, px + 36, vy + 11);
+        ctx.quadraticCurveTo(px + 39.5, vy + 11, px + 39.5, vy + 6);
+        ctx.moveTo(px + 36, vy + 4.5);
+        ctx.lineTo(px + 36, vy + 11);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(192, 132, 252, ${(orbPulse * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px + 36, vy + 8, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f0abfc';
+        ctx.beginPath();
+        ctx.arc(px + 36, vy + 8, 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
       break;
     }
   }
 
-  ctx.restore();
+  if (scratch) {
+    scratch.rawCtx.restore();
+    ctx = outCtx;
+
+    // Build smooth anti-aliased ink contour (instead of harsh stair-stepped 1px pixel edges)
+    const dstSize = TILE_SIZE + pad * 2;
+    const bufSize = dstSize * scratch.scale;
+    const tctx = scratch.tintCtx;
+    tctx.globalCompositeOperation = 'source-over';
+    tctx.clearRect(0, 0, bufSize, bufSize);
+    tctx.drawImage(scratch.rawCanvas, 0, 0);
+    tctx.globalCompositeOperation = 'source-in';
+    tctx.fillStyle =
+      heroPowerBlazing && !hideBadges
+        ? unit.owner === 'solaria'
+          ? '#fef08a'
+          : '#f87171'
+        : unit.owner === 'solaria'
+          ? '#0b1224'
+          : '#1e0a0f';
+    tctx.fillRect(0, 0, bufSize, bufSize);
+    tctx.globalCompositeOperation = 'source-over';
+
+    const dx = px - pad;
+    const dy = cy - pad;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (heroPowerBlazing && !hideBadges) {
+      ctx.shadowColor = unit.owner === 'solaria' ? '#fde047' : '#ef4444';
+      ctx.shadowBlur = 10;
+    }
+    // Soft anti-aliased silhouette contour (0.75px offset at 70% ink opacity)
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * (heroPowerBlazing ? 0.92 : 0.68);
+    ctx.drawImage(scratch.tintCanvas, dx - 0.75, dy, dstSize, dstSize);
+    ctx.drawImage(scratch.tintCanvas, dx + 0.75, dy, dstSize, dstSize);
+    ctx.drawImage(scratch.tintCanvas, dx, dy - 0.75, dstSize, dstSize);
+    ctx.drawImage(scratch.tintCanvas, dx, dy + 0.75, dstSize, dstSize);
+    ctx.globalAlpha = prevAlpha;
+    // Smooth 2x supersampled unit sprite on top
+    ctx.drawImage(scratch.rawCanvas, dx, dy, dstSize, dstSize);
+    ctx.restore();
+  } else {
+    ctx.restore();
+  }
 
   if (!hideBadges) {
     // Tiered Aura & Sisterhood Bond visual indicators on every buffed unit

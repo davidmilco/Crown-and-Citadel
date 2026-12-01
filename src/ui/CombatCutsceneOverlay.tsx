@@ -4,6 +4,7 @@ import type { HeroId, RealmId, TerrainType, UnitTypeId } from '@/engine/types';
 import { getBiomeForMap } from '@/renderer/biomes';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import type { CombatClash } from '@/store/gameStore';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface CombatCutsceneOverlayProps {
   clash: CombatClash;
@@ -58,7 +59,39 @@ function CutsceneBackdrop({
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, 56);
 
-    // Distant horizon hills
+    // Biome Celestial Accent (Sun / Glacial Glow / Ember Sun / Obsidian Moon) & Soft Clouds
+    const orbX = realm === 'solaria' ? 36 : 144;
+    const orbY = 18;
+    const orbColor =
+      biome.id === 'obsidian'
+        ? 'rgba(192, 132, 252, 0.55)'
+        : biome.id === 'cinder'
+          ? 'rgba(251, 146, 60, 0.65)'
+          : biome.id === 'alpine'
+            ? 'rgba(224, 242, 254, 0.55)'
+            : 'rgba(254, 240, 138, 0.65)';
+    const orbGrad = ctx.createRadialGradient(orbX, orbY, 2, orbX, orbY, 22);
+    orbGrad.addColorStop(0, orbColor);
+    orbGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = biome.id === 'obsidian' ? '#e9d5ff' : '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft pixel clouds
+    ctx.fillStyle =
+      biome.id === 'obsidian' || biome.id === 'cinder'
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(58, 12, 28, 5);
+    ctx.fillRect(64, 9, 16, 4);
+    ctx.fillRect(114, 19, 24, 4);
+
+    // Distant horizon hills (far atmospheric layer + closer ridge)
     ctx.fillStyle = biome.id === 'obsidian' ? '#1e293b' : biome.mountainBg;
     ctx.globalAlpha = 0.45;
     ctx.beginPath();
@@ -68,6 +101,16 @@ function CutsceneBackdrop({
     ctx.lineTo(114, 30);
     ctx.lineTo(156, 44);
     ctx.lineTo(W, 38);
+    ctx.lineTo(W, 56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.68;
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.lineTo(44, 44);
+    ctx.lineTo(94, 52);
+    ctx.lineTo(138, 41);
+    ctx.lineTo(W, 49);
     ctx.lineTo(W, 56);
     ctx.closePath();
     ctx.fill();
@@ -357,6 +400,19 @@ export function CombatCutsceneOverlay({
               mapId={clash.mapId}
               realm="solaria"
             />
+            {leftSide.heroId && (
+              <div className="cutscene-hero-medallion solaria">
+                <CharacterPortrait
+                  id={leftSide.heroId}
+                  expression={
+                    impacted && !leftSide.isAttacker && leftSide.damageTaken >= 30
+                      ? 'worried'
+                      : 'determined'
+                  }
+                  className="cutscene-hero-portrait"
+                />
+              </div>
+            )}
             <div
               className={`cutscene-actor ${
                 leftSide.isAttacker
@@ -410,6 +466,19 @@ export function CombatCutsceneOverlay({
               mapId={clash.mapId}
               realm="ironhold"
             />
+            {rightSide.heroId && (
+              <div className="cutscene-hero-medallion ironhold">
+                <CharacterPortrait
+                  id={rightSide.heroId}
+                  expression={
+                    impacted && !rightSide.isAttacker && rightSide.damageTaken >= 30
+                      ? 'worried'
+                      : 'determined'
+                  }
+                  className="cutscene-hero-portrait"
+                />
+              </div>
+            )}
             <div
               className={`cutscene-actor ${
                 rightSide.isAttacker
