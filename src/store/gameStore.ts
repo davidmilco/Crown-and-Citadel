@@ -22,7 +22,8 @@ import {
   spawnHeroPowerBurst,
   spawnHeroPowerShockwave,
 } from '@/renderer/particles';
-import { getMissionById } from '@/data/campaign';
+import { CAMPAIGN_CHAPTERS, EPILOGUE_MISSIONS, getMissionById } from '@/data/campaign';
+import type { RealmArtKey } from '@/ui/RealmMapArt';
 import {
   getBossClashBanter,
   getGateBreachBanter,
@@ -147,8 +148,15 @@ export interface CombatClash {
 
 export type CutsceneMode = 'player' | 'all' | 'off';
 
+export interface RealmReturnTarget {
+  viewMode: 'world' | 'theater';
+  chapterId?: RealmArtKey;
+  selectMissionId?: string;
+}
+
 interface GameStore {
   screen: 'title' | 'realm_map' | 'battle';
+  realmReturnTarget: RealmReturnTarget | null;
   activeMissionId: string | null;
   activeTutorialId: string | null;
   tutorialStepIndex: number;
@@ -583,7 +591,7 @@ function buildCombatClashAndSfx(
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
-  function dispatch(action: GameAction, panCamera = false) {
+  function dispatch(action: GameAction, panCamera = false, skipMoveAnim = false) {
     const prevStore = get();
     const prev = prevStore.game;
     const res = executeAction(prev, action);
@@ -787,10 +795,11 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     const moveEv = res.events.find((e) => e.type === 'move');
     let nextMoveAnim: MoveAnim | null = null;
-    if (!alreadyStagedAtDest && moveEv && moveEv.type === 'move' && moveEv.path.length >= 2) {
+    let moveDurationMs = 0;
+    if (!skipMoveAnim && !alreadyStagedAtDest && moveEv && moveEv.type === 'move' && moveEv.path.length >= 2) {
       const movedUnit = nextState.units.find((u) => u.id === moveEv.unitId)
         ?? prev.units.find((u) => u.id === moveEv.unitId);
-      const stepMs = 82;
+      const stepMs = panCamera ? 115 : 82;
       nextMoveAnim = {
         unitId: moveEv.unitId,
         path: moveEv.path,
@@ -802,6 +811,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
       const animStarted = now;
       const totalDuration = (moveEv.path.length - 1) * stepMs + 45;
+      moveDurationMs = totalDuration;
       if (typeof window !== 'undefined') {
         window.setTimeout(() => {
           if (get().activeMoveAnim?.startedAt === animStarted) {
@@ -880,7 +890,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }, clearAfterMs);
     }
 
-    return { state: nextState, clash };
+    return { state: nextState, clash, moveDurationMs };
   }
 
   async function stepCpuTurn() {
@@ -898,7 +908,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     const action = await requestAiAction(current, get().cpuDifficulty);
     // Guard against map reset/switch while worker was thinking
-    if (get().game !== current) {
+    if (get().game !== current || get().screen !== 'battle') {
       set({ cpuBusy: false });
       return;
     }
@@ -914,7 +924,51 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     }
 
-    const { state: nextState, clash } = dispatch(action, true);
+    // For compound enemy actions (move + attack/capture/heal), stage the movement first
+    // and pause briefly on arrival so the player can clearly read where the unit moved
+    // before the strike or capture fires.
+    let preStagedMove = false;
+    if (
+      action.type === 'MOVE_AND_ATTACK' ||
+      action.type === 'MOVE_AND_ATTACK_GATE' ||
+      action.type === 'MOVE_AND_CAPTURE' ||
+      action.type === 'MOVE_AND_HEAL'
+    ) {
+      const mover = current.units.find((u) => u.id === action.unitId);
+      if (mover && (action.to.x !== mover.x || action.to.y !== mover.y)) {
+        const reach = computeReachableTiles(current, mover);
+        const path = reconstructPath(reach, action.to);
+        if (path && path.length >= 2) {
+          preStagedMove = true;
+          const stepMs = 115;
+          const startedAt = performance.now();
+          playMoveSfx(UNIT_DEFS[mover.type].moveType, path.length - 1);
+          set((s) => ({
+            activeMoveAnim: {
+              unitId: mover.id,
+              path,
+              startedAt,
+              stepMs,
+            },
+            focusCoord: action.to,
+            focusSeq: s.focusSeq + 1,
+          }));
+          const walkPlusBeatMs = (path.length - 1) * stepMs + 240;
+          await new Promise<void>((resolve) => {
+            window.setTimeout(resolve, walkPlusBeatMs);
+          });
+          if (get().game !== current || get().screen !== 'battle') {
+            set({ cpuBusy: false, activeMoveAnim: null });
+            return;
+          }
+          if (get().activeMoveAnim?.startedAt === startedAt) {
+            set({ activeMoveAnim: null });
+          }
+        }
+      }
+    }
+
+    const { state: nextState, clash, moveDurationMs } = dispatch(action, true, preStagedMove);
 
     if (
       !nextState.winner &&
@@ -922,7 +976,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       action.type !== 'END_TURN' &&
       get().dialogueQueue.length === 0
     ) {
-      const delayMs = clash ? clash.durationMs + 160 : 240;
+      let delayMs = Math.max(420, moveDurationMs + 320);
+      if (clash) {
+        const mode = get().cutsceneMode;
+        const showScene =
+          mode === 'all' || (mode === 'player' && clash.attackerOwner === 'solaria');
+        delayMs = showScene
+          ? Math.max(1400, clash.durationMs + 520)
+          : clash.durationMs + 360;
+      } else if (action.type === 'ACTIVATE_HERO_POWER') {
+        delayMs = 1550;
+      }
       window.setTimeout(() => {
         void stepCpuTurn();
       }, delayMs);
@@ -936,6 +1000,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   return {
     screen: 'title',
+    realmReturnTarget: null,
     activeMissionId: null,
     activeTutorialId: null,
     tutorialStepIndex: 0,
@@ -1111,11 +1176,43 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    enterRealmMap: () => set({ screen: 'realm_map' }),
+    enterRealmMap: () => set({ screen: 'realm_map', realmReturnTarget: null }),
 
-    returnToRealmMap: () =>
+    returnToRealmMap: () => {
+      const { activeMissionId, game } = get();
+      let realmReturnTarget: RealmReturnTarget | null = null;
+      if (activeMissionId) {
+        const chapters: Array<{ id: RealmArtKey; missions: MissionDef[] }> = [
+          ...CAMPAIGN_CHAPTERS,
+          { id: 'epilogue', missions: EPILOGUE_MISSIONS },
+        ];
+        for (const ch of chapters) {
+          const idx = ch.missions.findIndex((m) => m.id === activeMissionId);
+          if (idx >= 0) {
+            const won = game.winner === 'solaria';
+            const isActFinale = idx === ch.missions.length - 1;
+            if (won && isActFinale) {
+              // Act Finale cleared: return to Continental World Map so the closing
+              // interlude plays and the newly unlocked next Act fades in afterward.
+              realmReturnTarget = { viewMode: 'world', chapterId: ch.id };
+            } else {
+              // Mid-Act victory, defeat, or retreat: return straight to the Act Theater.
+              realmReturnTarget = {
+                viewMode: 'theater',
+                chapterId: ch.id,
+                selectMissionId:
+                  won && idx + 1 < ch.missions.length
+                    ? ch.missions[idx + 1].id
+                    : activeMissionId,
+              };
+            }
+            break;
+          }
+        }
+      }
       set({
         screen: 'realm_map',
+        realmReturnTarget,
         activeTutorialId: null,
         tutorialStepIndex: 0,
         selectedUnitId: null,
@@ -1126,7 +1223,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         recruitBarracks: null,
         dialogueQueue: [],
         cpuBusy: false,
-      }),
+      });
+    },
 
     startTutorial: (lessonId) => {
       const lesson = getTutorialLessonById(lessonId);
@@ -1732,7 +1830,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           cpuBusy: true,
           lastEnemyTurnReplay: { startState: nextState, actions: [] },
         });
-        window.setTimeout(stepCpuTurn, 320);
+        window.setTimeout(stepCpuTurn, 520);
       }
     },
 
@@ -1877,7 +1975,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             unitId: moveEv.unitId,
             path: moveEv.path,
             startedAt: now,
-            stepMs: 55,
+            stepMs: 95,
           };
         }
 
@@ -1890,7 +1988,11 @@ export const useGameStore = create<GameStore>((set, get) => {
           focusSeq: focus ? s.focusSeq + 1 : s.focusSeq,
         }));
 
-        const waitMs = clash ? 760 : nextMoveAnim ? Math.max(320, nextMoveAnim.path.length * 60) : 320;
+        const waitMs = clash
+          ? 980
+          : nextMoveAnim
+            ? Math.max(460, nextMoveAnim.path.length * 100 + 180)
+            : 440;
         window.setTimeout(stepNext, waitMs);
       };
 

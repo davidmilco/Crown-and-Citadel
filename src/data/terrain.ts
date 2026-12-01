@@ -224,6 +224,6 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     healsDomain: null,
     recruitsDomain: null,
     moveCost: { foot: 1, foot_heavy: 1, horse: 1, wheel: 1, heavy: 1, air: 1, ship: null, lander: null },
-    description: 'Radiant solar sanctuary. Grants +10 Valor/turn & free +2 HP heal to any unit standing on it.',
+    description: 'Radiant solar sanctuary. Grants +6 Valor/turn & free +2 HP heal to any unit standing on it.',
   },
 };

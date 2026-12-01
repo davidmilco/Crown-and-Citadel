@@ -23,9 +23,13 @@
 
 ---
 
-## Phased 4.0 Implementation Plan
+## Phased 5.0 Implementation Plan
 
-### Phase 4.1 — Battle Feel & Tactical Clarity
+### Phase 5.1 — Battle Feel, Pacing & Balance
+- **Enemy Turn Replay Pacing (`src/store/gameStore.ts`):**
+  - Slow enemy unit movement slightly and add a clean, readable beat between an enemy's **move → attack** (and between consecutive enemy actions) so players can effortlessly follow what the CPU did without the turn dragging.
+- **Valor / Hero Power Accumulation Rebalance (`src/engine/combat.ts`, `src/engine/reducer.ts`, `src/engine/heroes.ts`):**
+  - Tamp down Valor gain from combat, kills, captures, and heals so Hero Powers charge roughly every **3–4 turns** instead of every 1–2 turns—making each activation (and 2× Sister Resonance) feel like a true earned trump card rather than an always-on default.
 - **Pre-Action Undo Move (`src/store/gameStore.ts`, `src/App.tsx`):**
   - Allow undoing a unit's move before committing an attack, capture, heal, load/unload, or wait—classic *Wargroove / Fire Emblem* quality-of-life.
 - **Dedicated Defeat Screen (`src/ui/VictoryRankModal.tsx`):**
@@ -34,7 +38,7 @@
   - Make damage preview, counterattack warning, lethal `KO!` indicator, and terrain defense stars immediately scannable when targeting.
   - Polish turn-transition banners (`SOLARIA TURN` / `IRONHOLD TURN`) for crisp pacing.
 
-### Phase 4.2 — Visual Craft Pass II (Map, Units, Heroes & Portraits)
+### Phase 5.2 — Visual Craft Pass II (Map, Units, Heroes & Portraits)
 - **World Map Pin Cohesion (`src/ui/RealmMapScreen.tsx`, `src/index.css`):**
   - Bring the Continental World Map region pins into the same aged-parchment & antique-brass cartography style as the new Theater Map banners and scrolls.
 - **Battlefield Action FX & Unit Feedback (`src/renderer/pixelRenderer.ts`, `src/renderer/particles.ts`):**
@@ -43,14 +47,13 @@
 - **Hero & Portrait Refinement:**
   - Fine-tune any individual Hero sprite silhouettes, unit proportions, or illustrated portraits (`public/portraits/`) that stand out during playtesting.
 
-### Phase 4.3 — Epilogue & Campaign Gameplay Depth
+### Phase 5.3 — Epilogue & Campaign Gameplay Depth
 - **Epilogue Mission Beats (`src/data/campaign/epilogue.ts`):**
   - Give all 5 Epilogue missions unique intro battle logs and **at least one mid-battle story/reinforcement trigger beat** so they feel like bespoke post-game set pieces.
-- **Banter & Progress Polish (`src/data/campaign/banter.ts`, `src/ui/TitleScreen.tsx`, `src/ui/ProfileModal.tsx`):**
+- **Banter Gaps (`src/data/campaign/banter.ts`):**
   - Fill missing Hero clash banter pairs encountered in late-game & Epilogue matchups.
-  - Fix hardcoded `/15` progress denominators so Act I–III + Epilogue completion counts always display cleanly across Title, Realm Map, and Profile.
 
-### Phase 4.4 — War Room Replayability & Navigation
+### Phase 5.4 — War Room Replayability & Navigation
 - **Optional Skirmish Modifiers (`src/ui/WarRoomModal.tsx`, `src/engine/`):**
   - Add clean, optional War Room match modifiers:
     - **Starting Gold** (Standard / Rich / Blitz)
@@ -59,7 +62,7 @@
 - **Clean Mission Navigation (`src/App.tsx`, `src/ui/RealmMapScreen.tsx`):**
   - Add **Restart Mission** in the battle menu and a clean **Return to Title** path from Realm Map / Battle.
 
-### Phase 4.5 — Audio & Atmosphere Finishing Touches
+### Phase 5.5 — Audio & Atmosphere Finishing Touches
 - **Persisted Audio Settings (`src/audio/bgm.ts`, `src/store/persistence.ts`):**
   - Remember BGM/SFX mute state and volume level across browser sessions.
 - **Hub & Fanfare Polish (`src/audio/bgm.ts`):**
@@ -79,8 +82,8 @@
 
 | Phase | Milestone | Status |
 | :---: | :--- | :---: |
-| **4.1** | Battle Feel & Tactical Clarity (Undo Move, Defeat Screen, Forecast Polish) | 🔄 Planned |
-| **4.2** | Visual Craft Pass II (World Map Pins, Action Projectiles/FX, Hero/Portrait Polish) | 🔄 Planned |
-| **4.3** | Epilogue & Campaign Depth (Mission Triggers, Banter Gaps, Progress Math) | 🔄 Planned |
-| **4.4** | War Room Replayability & Navigation (Modifiers, Restart, Quit to Title) | 🔄 Planned |
-| **4.5** | Audio & Atmosphere Finishing Touches (Persisted Prefs, Hub & Fanfares) | 🔄 Planned |
+| **5.1** | Battle Feel, Pacing & Balance (Enemy Turn Pacing, Valor Rebalance, Undo Move, Defeat Screen, Forecast Polish) | ✅ Done |
+| **5.2** | Visual Craft Pass II (World Map Pins, Action Projectiles/FX, Hero/Portrait Polish) | 🔄 Next |
+| **5.3** | Epilogue & Campaign Depth (Mission Triggers & Banter Gaps) | 🔄 Planned |
+| **5.4** | War Room Replayability & Navigation (Modifiers, Restart, Quit to Title) | 🔄 Planned |
+| **5.5** | Audio & Atmosphere Finishing Touches (Persisted Prefs, Hub & Fanfares) | 🔄 Planned |

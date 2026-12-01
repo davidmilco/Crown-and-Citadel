@@ -114,6 +114,7 @@ export function App() {
 
   const {
     screen,
+    realmReturnTarget,
     activeMissionId,
     activeTutorialId,
     tutorialStepIndex,
@@ -498,6 +499,7 @@ export function App() {
     return (
       <>
         <RealmMapScreen
+          returnTarget={realmReturnTarget}
           activeProfileId={activeProfileId}
           profileSummaries={profileSummaries}
           progress={campaignProgress}
@@ -971,12 +973,12 @@ export function App() {
           )}
           {undoSnapshot && (
             <button
-              className="btn ghost"
+              className="btn undo-ready"
               disabled={cpuBusy || Boolean(game.winner)}
               onClick={undoLastMove}
               title="Undo last non-combat move (Ctrl+Z)"
             >
-              ↩ <span className="desktop-only">Undo</span>
+              ↩ <span className="desktop-only">Undo Move</span>
             </button>
           )}
           <button
@@ -1201,6 +1203,7 @@ export function App() {
               )}
               {stagedEnemies.map((enemy) => {
                 const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
+                const isKo = p.attackerDamageExpected >= enemy.hp;
                 const isTutTarget =
                   activeTutStep?.action.type === 'confirm_attack' &&
                   activeTutStep.action.targetUnitId === enemy.id;
@@ -1211,7 +1214,7 @@ export function App() {
                     onClick={() => confirmAttackUnit(enemy.id)}
                   >
                     ⚔ {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected}
-                    {p.canCounter ? ` / Ctr ${p.counterDamageExpected}` : ''})
+                    {isKo ? ' ☠ KO!' : p.canCounter ? ` / Ctr ${p.counterDamageExpected}` : ' · No Ctr'})
                   </button>
                 );
               })}
@@ -1443,6 +1446,13 @@ export function App() {
                 activeMission ? `Mission ${activeMission.number}: ${activeMission.title}` : currentMap.name
               }
               grade={lastGrade}
+              returnLabel={
+                activeMission
+                  ? activeMission.number % 5 === 0
+                    ? 'World Map →'
+                    : 'Continue Campaign →'
+                  : '← Realm Map'
+              }
               onReturnToMap={returnToRealmMap}
               onReplay={resetBattle}
             />
@@ -1501,6 +1511,8 @@ export function App() {
                 ))}
                 {stagedEnemies.map((enemy) => {
                   const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
+                  const guaranteedKo = p.attackerDamageMin >= enemy.hp;
+                  const likelyKo = !guaranteedKo && p.attackerDamageExpected >= enemy.hp;
                   const isTutTarget =
                     activeTutStep?.action.type === 'confirm_attack' &&
                     activeTutStep.action.targetUnitId === enemy.id;
@@ -1510,7 +1522,18 @@ export function App() {
                       className={`btn danger ${isTutTarget ? 'tutorial-pulse' : ''}`}
                       onClick={() => confirmAttackUnit(enemy.id)}
                     >
-                      ⚔ Attack {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected} dmg)
+                      <span>
+                        ⚔ Attack {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected})
+                      </span>
+                      {guaranteedKo ? (
+                        <span className="ko-pill">☠ KO!</span>
+                      ) : likelyKo ? (
+                        <span className="ko-pill likely">☠ Likely KO</span>
+                      ) : !p.canCounter ? (
+                        <span className="safe-pill">✓ No Counter</span>
+                      ) : (
+                        <span className="ctr-pill">Ctr ~{p.counterDamageExpected}</span>
+                      )}
                     </button>
                   );
                 })}
@@ -1547,44 +1570,76 @@ export function App() {
           )}
 
           {/* Live Combat Preview */}
-          {combatPreview && selectedUnit && hoveredUnit && (
-            <div className="panel preview-panel">
-              <h3>Combat Preview</h3>
-              <div className="preview-grid">
-                <div>
-                  <span className="muted">Your Attack</span>
-                  <strong className="dmg-out">
-                    {combatPreview.attackerDamageExpected} dmg
-                  </strong>
-                  <small>
-                    ({combatPreview.attackerDamageMin}–{combatPreview.attackerDamageMax})
-                    {combatPreview.attackerInAura && previewFrom
-                      ? (() => {
-                          const mod = getCombatModifiers(game, selectedUnit.owner, previewFrom);
-                          const atkBonus = mod.offense - 100;
-                          return mod.bondName
-                            ? ` ✦ ${mod.bondName} (+${atkBonus}%)`
-                            : ` ★ Aura (+${atkBonus}%)`;
-                        })()
-                      : ''}
-                  </small>
-                </div>
-                <div>
-                  <span className="muted">Counter</span>
-                  <strong className="dmg-in">
-                    {combatPreview.canCounter
-                      ? `${combatPreview.counterDamageExpected} dmg`
-                      : 'None'}
-                  </strong>
-                  {combatPreview.canCounter && (
-                    <small>
-                      ({combatPreview.counterDamageMin}–{combatPreview.counterDamageMax})
-                    </small>
+          {combatPreview && selectedUnit && hoveredUnit && (() => {
+            const defTile = game.tiles[hoveredUnit.y]?.[hoveredUnit.x];
+            const defTerrain = defTile ? TERRAIN_DEFS[defTile.terrain] : null;
+            const guaranteedKo = combatPreview.attackerDamageMin >= hoveredUnit.hp;
+            const likelyKo = !guaranteedKo && combatPreview.attackerDamageExpected >= hoveredUnit.hp;
+            const expectedDefAfter = Math.max(0, hoveredUnit.hp - combatPreview.attackerDamageExpected);
+            const expectedAtkAfter = combatPreview.canCounter
+              ? Math.max(0, selectedUnit.hp - combatPreview.counterDamageExpected)
+              : selectedUnit.hp;
+            const counterLethal = combatPreview.canCounter && combatPreview.counterDamageExpected >= selectedUnit.hp;
+
+            return (
+              <div className={`panel preview-panel ${guaranteedKo || likelyKo ? 'is-lethal' : ''}`}>
+                <div className="preview-head">
+                  <h3>Combat Forecast</h3>
+                  {defTerrain && (
+                    <span className="preview-terrain-badge" title={`${defTerrain.name} Defense Cover`}>
+                      {defTerrain.name} {defTerrain.defenseStars > 0 ? '★'.repeat(defTerrain.defenseStars) : '0★'}
+                    </span>
                   )}
                 </div>
+                <div className="preview-grid">
+                  <div>
+                    <span className="muted">Your Attack</span>
+                    <div className="preview-dmg-row">
+                      <strong className="dmg-out">
+                        {combatPreview.attackerDamageExpected} dmg
+                      </strong>
+                      {guaranteedKo && <span className="ko-pill">☠ KO!</span>}
+                      {likelyKo && <span className="ko-pill likely">☠ Likely KO</span>}
+                    </div>
+                    <small>
+                      Range {combatPreview.attackerDamageMin}–{combatPreview.attackerDamageMax} · Target HP {displayedHp(hoveredUnit.hp)}→{displayedHp(expectedDefAfter)}
+                      {combatPreview.attackerInAura && previewFrom
+                        ? (() => {
+                            const mod = getCombatModifiers(game, selectedUnit.owner, previewFrom);
+                            const atkBonus = mod.offense - 100;
+                            return mod.bondName
+                              ? ` · ✦ ${mod.bondName} (+${atkBonus}%)`
+                              : ` · ★ Aura (+${atkBonus}%)`;
+                          })()
+                        : ''}
+                    </small>
+                  </div>
+                  <div>
+                    <span className="muted">Counterattack</span>
+                    <div className="preview-dmg-row">
+                      {guaranteedKo ? (
+                        <strong className="dmg-safe">✓ None (KO)</strong>
+                      ) : combatPreview.canCounter ? (
+                        <>
+                          <strong className="dmg-in">
+                            {combatPreview.counterDamageExpected} dmg
+                          </strong>
+                          {counterLethal && <span className="ko-pill">⚠ Lethal</span>}
+                        </>
+                      ) : (
+                        <strong className="dmg-safe">✓ No Counter</strong>
+                      )}
+                    </div>
+                    {combatPreview.canCounter && !guaranteedKo && (
+                      <small>
+                        Range {combatPreview.counterDamageMin}–{combatPreview.counterDamageMax} · Your HP {displayedHp(selectedUnit.hp)}→{displayedHp(expectedAtkAfter)}
+                      </small>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Tile & Unit Inspector */}
           <div className="panel inspector-panel">

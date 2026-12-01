@@ -135,7 +135,7 @@ export function getShrineBonuses(
   return {
     offense: Math.min(15, warCount * 5),
     defense: Math.min(15, aegisCount * 5),
-    valorPerTurn: Math.min(30, sunCount * 10),
+    valorPerTurn: Math.min(18, sunCount * 6),
     warCount,
     aegisCount,
     sunCount,

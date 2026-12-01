@@ -202,8 +202,8 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       defender.hp -= appliedDmg;
 
       // Valor charge: attacker gains valor for damage dealt; defender gains valor for damage taken
-      addValor(state, attacker.owner, appliedDmg * 0.35 + (atkMods.inAura ? 5 : 0));
-      addValor(state, defender.owner, appliedDmg * 0.55);
+      addValor(state, attacker.owner, appliedDmg * 0.18 + (atkMods.inAura ? 3 : 0));
+      addValor(state, defender.owner, appliedDmg * 0.28);
 
       events.push({
         type: 'attack',
@@ -251,8 +251,8 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
           const appliedCDmg = Math.min(attacker.hp, cDmg);
           attacker.hp -= appliedCDmg;
 
-          addValor(state, defender.owner, appliedCDmg * 0.35);
-          addValor(state, attacker.owner, appliedCDmg * 0.55);
+          addValor(state, defender.owner, appliedCDmg * 0.16);
+          addValor(state, attacker.owner, appliedCDmg * 0.26);
 
           events.push({
             type: 'counterattack',
@@ -296,7 +296,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       const nextHp = Math.max(0, currentHp - dmg);
       gateTile.gateHp = nextHp;
 
-      addValor(state, attacker.owner, Math.min(currentHp, dmg) * 0.3);
+      addValor(state, attacker.owner, Math.min(currentHp, dmg) * 0.15);
 
       events.push({
         type: 'gate_attack',
@@ -339,9 +339,9 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       const healAmount = Math.min(50 + bonusHeal, 100 - target.hp);
       target.hp += healAmount;
       healer.acted = true;
-      addValor(state, activeRealm, 12);
+      addValor(state, activeRealm, 7);
       state.log.push(
-        `Sun Cleric mended ${UNIT_DEFS[target.type].name} (+${Math.ceil(healAmount / 10)} HP, +12 Valor)!`
+        `Sun Cleric mended ${UNIT_DEFS[target.type].name} (+${Math.ceil(healAmount / 10)} HP, +7 Valor)!`
       );
       events.push({
         type: 'unit_healed',
@@ -378,7 +378,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       if (nextPoints <= 0) {
         tile.owner = activeRealm;
         tile.capturePoints = MAX_CAPTURE_POINTS;
-        addValor(state, activeRealm, 15);
+        addValor(state, activeRealm, 8);
         state.log.push(
           `${state.players[activeRealm].name} captured ${terrainDef.name} at (${tile.x},${tile.y})!`
         );

@@ -369,11 +369,11 @@ describe('Pure Rules Engine — Unit Tests', () => {
     afterClaim.state.players.solaria.valor = 10;
     const endSol = executeAction(afterClaim.state, { type: 'END_TURN' });
     const startSol = executeAction(endSol.state, { type: 'END_TURN' });
-    expect(startSol.state.players.solaria.valor).toBe(20);
+    expect(startSol.state.players.solaria.valor).toBe(16);
     expect(startSol.state.units.find((u) => u.id === 'sol-swd-1')!.hp).toBe(80);
   });
 
-  it('supports Sun Cleric healing (+5 HP & +12 Valor), Sea Serpent naval matchups, and Royal Armory Relics', () => {
+  it('supports Sun Cleric healing (+5 HP & +7 Valor), Sea Serpent naval matchups, and Royal Armory Relics', () => {
     const state = createBorderKeepState(91, false);
     const custom: GameState = structuredClone(state);
     const goldBefore = custom.players.solaria.gold;
@@ -397,7 +397,7 @@ describe('Pure Rules Engine — Unit Tests', () => {
     const sapperGate = computeGateDamage(custom, swd, { x: swd.x, y: swd.y });
     expect(sapperGate).toBeGreaterThanOrEqual(normalGate);
 
-    // 4. Sun Cleric heals adjacent wounded ally +50 HP (or +60 HP with Healer's Satchel) + 12 Valor
+    // 4. Sun Cleric heals adjacent wounded ally +50 HP (or +60 HP with Healer's Satchel) + 7 Valor
     custom.players.solaria.activeRelicId = 'healers_satchel';
     swd.hp = 30;
     const cleric: GameState['units'][number] = {
@@ -418,7 +418,7 @@ describe('Pure Rules Engine — Unit Tests', () => {
       targetUnitId: swd.id,
     });
     expect(healed.state.units.find((u) => u.id === swd.id)!.hp).toBe(90); // 30 + 50 + 10 satchel
-    expect(healed.state.players.solaria.valor).toBe(valorBefore + 12);
+    expect(healed.state.players.solaria.valor).toBe(valorBefore + 7);
     expect(healed.events.some((e) => e.type === 'unit_healed' && e.amount === 60)).toBe(true);
 
     // 5. Sea Serpent & Sun Cleric combat niches

@@ -34,10 +34,12 @@ import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { MapPreviewCanvas } from '@/ui/MapPreviewCanvas';
 import { ProfileModal } from '@/ui/ProfileModal';
+import type { RealmReturnTarget } from '@/store/gameStore';
 import { RealmMapArt, type RealmArtKey } from '@/ui/RealmMapArt';
 import { TrophyModal } from '@/ui/TrophyModal';
 
 interface RealmMapScreenProps {
+  returnTarget?: RealmReturnTarget | null;
   activeProfileId: PlayerProfileId;
   profileSummaries: Partial<Record<PlayerProfileId, ProfileSummary>>;
   progress: CampaignProgress;
@@ -190,6 +192,7 @@ function HeroNodeSprite({ heroId }: { heroId: HeroId }) {
 }
 
 export function RealmMapScreen({
+  returnTarget,
   activeProfileId,
   profileSummaries,
   progress,
@@ -212,18 +215,25 @@ export function RealmMapScreen({
   bgmOn,
   onToggleBgm,
 }: RealmMapScreenProps) {
-  const [viewMode, setViewMode] = useState<'world' | 'theater'>('world');
+  const [viewMode, setViewMode] = useState<'world' | 'theater'>(
+    () => returnTarget?.viewMode ?? 'world'
+  );
   const [isCompactViewport, setIsCompactViewport] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(max-width: 900px), (max-height: 560px)').matches
       : false
   );
   const [missionModalOpen, setMissionModalOpen] = useState(false);
-  const [chapterId, setChapterId] = useState<RealmArtKey>('act1');
+  const [chapterId, setChapterId] = useState<RealmArtKey>(
+    () => returnTarget?.chapterId ?? 'act1'
+  );
   const briefingLayout = isCompactViewport ? 'modal' : 'panel';
-  const [selectedId, setSelectedId] = useState<string>(ALL_CAMPAIGN_MISSIONS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(
+    () => returnTarget?.selectMissionId ?? ALL_CAMPAIGN_MISSIONS[0].id
+  );
   const [activeInterlude, setActiveInterlude] = useState<MapInterlude | null>(null);
   const [revealingMissionId, setRevealingMissionId] = useState<string | null>(null);
+  const [revealingChapterId, setRevealingChapterId] = useState<RealmArtKey | null>(null);
   const localSeenInterludesRef = useRef<Set<string>>(new Set());
 
   // Reset synchronous seen-interlude guard whenever switching player profiles
@@ -415,6 +425,13 @@ export function RealmMapScreen({
       window.setTimeout(() => {
         setRevealingMissionId((curr) => (curr === targetId ? null : curr));
       }, 1900);
+    }
+    if (finished.revealsChapterId) {
+      const targetChapter = finished.revealsChapterId;
+      setRevealingChapterId(targetChapter);
+      window.setTimeout(() => {
+        setRevealingChapterId((curr) => (curr === targetChapter ? null : curr));
+      }, 2400);
     }
   }
 
@@ -682,22 +699,44 @@ export function RealmMapScreen({
             </div>
 
             {visibleChapters.map((ch) => {
+              // Keep a newly unlocked Act hidden until its World Map Chronicle dialogue completes,
+              // then fade & glow it in smoothly right after the dialogue!
+              const mergedSeen = Array.from(
+                new Set([...(progress.seenInterludes ?? []), ...localSeenInterludesRef.current])
+              );
+              const pendingWorld = getPendingWorldInterlude(
+                progress.completed,
+                mergedSeen,
+                progress.chosenBranch
+              );
+              if (
+                !devMode &&
+                (activeInterlude?.revealsChapterId === ch.id ||
+                  pendingWorld?.revealsChapterId === ch.id)
+              ) {
+                return null;
+              }
+
               const pos = WORLD_REGION_POS[ch.id];
               const clearedInRegion = ch.missions.filter((m) =>
                 Boolean(progress.completed[m.id])
               ).length;
               const isComplete = clearedInRegion === ch.missions.length;
+              const isRevealing = revealingChapterId === ch.id;
 
               return (
                 <button
                   key={ch.id}
                   className={`world-region-pin unlocked ${
                     isComplete ? 'completed' : ''
-                  } ${ch.branch}`}
+                  } ${isRevealing ? 'chapter-fade-reveal' : ''} ${ch.branch}`}
                   style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
                   onClick={() => enterTheater(ch.id)}
                   title={`Enter ${ch.label}`}
                 >
+                  {isRevealing && (
+                    <span className="chapter-unlock-ribbon">✦ New Theater Unlocked</span>
+                  )}
                   <span className="region-pin-crest">
                     {ch.id === 'epilogue' ? '👑' : isComplete ? '★' : '⚔'}
                   </span>

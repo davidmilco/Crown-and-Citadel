@@ -204,7 +204,7 @@ export const UNIT_DEFS: Record<UnitTypeId, UnitDef> = {
     recruitable: true,
     transportCapacity: 0,
     gateDamage: 20,
-    description: 'Support & radiant striker. Heals an adjacent ally +5 HP for free (+12 Valor) and smites Mages & War Golems.',
+    description: 'Support & radiant striker. Heals an adjacent ally +5 HP for free (+7 Valor) and smites Mages & War Golems.',
   },
 
   // --- AIR (4) ---
