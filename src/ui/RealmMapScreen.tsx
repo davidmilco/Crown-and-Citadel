@@ -57,6 +57,7 @@ interface RealmMapScreenProps {
   onResumeQuicksave: () => void;
   onChooseBranch: (branch: CampaignBranch) => void;
   onOpenWarRoom: () => void;
+  onOpenPuzzles: () => void;
   onOpenCodex: () => void;
   onStartTutorial: () => void;
   onMarkSupportRead: (supportId: string) => void;
@@ -206,6 +207,7 @@ export function RealmMapScreen({
   onResumeQuicksave,
   onChooseBranch,
   onOpenWarRoom,
+  onOpenPuzzles,
   onOpenCodex,
   onStartTutorial,
   onMarkSupportRead,
@@ -524,6 +526,13 @@ export function RealmMapScreen({
           <button className="btn gold" onClick={onOpenWarRoom}>
             ⚔ War Room
           </button>
+          <button
+            className="btn ghost"
+            onClick={onOpenPuzzles}
+            title="Play 1-turn War Academy Tactical Puzzle Trials"
+          >
+            🧩 Puzzles ({(progress.solvedPuzzles ?? []).length}/6)
+          </button>
           <button className="btn ghost" onClick={onOpenCodex} title="Open Unit, Hero, Terrain & Chronicle Codex">
             📖 Codex
           </button>
@@ -544,14 +553,15 @@ export function RealmMapScreen({
               ⌂ Title
             </button>
           )}
-          <div className="dev-popover-wrap" ref={devMenuRef}>
-            <button
-              className={`btn ghost ${devMode || unlockAll ? 'dev-active' : ''}`}
-              onClick={() => setDevMenuOpen((v) => !v)}
-              title="Open Development Tools menu (Ctrl+Shift+D toggles Dev Mode)"
-            >
-              🛠 {devMode || unlockAll ? 'Dev: ON' : 'Dev'} ▾
-            </button>
+          {(devMode || unlockAll) && (
+            <div className="dev-popover-wrap" ref={devMenuRef}>
+              <button
+                className={`btn ghost ${devMode || unlockAll ? 'dev-active' : ''}`}
+                onClick={() => setDevMenuOpen((v) => !v)}
+                title="Open Development Tools menu (Ctrl+Shift+D toggles Dev Mode)"
+              >
+                🛠 Dev: ON ▾
+              </button>
 
             {devMenuOpen && (
               <div className="dev-popover" role="region" aria-label="Developer Tools">
@@ -689,7 +699,8 @@ export function RealmMapScreen({
                 </select>
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
       </header>
 

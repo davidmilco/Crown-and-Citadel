@@ -37,6 +37,7 @@ import {
 } from '@/data/campaign/banter';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY, type MapId } from '@/data/maps';
+import { getPuzzleById } from '@/data/puzzles';
 import { getTutorialLessonById, type TutorialStep } from '@/data/tutorial';
 import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
@@ -59,8 +60,9 @@ import {
   markInterludeSeen,
   markSupportRead,
   recordMissionCompletion,
-  resetSeenInterludes,
   recordPairDeployments,
+  recordPuzzleSolved,
+  resetSeenInterludes,
   resetProfileSave,
   saveActiveProfileId,
   saveCampaignBranch,
@@ -167,6 +169,7 @@ interface GameStore {
   realmReturnTarget: RealmReturnTarget | null;
   activeMissionId: string | null;
   activeTutorialId: string | null;
+  activePuzzleId: string | null;
   tutorialStepIndex: number;
   firedTriggerIds: string[];
   missionStats: MissionStats;
@@ -195,6 +198,7 @@ interface GameStore {
   sfxOn: boolean;
   bgmOn: boolean;
   cutsceneMode: CutsceneMode;
+  enemyTurnSpeed: 1 | 2;
   turnBanner: { id: number; text: string; realm: RealmId } | null;
   heroPowerCutIn: HeroPowerCutInData | null;
   cpuBusy: boolean;
@@ -227,6 +231,7 @@ interface GameStore {
     partnerHeroIds?: HeroId[]
   ) => void;
   startTutorial: (lessonId: string) => void;
+  startPuzzle: (puzzleId: string) => void;
   enterRealmMap: () => void;
   returnToRealmMap: () => void;
   dismissDialogue: () => void;
@@ -234,6 +239,8 @@ interface GameStore {
   resumeQuicksave: () => void;
   clickTile: (coord: Coord) => void;
   hoverTile: (coord: Coord | null) => void;
+  inspectTileAt: (coord: Coord) => void;
+  toggleEnemyTurnSpeed: () => void;
   cancelSelection: () => void;
   confirmWait: () => void;
   confirmCapture: () => void;
@@ -348,6 +355,24 @@ function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] 
         color: '#fde047',
         createdAt: now,
       });
+    } else if (ev.type === 'hero_breakthrough') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: '⚡ BREAKTHROUGH!',
+        color: '#fde047',
+        createdAt: now,
+      });
+    } else if (ev.type === 'unit_promoted') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: '★ VETERAN!',
+        color: '#fef08a',
+        createdAt: now,
+      });
     } else if (ev.type === 'unit_healed') {
       out.push({
         id: fxSeq++,
@@ -447,6 +472,21 @@ function buildCombatClashAndSfx(
         .filter((u): u is NonNullable<typeof u> => Boolean(u))
         .map((u) => ({ x: u.x, y: u.y }));
       spawnHeroPowerBurst(coords, ev.heroId);
+      if (ev.damagedEnemyIds && ev.damagedEnemyIds.length > 0) {
+        const sparkKind = ev.heroId === 'mona' || ev.heroId === 'vespera' || ev.heroId === 'malakor'
+          ? 'arcane'
+          : 'fire';
+        for (const eid of ev.damagedEnemyIds) {
+          const enemy = nextState.units.find((u) => u.id === eid);
+          if (enemy) spawnCombatSparks({ x: enemy.x, y: enemy.y }, sparkKind);
+        }
+      }
+    } else if (ev.type === 'hero_breakthrough') {
+      playHeroPowerSfx(true);
+      spawnHeroPowerBurst([ev.coord], ev.heroId);
+    } else if (ev.type === 'unit_promoted') {
+      playHealSfx();
+      spawnGoldBurst(ev.coord);
     } else if (ev.type === 'property_captured') {
       playCaptureSfx(true);
       spawnCaptureConfetti(ev.coord, ev.newOwner);
@@ -714,7 +754,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       } else {
         playDefeatFanfare();
       }
-      if (nextState.winner === 'solaria' && activeMission) {
+      if (nextState.winner === 'solaria' && prevStore.activePuzzleId) {
+        const pid = get().activeProfileId;
+        void recordPuzzleSolved(pid, prevStore.activePuzzleId).then((progress) =>
+          set({ campaignProgress: progress })
+        );
+      } else if (nextState.winner === 'solaria' && activeMission) {
         grade = computeMissionGrade(nextState.turn, activeMission.parTurns, nextStats);
         if (activeMission.victoryDialogue.length > 0) {
           newDialogue.push(...activeMission.victoryDialogue);
@@ -819,7 +864,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     if (!skipMoveAnim && !alreadyStagedAtDest && moveEv && moveEv.type === 'move' && moveEv.path.length >= 2) {
       const movedUnit = nextState.units.find((u) => u.id === moveEv.unitId)
         ?? prev.units.find((u) => u.id === moveEv.unitId);
-      const stepMs = panCamera ? 115 : 82;
+      const speedDiv = panCamera ? get().enemyTurnSpeed : 1;
+      const stepMs = panCamera ? Math.round(115 / speedDiv) : 82;
       nextMoveAnim = {
         unitId: moveEv.unitId,
         path: moveEv.path,
@@ -960,7 +1006,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         const path = reconstructPath(reach, action.to);
         if (path && path.length >= 2) {
           preStagedMove = true;
-          const stepMs = 115;
+          const speedDiv = get().enemyTurnSpeed;
+          const stepMs = Math.round(115 / speedDiv);
           const startedAt = performance.now();
           playMoveSfx(UNIT_DEFS[mover.type].moveType, path.length - 1);
           set((s) => ({
@@ -973,7 +1020,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             focusCoord: action.to,
             focusSeq: s.focusSeq + 1,
           }));
-          const walkPlusBeatMs = (path.length - 1) * stepMs + 240;
+          const walkPlusBeatMs = (path.length - 1) * stepMs + Math.round(240 / speedDiv);
           await new Promise<void>((resolve) => {
             window.setTimeout(resolve, walkPlusBeatMs);
           });
@@ -996,16 +1043,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       action.type !== 'END_TURN' &&
       get().dialogueQueue.length === 0
     ) {
-      let delayMs = Math.max(420, moveDurationMs + 320);
+      const speedDiv = get().enemyTurnSpeed;
+      let delayMs = Math.max(Math.round(420 / speedDiv), moveDurationMs + Math.round(320 / speedDiv));
       if (clash) {
         const mode = get().cutsceneMode;
         const showScene =
           mode === 'all' || (mode === 'player' && clash.attackerOwner === 'solaria');
         delayMs = showScene
           ? Math.max(1400, clash.durationMs + 520)
-          : clash.durationMs + 360;
+          : Math.round((clash.durationMs + 360) / speedDiv);
       } else if (action.type === 'ACTIVATE_HERO_POWER') {
-        delayMs = 1550;
+        delayMs = Math.round(1550 / speedDiv);
       }
       window.setTimeout(() => {
         void stepCpuTurn();
@@ -1023,6 +1071,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     realmReturnTarget: null,
     activeMissionId: null,
     activeTutorialId: null,
+    activePuzzleId: null,
     tutorialStepIndex: 0,
     firedTriggerIds: [],
     missionStats: { enemiesDefeated: 0, alliesLost: 0 },
@@ -1051,6 +1100,16 @@ export const useGameStore = create<GameStore>((set, get) => {
     sfxOn: isSfxEnabled(),
     bgmOn: isBgmEnabled(),
     cutsceneMode: 'player',
+    enemyTurnSpeed: (() => {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage?.getItem('cc_enemy_speed_v1') === '2') {
+          return 2 as const;
+        }
+      } catch {
+        // ignore
+      }
+      return 1 as const;
+    })(),
     turnBanner: null,
     heroPowerCutIn: null,
     cpuBusy: false,
@@ -1234,6 +1293,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         screen: 'realm_map',
         realmReturnTarget,
         activeTutorialId: null,
+        activePuzzleId: null,
         tutorialStepIndex: 0,
         selectedUnitId: null,
         inspectedEnemyId: null,
@@ -1244,6 +1304,42 @@ export const useGameStore = create<GameStore>((set, get) => {
         dialogueQueue: [],
         cpuBusy: false,
       });
+    },
+
+    startPuzzle: (puzzleId) => {
+      const puzzle = getPuzzleById(puzzleId);
+      if (!puzzle) return;
+      const nextGame = puzzle.createState();
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: null,
+        activeTutorialId: null,
+        activePuzzleId: puzzle.id,
+        tutorialStepIndex: 0,
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [],
+        lastGrade: null,
+        mapId: 'border_keep',
+        solariaHeroId: puzzle.solariaHero,
+        ironholdHeroId: puzzle.ironholdHero,
+        cpuDifficulty: 'captain',
+        game: nextGame,
+        selectedUnitId: null,
+        inspectedEnemyId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        activeMoveAnim: null,
+        undoSnapshot: null,
+        focusCoord: { x: Math.floor(nextGame.width / 2), y: Math.floor(nextGame.height / 2) },
+        focusSeq: s.focusSeq + 1,
+      }));
     },
 
     startTutorial: (lessonId) => {
@@ -1351,6 +1447,29 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     hoverTile: (coord) => set({ hoveredTile: coord }),
+
+    inspectTileAt: (coord) => {
+      const { game } = get();
+      const unit = getUnitAt(game, coord.x, coord.y);
+      const isEnemy = unit && unit.owner !== game.activeRealm;
+      set({
+        hoveredTile: coord,
+        inspectedEnemyId: isEnemy ? unit.id : null,
+      });
+    },
+
+    toggleEnemyTurnSpeed: () =>
+      set((s) => {
+        const next: 1 | 2 = s.enemyTurnSpeed === 1 ? 2 : 1;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('cc_enemy_speed_v1', String(next));
+          }
+        } catch {
+          // ignore
+        }
+        return { enemyTurnSpeed: next };
+      }),
 
     cancelSelection: () => {
       if (get().activeTutorialId) return;
@@ -1845,6 +1964,18 @@ export const useGameStore = create<GameStore>((set, get) => {
         return;
       }
       const { state: nextState } = dispatch({ type: 'END_TURN' });
+      const activePuzzle = st.activePuzzleId ? getPuzzleById(st.activePuzzleId) : undefined;
+      if (activePuzzle && !nextState.winner && st.game.turn >= activePuzzle.maxTurns) {
+        set({
+          game: {
+            ...nextState,
+            winner: 'ironhold',
+            winReason: `Turn limit reached (${activePuzzle.maxTurns} turn${activePuzzle.maxTurns === 1 ? '' : 's'}). Retry and look for the tactical combo!`,
+          },
+          cpuBusy: false,
+        });
+        return;
+      }
       if (!nextState.winner && nextState.players[nextState.activeRealm].isCpu) {
         set({
           cpuBusy: true,
@@ -2126,7 +2257,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       }),
 
     resetBattle: () => {
-      const { activeMissionId, mapId, solariaHeroId, ironholdHeroId, game } = get();
+      const { activeMissionId, activePuzzleId, mapId, solariaHeroId, ironholdHeroId, game } = get();
+      if (activePuzzleId) {
+        get().startPuzzle(activePuzzleId);
+        return;
+      }
       const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
       if (activeMission) {
         get().startMission(activeMission);

@@ -6,6 +6,8 @@ import {
   computeGateDamage,
   computeRawDamage,
   displayedHp,
+  getPositionalCrit,
+  VETERAN_STAT_BONUS,
 } from '@/engine/combat';
 import {
   canActivateHeroPower,
@@ -177,6 +179,8 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         throw new Error(`Target ${defender.id} out of range from (${action.to.x},${action.to.y})`);
       }
 
+      const startCoord = { x: attacker.x, y: attacker.y };
+      const movedDist = manhattan(startCoord, action.to);
       moveUnitInternal(state, attacker, action.to, events);
 
       // Compute primary attack
@@ -185,6 +189,13 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
 
       const atkMods = getCombatModifiers(state, attacker.owner, attacker);
       const defMods = getCombatModifiers(state, defender.owner, defender);
+      const crit = getPositionalCrit(state, attacker, attacker, defender, movedDist);
+      const atkVet = attacker.veteran ? VETERAN_STAT_BONUS : 0;
+      const defVet = defender.veteran ? VETERAN_STAT_BONUS : 0;
+      const effectiveAtkOff = atkMods.offense + atkVet + (crit?.bonus ?? 0);
+      const effectiveAtkDef = atkMods.defense + atkVet;
+      const effectiveDefOff = defMods.offense + defVet;
+      const effectiveDefDef = defMods.defense + defVet;
       const defTerrainStars =
         TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
 
@@ -192,8 +203,8 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         baseDamage: BASE_DAMAGE[attacker.type][defender.type],
         attackerHp: attacker.hp,
         defenderHp: defender.hp,
-        attackerOffense: atkMods.offense,
-        defenderDefense: defMods.defense,
+        attackerOffense: effectiveAtkOff,
+        defenderDefense: effectiveDefDef,
         defenderTerrainStars: defTerrainStars,
         luck: luckRoll.value,
       });
@@ -215,11 +226,22 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         defenderAura: defMods.inAura,
       });
       state.log.push(
-        `${UNIT_DEFS[attacker.type].name} dealt ${appliedDmg} dmg to ${UNIT_DEFS[defender.type].name}.`
+        `${UNIT_DEFS[attacker.type].name}${crit ? ` [⚡ ${crit.label}]` : ''} dealt ${appliedDmg} dmg to ${UNIT_DEFS[defender.type].name}.`
       );
 
       if (defender.hp <= 0) {
         handleUnitDestruction(state, defender, events);
+        if (!attacker.veteran && attacker.hp > 0) {
+          attacker.veteran = true;
+          state.log.push(
+            `${attacker.heroId ? HERO_DEFS[attacker.heroId].name : UNIT_DEFS[attacker.type].name} earned ★ Veteran status (+10% Atk/Def)!`
+          );
+          events.push({
+            type: 'unit_promoted',
+            unitId: attacker.id,
+            coord: { x: attacker.x, y: attacker.y },
+          });
+        }
       } else {
         // Counterattack for direct-combat units that can target the attacker
         const atkDef = UNIT_DEFS[attacker.type];
@@ -243,8 +265,8 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
             baseDamage: BASE_DAMAGE[defender.type][attacker.type],
             attackerHp: defender.hp,
             defenderHp: attacker.hp,
-            attackerOffense: defMods.offense,
-            defenderDefense: atkMods.defense,
+            attackerOffense: effectiveDefOff,
+            defenderDefense: effectiveAtkDef,
             defenderTerrainStars: atkTerrainStars,
             luck: counterLuck.value,
           });
@@ -264,12 +286,42 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
 
           if (attacker.hp <= 0) {
             handleUnitDestruction(state, attacker, events);
+            if (!defender.veteran && defender.hp > 0) {
+              defender.veteran = true;
+              state.log.push(
+                `${defender.heroId ? HERO_DEFS[defender.heroId].name : UNIT_DEFS[defender.type].name} earned ★ Veteran status (+10% Atk/Def)!`
+              );
+              events.push({
+                type: 'unit_promoted',
+                unitId: defender.id,
+                coord: { x: defender.x, y: defender.y },
+              });
+            }
           }
         }
       }
 
       if (attacker.hp > 0) {
-        attacker.acted = true;
+        const atkPlayer = state.players[attacker.owner];
+        const canBreakthrough =
+          defender.hp <= 0 &&
+          attacker.heroId === atkPlayer.heroId &&
+          atkPlayer.heroPowerActive &&
+          Boolean(HERO_DEFS[atkPlayer.heroId].powerBreakthrough) &&
+          !atkPlayer.heroBreakthroughUsed;
+        if (canBreakthrough) {
+          atkPlayer.heroBreakthroughUsed = true;
+          attacker.acted = false;
+          state.log.push(`${HERO_DEFS[atkPlayer.heroId].name} triggered ⚡ Breakthrough and can act again!`);
+          events.push({
+            type: 'hero_breakthrough',
+            unitId: attacker.id,
+            heroId: atkPlayer.heroId,
+            coord: { x: attacker.x, y: attacker.y },
+          });
+        } else {
+          attacker.acted = true;
+        }
       }
 
       checkRoutVictory(state, events);
@@ -318,7 +370,26 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         );
       }
 
-      attacker.acted = true;
+      const atkPlayer = state.players[attacker.owner];
+      const canGateBreakthrough =
+        nextHp <= 0 &&
+        attacker.heroId === atkPlayer.heroId &&
+        atkPlayer.heroPowerActive &&
+        Boolean(HERO_DEFS[atkPlayer.heroId].powerBreakthrough) &&
+        !atkPlayer.heroBreakthroughUsed;
+      if (canGateBreakthrough) {
+        atkPlayer.heroBreakthroughUsed = true;
+        attacker.acted = false;
+        state.log.push(`${HERO_DEFS[atkPlayer.heroId].name} breached the gate with ⚡ Breakthrough and can act again!`);
+        events.push({
+          type: 'hero_breakthrough',
+          unitId: attacker.id,
+          heroId: atkPlayer.heroId,
+          coord: { x: attacker.x, y: attacker.y },
+        });
+      } else {
+        attacker.acted = true;
+      }
       break;
     }
 
@@ -416,32 +487,67 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
 
       player.valor = 0;
       player.heroPowerActive = true;
+      player.heroBreakthroughUsed = false;
 
       const resonant = hasSisterResonance(state, activeRealm);
       const affectedUnitIds: string[] = [];
+      const damagedEnemyIds: string[] = [];
       const relicBonus = player.activeRelicId === 'healers_satchel' ? 10 : 0;
 
       for (const u of state.units) {
-        if (u.owner !== activeRealm) continue;
-        affectedUnitIds.push(u.id);
-        const dist = manhattan(hero, u);
-        if (heroDef.powerHealAmount > 0 && dist <= heroDef.powerHealRadius) {
-          // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
-          const isResonantSister =
-            resonant && Boolean(u.heroId) && dist <= heroDef.auraRadius;
-          const healAmt =
-            (isResonantSister ? heroDef.powerHealAmount * 2 : heroDef.powerHealAmount) +
-            relicBonus;
-          u.hp = Math.min(100, u.hp + healAmt);
-        } else if ((heroDef.powerGlobalHealAmount ?? 0) > 0) {
-          u.hp = Math.min(100, u.hp + (heroDef.powerGlobalHealAmount ?? 0) + relicBonus);
+        if (u.owner === activeRealm) {
+          affectedUnitIds.push(u.id);
+          const dist = manhattan(hero, u);
+          if (heroDef.powerHealAmount > 0 && dist <= heroDef.powerHealRadius) {
+            // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
+            const isResonantSister =
+              resonant && Boolean(u.heroId) && dist <= heroDef.auraRadius;
+            const healAmt =
+              (isResonantSister ? heroDef.powerHealAmount * 2 : heroDef.powerHealAmount) +
+              relicBonus;
+            u.hp = Math.min(100, u.hp + healAmt);
+          } else if ((heroDef.powerGlobalHealAmount ?? 0) > 0) {
+            u.hp = Math.min(100, u.hp + (heroDef.powerGlobalHealAmount ?? 0) + relicBonus);
+          }
+          // Kael Overclock Forge: repair allied constructs & siege engines
+          if (
+            heroDef.powerRepairSiegeAmount &&
+            (u.type === 'war_golem' || u.type === 'ballista' || u.type === 'trebuchet')
+          ) {
+            u.hp = Math.min(100, u.hp + heroDef.powerRepairSiegeAmount);
+          }
+        } else if (heroDef.powerAoEDamage && heroDef.powerAoERadius) {
+          // Signature non-lethal AoE strike (Mona Starfall, Percy Gale Gust, Vespera Maelstrom, Malakor Drain)
+          const dist = manhattan(hero, u);
+          if (dist <= heroDef.powerAoERadius) {
+            const uDef = UNIT_DEFS[u.type];
+            const bonus =
+              heroDef.powerAoEBonusVsAirOrRanged &&
+              (uDef.domain === 'air' || uDef.maxRange > 1)
+                ? heroDef.powerAoEBonusVsAirOrRanged
+                : 0;
+            const dmg = heroDef.powerAoEDamage + bonus;
+            const prevHp = u.hp;
+            u.hp = Math.max(10, u.hp - dmg);
+            if (u.hp < prevHp) {
+              damagedEnemyIds.push(u.id);
+            }
+          }
         }
       }
 
+      if (heroDef.powerDrainHeal && damagedEnemyIds.length > 0) {
+        hero.hp = Math.min(100, hero.hp + damagedEnemyIds.length * 10);
+      }
+
+      const aoeNote =
+        damagedEnemyIds.length > 0
+          ? ` (${damagedEnemyIds.length} ${damagedEnemyIds.length === 1 ? 'enemy' : 'enemies'} struck!)`
+          : '';
       state.log.push(
         resonant
-          ? `${heroDef.name} unleashed ${heroDef.powerName} with ★ 2× Sister Resonance!`
-          : `${heroDef.name} unleashed ${heroDef.powerName}!`
+          ? `${heroDef.name} unleashed ${heroDef.powerName} with ★ 2× Sister Resonance!${aoeNote}`
+          : `${heroDef.name} unleashed ${heroDef.powerName}!${aoeNote}`
       );
       events.push({
         type: 'hero_power',
@@ -449,6 +555,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         realm: activeRealm,
         powerName: heroDef.powerName,
         affectedUnitIds,
+        damagedEnemyIds: damagedEnemyIds.length > 0 ? damagedEnemyIds : undefined,
       });
       break;
     }
@@ -545,6 +652,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
 
       target.hp = newHp;
       target.acted = true;
+      if (mover.veteran) target.veteran = true;
       if (refundGold > 0) {
         state.players[activeRealm].gold += refundGold;
       }
@@ -648,6 +756,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
 
       const nextPlayer = state.players[nextRealm];
       nextPlayer.heroPowerActive = false;
+      nextPlayer.heroBreakthroughUsed = false;
       if (nextPlayer.heroCooldown > 0) {
         nextPlayer.heroCooldown -= 1;
       }

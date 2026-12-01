@@ -194,6 +194,9 @@ export function getCombatModifiers(
     const mult = isResonantSister ? 2 : 1;
     offense += leadDef.powerOffenseBonus * mult;
     defense += leadDef.powerDefenseBonus * mult;
+    if (inAura && leadDef.powerAuraDefenseBonus) {
+      defense += leadDef.powerAuraDefenseBonus;
+    }
   }
 
   // Royal Armory Relic combat modifiers

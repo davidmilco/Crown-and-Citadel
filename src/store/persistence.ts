@@ -59,6 +59,8 @@ export interface CampaignProgress {
   seenInterludes?: string[];
   /** Currently equipped Royal Armory Relic for campaign battles */
   equippedRelicId?: RelicId | null;
+  /** War Academy Tactical Puzzle Trial IDs solved by this profile */
+  solvedPuzzles?: string[];
 }
 
 export interface QuicksaveData {
@@ -262,6 +264,18 @@ export async function resetSeenInterludes(
 ): Promise<CampaignProgress> {
   const progress = await loadCampaignProgress(profileId);
   progress.seenInterludes = [];
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function recordPuzzleSolved(
+  profileId: PlayerProfileId,
+  puzzleId: string
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const set = new Set(progress.solvedPuzzles ?? []);
+  set.add(puzzleId);
+  progress.solvedPuzzles = Array.from(set);
   await idbSet(progressKey(profileId), progress);
   return progress;
 }

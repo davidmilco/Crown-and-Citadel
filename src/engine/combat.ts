@@ -1,3 +1,4 @@
+import { HERO_DEFS } from '@/data/heroes';
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { BASE_DAMAGE, UNIT_DEFS } from '@/data/units';
 import { getCombatModifiers, manhattan } from '@/engine/heroes';
@@ -117,11 +118,82 @@ export function computeGateDamage(
   const def = UNIT_DEFS[attacker.type];
   const mods = getCombatModifiers(state, attacker.owner, fromCoord);
   const hpA = displayedHp(attacker.hp);
-  const sapperMult = state.players[attacker.owner].activeRelicId === 'sappers_kit' ? 1.15 : 1;
+  const player = state.players[attacker.owner];
+  const sapperMult = player.activeRelicId === 'sappers_kit' ? 1.15 : 1;
+  const powerGateBonus =
+    player.heroPowerActive && HERO_DEFS[player.heroId].powerGateDamageBonus
+      ? 1 + (HERO_DEFS[player.heroId].powerGateDamageBonus ?? 0) / 100
+      : 1;
   return Math.max(
     1,
-    Math.floor(def.gateDamage * (mods.offense / 100) * sapperMult * (hpA / 10))
+    Math.floor(def.gateDamage * (mods.offense / 100) * sapperMult * powerGateBonus * (hpA / 10))
   );
+}
+
+export const VETERAN_STAT_BONUS = 10;
+
+export interface PositionalCrit {
+  label: string;
+  bonus: number;
+}
+
+/**
+ * Computes transparent, Wargroove-style positional crit bonuses (+15% Atk):
+ * - Knights / Outriders (Charge): moved 4+ tiles before striking
+ * - Pikemen / Swordsmen (Phalanx): adjacent to another allied foot unit
+ * - Ballista / Trebuchet (High Ground): firing from Mountain, Wall, or Citadel
+ * - Gryphon Riders / Wind Drakes (Flank Dive): target has no adjacent allies
+ */
+export function getPositionalCrit(
+  state: GameState,
+  attacker: Unit,
+  attackerFrom: Coord,
+  defender: Unit,
+  movedDistOverride?: number
+): PositionalCrit | null {
+  const movedDist = movedDistOverride ?? manhattan(attacker, attackerFrom);
+
+  if (
+    (attacker.type === 'knights' || attacker.type === 'outriders') &&
+    movedDist >= 4
+  ) {
+    return { label: 'Charge', bonus: 15 };
+  }
+
+  if (attacker.type === 'pikemen' || attacker.type === 'swordsmen') {
+    const hasFootAlly = state.units.some((u) => {
+      if (u.owner !== attacker.owner || u.id === attacker.id) return false;
+      const mt = UNIT_DEFS[u.type].moveType;
+      return (
+        (mt === 'foot' || mt === 'foot_heavy') &&
+        manhattan(attackerFrom, u) === 1
+      );
+    });
+    if (hasFootAlly) {
+      return { label: 'Phalanx', bonus: 15 };
+    }
+  }
+
+  if (attacker.type === 'ballista' || attacker.type === 'trebuchet') {
+    const terrain = state.tiles[attackerFrom.y]?.[attackerFrom.x]?.terrain;
+    if (terrain === 'mountain' || terrain === 'wall' || terrain === 'citadel') {
+      return { label: 'High Ground', bonus: 15 };
+    }
+  }
+
+  if (attacker.type === 'gryphon_riders' || attacker.type === 'wind_drakes') {
+    const defenderHasSupport = state.units.some(
+      (u) =>
+        u.owner === defender.owner &&
+        u.id !== defender.id &&
+        manhattan(defender, u) === 1
+    );
+    if (!defenderHasSupport) {
+      return { label: 'Flank Dive', bonus: 15 };
+    }
+  }
+
+  return null;
 }
 
 export function computeCombatPreview(
@@ -135,14 +207,21 @@ export function computeCombatPreview(
   const base = BASE_DAMAGE[attacker.type][defender.type];
   const atkMods = getCombatModifiers(state, attacker.owner, attackerFrom);
   const defMods = getCombatModifiers(state, defender.owner, defender);
+  const crit = getPositionalCrit(state, attacker, attackerFrom, defender);
+  const atkVet = attacker.veteran ? VETERAN_STAT_BONUS : 0;
+  const defVet = defender.veteran ? VETERAN_STAT_BONUS : 0;
+  const effectiveAtkOff = atkMods.offense + atkVet + (crit?.bonus ?? 0);
+  const effectiveAtkDef = atkMods.defense + atkVet;
+  const effectiveDefOff = defMods.offense + defVet;
+  const effectiveDefDef = defMods.defense + defVet;
   const defTerrainStars = TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
 
   const minDmg = computeRawDamage({
     baseDamage: base,
     attackerHp: attacker.hp,
     defenderHp: defender.hp,
-    attackerOffense: atkMods.offense,
-    defenderDefense: defMods.defense,
+    attackerOffense: effectiveAtkOff,
+    defenderDefense: effectiveDefDef,
     defenderTerrainStars: defTerrainStars,
     luck: 0,
   });
@@ -150,8 +229,8 @@ export function computeCombatPreview(
     baseDamage: base,
     attackerHp: attacker.hp,
     defenderHp: defender.hp,
-    attackerOffense: atkMods.offense,
-    defenderDefense: defMods.defense,
+    attackerOffense: effectiveAtkOff,
+    defenderDefense: effectiveDefDef,
     defenderTerrainStars: defTerrainStars,
     luck: 9,
   });
@@ -159,8 +238,8 @@ export function computeCombatPreview(
     baseDamage: base,
     attackerHp: attacker.hp,
     defenderHp: defender.hp,
-    attackerOffense: atkMods.offense,
-    defenderDefense: defMods.defense,
+    attackerOffense: effectiveAtkOff,
+    defenderDefense: effectiveDefDef,
     defenderTerrainStars: defTerrainStars,
     luck: 4,
   });
@@ -185,8 +264,8 @@ export function computeCombatPreview(
       baseDamage: counterBase,
       attackerHp: Math.max(1, defender.hp - maxDmg),
       defenderHp: attacker.hp,
-      attackerOffense: defMods.offense,
-      defenderDefense: atkMods.defense,
+      attackerOffense: effectiveDefOff,
+      defenderDefense: effectiveAtkDef,
       defenderTerrainStars: atkTerrainStars,
       luck: 0,
     });
@@ -194,8 +273,8 @@ export function computeCombatPreview(
       baseDamage: counterBase,
       attackerHp: Math.max(1, defender.hp - minDmg),
       defenderHp: attacker.hp,
-      attackerOffense: defMods.offense,
-      defenderDefense: atkMods.defense,
+      attackerOffense: effectiveDefOff,
+      defenderDefense: effectiveAtkDef,
       defenderTerrainStars: atkTerrainStars,
       luck: 9,
     });
@@ -203,8 +282,8 @@ export function computeCombatPreview(
       baseDamage: counterBase,
       attackerHp: expectedSurvivingHp,
       defenderHp: attacker.hp,
-      attackerOffense: defMods.offense,
-      defenderDefense: atkMods.defense,
+      attackerOffense: effectiveDefOff,
+      defenderDefense: effectiveAtkDef,
       defenderTerrainStars: atkTerrainStars,
       luck: 4,
     });
@@ -220,5 +299,9 @@ export function computeCombatPreview(
     canCounter,
     attackerInAura: atkMods.inAura,
     defenderInAura: defMods.inAura,
+    critLabel: crit?.label,
+    critBonus: crit?.bonus,
+    attackerVeteran: Boolean(attacker.veteran),
+    defenderVeteran: Boolean(defender.veteran),
   };
 }

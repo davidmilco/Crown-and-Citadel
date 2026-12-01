@@ -25,6 +25,21 @@ export interface HeroDef {
   powerGlobalHealAmount?: number;
   /** Optional +1 Move domains while Hero Power is active this turn */
   powerMoveBonusDomains?: UnitDomain[];
+  /** Optional extra Defense % for allies inside this Hero's Command Aura while power is active */
+  powerAuraDefenseBonus?: number;
+  /** Optional non-lethal AoE damage (internal HP, leaves targets at >=10 HP) dealt to enemies in radius */
+  powerAoEDamage?: number;
+  powerAoERadius?: number;
+  /** Optional extra AoE damage against Air or indirect units (e.g. Percy Gale Gust) */
+  powerAoEBonusVsAirOrRanged?: number;
+  /** Optional Galeforce-style Breakthrough: refreshes Lead Hero once on KO or Gate breach */
+  powerBreakthrough?: boolean;
+  /** Optional extra % damage vs Castle Gates while Hero Power is active */
+  powerGateDamageBonus?: number;
+  /** Optional life-drain: heals Lead Hero +10 HP per enemy hit by powerAoEDamage */
+  powerDrainHeal?: boolean;
+  /** Optional construct/siege repair (e.g. Kael Overclock Forge) */
+  powerRepairSiegeAmount?: number;
   resummonCost: number;
   resummonCooldown: number;
 }
@@ -47,12 +62,13 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 15,
     powerName: 'Aegis Rally',
     powerCost: 100,
-    powerDescription: 'Army-wide +20% Atk/Def & +2 HP heal (+4 HP within 3 tiles; 2× on Resonant Sisters).',
+    powerDescription: 'Army +20% Atk/Def, +2 HP (+4 HP in 3t) & +25% Aegis Shield Def in aura through enemy turn!',
     powerOffenseBonus: 20,
     powerDefenseBonus: 20,
     powerHealAmount: 40,
     powerHealRadius: 3,
     powerGlobalHealAmount: 20,
+    powerAuraDefenseBonus: 25,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -67,13 +83,16 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Gale Dive',
     powerCost: 100,
-    powerDescription: 'Army-wide +25% Atk, +15% Def, +1 Air Move & +1 HP (+2 HP within 3 tiles).',
+    powerDescription: 'Army +25% Atk, +15% Def, +1 Air Move & Tailwind Gust (2 HP AoE within 3t; 3 HP vs Air/Siege)!',
     powerOffenseBonus: 25,
     powerDefenseBonus: 15,
     powerHealAmount: 20,
     powerHealRadius: 3,
     powerGlobalHealAmount: 10,
     powerMoveBonusDomains: ['air'],
+    powerAoEDamage: 20,
+    powerAoERadius: 3,
+    powerAoEBonusVsAirOrRanged: 10,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -88,12 +107,14 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Starfall Ward',
     powerCost: 100,
-    powerDescription: 'Army-wide +20% Atk, +25% Def & +2 HP arcane ward (+3 HP within 3 tiles).',
+    powerDescription: 'Army +20% Atk, +25% Def, +2 HP ward & Solar Starfall (2 HP arcane AoE to enemies within 3t)!',
     powerOffenseBonus: 20,
     powerDefenseBonus: 25,
     powerHealAmount: 30,
     powerHealRadius: 3,
     powerGlobalHealAmount: 20,
+    powerAoEDamage: 20,
+    powerAoERadius: 3,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -108,12 +129,14 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Twin Thunder',
     powerCost: 100,
-    powerDescription: 'Army-wide +30% Atk, +15% Def & +1 Land Move breakthrough surge!',
+    powerDescription: 'Army +30% Atk, +15% Def, +1 Land Move, +35% Gate Dmg & Breakthrough (act again on KO/Breach)!',
     powerOffenseBonus: 30,
     powerDefenseBonus: 15,
     powerHealAmount: 0,
     powerHealRadius: 0,
     powerMoveBonusDomains: ['land'],
+    powerBreakthrough: true,
+    powerGateDamageBonus: 35,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -128,11 +151,12 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Iron Fortress',
     powerCost: 100,
-    powerDescription: 'Grants all Ironhold units +25% Attack and +25% Defense this turn.',
+    powerDescription: 'Army +25% Atk/Def & +25% Iron Bulwark Def inside Garrick’s aura through enemy turn!',
     powerOffenseBonus: 25,
     powerDefenseBonus: 25,
     powerHealAmount: 0,
     powerHealRadius: 0,
+    powerAuraDefenseBonus: 25,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -147,11 +171,14 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 10,
     powerName: 'Maelstrom',
     powerCost: 100,
-    powerDescription: 'Tempest surge granting +30% Attack and +15% Defense to Ironhold forces.',
+    powerDescription: 'Army +30% Atk, +15% Def, +1 Air/Naval Move & Tempest Strike (2 HP AoE within 3t)!',
     powerOffenseBonus: 30,
     powerDefenseBonus: 15,
     powerHealAmount: 0,
     powerHealRadius: 0,
+    powerMoveBonusDomains: ['air', 'naval'],
+    powerAoEDamage: 20,
+    powerAoERadius: 3,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -166,11 +193,13 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 12,
     powerName: 'Overclock Forge',
     powerCost: 100,
-    powerDescription: 'Supercharges constructs & siege weapons (+25% Attack, +20% Defense).',
+    powerDescription: 'Army +25% Atk, +20% Def, +40% Gate Dmg & repairs War Golems/Siege +2 HP!',
     powerOffenseBonus: 25,
     powerDefenseBonus: 20,
     powerHealAmount: 0,
     powerHealRadius: 0,
+    powerGateDamageBonus: 40,
+    powerRepairSiegeAmount: 20,
     resummonCost: 4000,
     resummonCooldown: 2,
   },
@@ -185,11 +214,14 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     auraDefenseBonus: 15,
     powerName: 'Iron Decree',
     powerCost: 100,
-    powerDescription: 'Commands total obedience: +30% Attack and +25% Defense across his army.',
+    powerDescription: 'Army +30% Atk, +25% Def & Obsidian Drain (1.5 HP AoE within 3t, healing Malakor)!',
     powerOffenseBonus: 30,
     powerDefenseBonus: 25,
     powerHealAmount: 0,
     powerHealRadius: 0,
+    powerAoEDamage: 15,
+    powerAoERadius: 3,
+    powerDrainHeal: true,
     resummonCost: 5000,
     resummonCooldown: 2,
   },

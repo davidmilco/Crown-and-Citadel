@@ -14,6 +14,7 @@ import { ALL_CAMPAIGN_MISSIONS, getMissionById } from '@/data/campaign';
 import { WEATHER_INFO } from '@/engine/visibility';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY } from '@/data/maps';
+import { getPuzzleById, PUZZLE_TRIALS } from '@/data/puzzles';
 import { getTutorialLessonById } from '@/data/tutorial';
 import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
@@ -51,6 +52,7 @@ import { CodexModal } from '@/ui/CodexModal';
 import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
+import { PuzzleModal } from '@/ui/PuzzleModal';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
 import { RecruitModal } from '@/ui/RecruitModal';
 import { TitleScreen } from '@/ui/TitleScreen';
@@ -108,11 +110,16 @@ export function App() {
   });
   const [zoomPct, setZoomPct] = useState(100);
   const [warRoomOpen, setWarRoomOpen] = useState(false);
+  const [puzzlesOpen, setPuzzlesOpen] = useState(false);
+  const [puzzleHintOpen, setPuzzleHintOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
   const [customBattleTrackIdx, setCustomBattleTrackIdx] = useState<number | null>(null);
   const [bgmVolPct, setBgmVolPct] = useState<number>(() => Math.round(getBgmVolume() * 100));
 
@@ -121,6 +128,7 @@ export function App() {
     realmReturnTarget,
     activeMissionId,
     activeTutorialId,
+    activePuzzleId,
     tutorialStepIndex,
     dialogueQueue,
     lastGrade,
@@ -135,6 +143,7 @@ export function App() {
     cpuDifficulty,
     game,
     selectedUnitId,
+    inspectedEnemyId,
     pendingMoveTo,
     unloadCargoId,
     hoveredTile,
@@ -144,6 +153,7 @@ export function App() {
     sfxOn,
     bgmOn,
     cutsceneMode,
+    enemyTurnSpeed,
     activeClash,
     undoSnapshot,
     turnBanner,
@@ -164,6 +174,7 @@ export function App() {
     equipRelic,
     startMission,
     startTutorial,
+    startPuzzle,
     enterRealmMap,
     returnToRealmMap,
     returnToTitle,
@@ -172,6 +183,8 @@ export function App() {
     resumeQuicksave,
     clickTile,
     hoverTile,
+    inspectTileAt,
+    toggleEnemyTurnSpeed,
     cancelSelection,
     confirmWait,
     confirmCapture,
@@ -489,6 +502,16 @@ export function App() {
             onClose={() => setWarRoomOpen(false)}
           />
         )}
+        {puzzlesOpen && (
+          <PuzzleModal
+            solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
+            onStartPuzzle={(pid) => {
+              setPuzzleHintOpen(false);
+              startPuzzle(pid);
+            }}
+            onClose={() => setPuzzlesOpen(false)}
+          />
+        )}
         {codexOpen && (
           <CodexModal
             progress={campaignProgress}
@@ -525,6 +548,7 @@ export function App() {
           onResumeQuicksave={resumeQuicksave}
           onChooseBranch={(b) => void chooseCampaignBranch(b)}
           onOpenWarRoom={() => setWarRoomOpen(true)}
+          onOpenPuzzles={() => setPuzzlesOpen(true)}
           onOpenCodex={() => setCodexOpen(true)}
           onStartTutorial={() => startTutorial('tut_1')}
           onMarkSupportRead={(sid) => void markSupportSceneRead(sid)}
@@ -544,6 +568,16 @@ export function App() {
             initialDifficulty={cpuDifficulty}
             onLaunch={startSkirmish}
             onClose={() => setWarRoomOpen(false)}
+          />
+        )}
+        {puzzlesOpen && (
+          <PuzzleModal
+            solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
+            onStartPuzzle={(pid) => {
+              setPuzzleHintOpen(false);
+              startPuzzle(pid);
+            }}
+            onClose={() => setPuzzlesOpen(false)}
           />
         )}
         {codexOpen && (
@@ -651,8 +685,17 @@ export function App() {
     };
   }
 
+  function clearLongPressTimer() {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }
+
   function handleCanvasTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
     if (dialogueQueue.length > 0) return;
+    clearLongPressTimer();
+    longPressFiredRef.current = false;
     const canvas = e.currentTarget;
     if (e.touches.length === 1) {
       const p = getTouchCanvasPoint(e.touches[0], canvas);
@@ -666,6 +709,16 @@ export function App() {
         pinchStartDist: 1,
         pinchStartZoom: cameraRef.current.zoom,
       };
+      // Long-press (420ms) inspects tile & enemy threat range without moving
+      longPressTimerRef.current = window.setTimeout(() => {
+        if (touchRef.current.mode === 'pan' && !touchRef.current.moved) {
+          const tile = screenToTile(p.sx, p.sy, cameraRef.current, game.width, game.height);
+          if (tile) {
+            longPressFiredRef.current = true;
+            inspectTileAt(tile);
+          }
+        }
+      }, 420);
     } else if (e.touches.length === 2) {
       cameraTargetRef.current = null;
       const p1 = getTouchCanvasPoint(e.touches[0], canvas);
@@ -691,7 +744,10 @@ export function App() {
     if (tr.mode === 'pan' && e.touches.length === 1) {
       const p = getTouchCanvasPoint(e.touches[0], canvas);
       const dist = Math.hypot(p.sx - tr.startX, p.sy - tr.startY);
-      if (dist > 9) tr.moved = true;
+      if (dist > 9) {
+        tr.moved = true;
+        clearLongPressTimer();
+      }
       if (tr.moved) {
         cameraTargetRef.current = null;
         const dxWorld = (p.sx - tr.startX) / cameraRef.current.zoom;
@@ -709,6 +765,7 @@ export function App() {
         );
       }
     } else if (tr.mode === 'pinch' && e.touches.length === 2) {
+      clearLongPressTimer();
       const p1 = getTouchCanvasPoint(e.touches[0], canvas);
       const p2 = getTouchCanvasPoint(e.touches[1], canvas);
       const dist = Math.max(10, Math.hypot(p2.sx - p1.sx, p2.sy - p1.sy));
@@ -730,8 +787,15 @@ export function App() {
   }
 
   function handleCanvasTouchEnd(e: React.TouchEvent<HTMLCanvasElement>) {
+    clearLongPressTimer();
     const tr = touchRef.current;
-    if (tr.mode === 'pan' && !tr.moved && e.changedTouches.length > 0 && dialogueQueue.length === 0) {
+    if (
+      tr.mode === 'pan' &&
+      !tr.moved &&
+      !longPressFiredRef.current &&
+      e.changedTouches.length > 0 &&
+      dialogueQueue.length === 0
+    ) {
       e.preventDefault();
       const p = getTouchCanvasPoint(e.changedTouches[0], e.currentTarget);
       const tile = screenToTile(p.sx, p.sy, cameraRef.current, game.width, game.height);
@@ -739,6 +803,7 @@ export function App() {
     }
     if (e.touches.length === 0) {
       touchRef.current.mode = 'none';
+      longPressFiredRef.current = false;
     }
   }
 
@@ -1138,6 +1203,22 @@ export function App() {
             </button>
             <button
               className="btn ghost"
+              onClick={toggleEnemyTurnSpeed}
+              title="Toggle CPU enemy turn animation speed (1× readable / 2× fast)"
+            >
+              ⏩ CPU Speed: {enemyTurnSpeed}×
+            </button>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setControlsOpen(true);
+              }}
+            >
+              ❓ Controls &amp; Crits
+            </button>
+            <button
+              className="btn ghost"
               onClick={() => {
                 fitToScreen();
                 setMobileMenuOpen(false);
@@ -1202,6 +1283,13 @@ export function App() {
               )}
             </span>
             <div className="camera-controls">
+              <button
+                className={`btn-cam ${enemyTurnSpeed === 2 ? 'speed-fast' : ''}`}
+                onClick={toggleEnemyTurnSpeed}
+                title="Toggle Enemy Turn Speed (1× Readable / 2× Fast)"
+              >
+                ⏩{enemyTurnSpeed}×
+              </button>
               <button className="btn-cam" onClick={() => adjustZoom(-0.15)} title="Zoom Out">
                 −
               </button>
@@ -1221,6 +1309,71 @@ export function App() {
               </button>
             </div>
           </div>
+
+          {/* Slim Army Strength & Economy Comparison Bar */}
+          {(() => {
+            const solUnits = game.units.filter((u) => u.owner === 'solaria').length;
+            const irnUnits = game.units.filter((u) => u.owner === 'ironhold').length;
+            let solInc = 0;
+            let irnInc = 0;
+            for (let y = 0; y < game.height; y++) {
+              for (let x = 0; x < game.width; x++) {
+                const t = game.tiles[y][x];
+                const inc = TERRAIN_DEFS[t.terrain].income;
+                if (t.owner === 'solaria') solInc += inc;
+                else if (t.owner === 'ironhold') irnInc += inc;
+              }
+            }
+            const totalUnits = Math.max(1, solUnits + irnUnits);
+            const solPct = Math.round((solUnits / totalUnits) * 100);
+            return (
+              <div className="intel-bar" title="Live Army Size & Income Comparison">
+                <span className="intel-side solaria">
+                  ☀ <strong>{solUnits}</strong> units · +{(solInc / 1000).toFixed(0)}k/t
+                </span>
+                <div className="intel-meter" aria-hidden="true">
+                  <div className="intel-fill-solaria" style={{ width: `${solPct}%` }} />
+                </div>
+                <span className="intel-side ironhold">
+                  +{(irnInc / 1000).toFixed(0)}k/t · <strong>{irnUnits}</strong> units ⚔
+                </span>
+              </div>
+            );
+          })()}
+
+          {activePuzzleId && !game.winner && (() => {
+            const puz = getPuzzleById(activePuzzleId);
+            if (!puz) return null;
+            return (
+              <div className="puzzle-coach-bar">
+                <div className="puzzle-coach-main">
+                  <span className="puzzle-tag">{puz.conceptTag}</span>
+                  <strong>{puz.title}</strong>
+                  <span className="muted small">— {puz.subtitle}</span>
+                </div>
+                <div className="puzzle-coach-actions">
+                  <button
+                    className="btn-cam"
+                    onClick={() => setPuzzleHintOpen((v) => !v)}
+                  >
+                    {puzzleHintOpen ? 'Hide Hint' : '💡 Hint'}
+                  </button>
+                  <button
+                    className="btn-cam"
+                    onClick={() => {
+                      setPuzzleHintOpen(false);
+                      resetBattle();
+                    }}
+                  >
+                    ↻ Retry
+                  </button>
+                </div>
+                {puzzleHintOpen && (
+                  <p className="puzzle-hint-text">💡 {puz.hint}</p>
+                )}
+              </div>
+            );
+          })()}
 
           {activeTutorial && activeTutStep && dialogueQueue.length === 0 && !game.winner && (
             <TutorialCoachBar
@@ -1247,7 +1400,15 @@ export function App() {
               onTouchStart={handleCanvasTouchStart}
               onTouchMove={handleCanvasTouchMove}
               onTouchEnd={handleCanvasTouchEnd}
-              onContextMenu={(e) => e.preventDefault()}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                if (dialogueQueue.length > 0 || cpuBusy) return;
+                if (selectedUnitId || pendingMoveTo || inspectedEnemyId) {
+                  cancelSelection();
+                } else if (undoSnapshot) {
+                  undoLastMove();
+                }
+              }}
             />
           </div>
 
@@ -1319,7 +1480,7 @@ export function App() {
           )}
 
           <div className="canvas-hint">
-            Drag or WASD/Arrows to pan • Wheel to zoom • Click allied Barracks, Aeries, or Harbors to recruit
+            Drag / WASD to pan • Wheel to zoom • Right-Click (or Esc) to cancel/undo • Long-press on touch to inspect enemy range
           </div>
 
           {turnBanner && dialogueQueue.length === 0 && !game.winner && (
@@ -1365,12 +1526,72 @@ export function App() {
             />
           )}
 
-          {codexOpen && (
+          {puzzlesOpen && (
+          <PuzzleModal
+            solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
+            onStartPuzzle={(pid) => {
+              setPuzzleHintOpen(false);
+              startPuzzle(pid);
+            }}
+            onClose={() => setPuzzlesOpen(false)}
+          />
+        )}
+        {codexOpen && (
           <CodexModal
             progress={campaignProgress}
             onClose={() => setCodexOpen(false)}
           />
         )}
+
+          {controlsOpen && (
+            <div
+              className="modal-backdrop"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setControlsOpen(false);
+              }}
+            >
+              <div className="confirm-modal controls-modal" role="dialog" aria-label="Controls and Tactics">
+                <h3>⚔ Controls &amp; Tactical Reference</h3>
+                <div className="controls-grid">
+                  <div>
+                    <h4>Desktop</h4>
+                    <ul>
+                      <li><strong>Left-Click</strong> — Select, move, attack, or recruit</li>
+                      <li><strong>Right-Click / Esc</strong> — Cancel selection or Undo Move</li>
+                      <li><strong>Tab</strong> — Cycle next ready unit</li>
+                      <li><strong>Space</strong> — Confirm Wait on staged move</li>
+                      <li><strong>Ctrl + Z</strong> — Undo last non-combat move</li>
+                      <li><strong>WASD / Arrows / Drag</strong> — Pan map · <strong>Wheel</strong> — Zoom</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>Tablet / Touch</h4>
+                    <ul>
+                      <li><strong>Tap</strong> — Select unit, move, or act</li>
+                      <li><strong>Long-Press (0.4s)</strong> — Inspect tile &amp; enemy range safely</li>
+                      <li><strong>Drag / Pinch</strong> — Pan &amp; zoom battlefield</li>
+                      <li><strong>Tap Empty / ✕</strong> — Cancel current selection</li>
+                    </ul>
+                  </div>
+                </div>
+                <div className="controls-crits">
+                  <h4>⚡ Positional Crits (+15% Atk) &amp; ★ Veterancy</h4>
+                  <p className="muted small">
+                    <strong>Charge:</strong> Knights/Outriders moving 4+ tiles ·{' '}
+                    <strong>Phalanx:</strong> Swordsmen/Pikemen beside an allied foot unit ·{' '}
+                    <strong>High Ground:</strong> Ballista/Trebuchet on Mountain/Wall/Citadel ·{' '}
+                    <strong>Flank Dive:</strong> Gryphons/Drakes vs. isolated enemy ·{' '}
+                    <strong>★ Veteran:</strong> Any unit scoring a KO gains +10% Atk/Def for the battle!
+                  </p>
+                </div>
+                <div className="confirm-actions">
+                  <button className="btn gold" onClick={() => setControlsOpen(false)}>
+                    Got It!
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {confirmLeaveOpen && !game.winner && (
             <div
@@ -1508,7 +1729,63 @@ export function App() {
             </div>
           )}
 
-          {game.winner && dialogueQueue.length === 0 && !activeTutorial && (
+          {game.winner && dialogueQueue.length === 0 && activePuzzleId && (() => {
+            const puz = getPuzzleById(activePuzzleId);
+            const nextPuz = puz
+              ? PUZZLE_TRIALS.find((x) => x.number === puz.number + 1)
+              : undefined;
+            const solved = game.winner === 'solaria';
+            return (
+              <div className={`victory-overlay ${solved ? 'is-victory' : 'is-defeat'}`}>
+                <div className={`victory-card rank-modal ${solved ? 'victory' : 'defeat'}`}>
+                  <div className={`outcome-crest ${solved ? 'victory' : 'defeat'}`}>
+                    {solved ? '🧩' : '↻'}
+                  </div>
+                  <h2>{solved ? 'Trial Solved!' : 'Try Again'}</h2>
+                  {puz && <p className="muted small">{puz.title}</p>}
+                  <p className="outcome-reason">
+                    {solved
+                      ? `Mastered ${puz?.conceptTag ?? 'the tactical puzzle'}!`
+                      : game.winReason ?? 'Not quite—reset and try another sequence!'}
+                  </p>
+                  {!solved && puz && (
+                    <div className="defeat-tip-box">
+                      <div className="defeat-tip-label">Tactical Hint</div>
+                      <p className="defeat-tip-text">{puz.hint}</p>
+                    </div>
+                  )}
+                  <div className="rank-actions">
+                    <button
+                      className={solved ? 'btn ghost' : 'btn crimson'}
+                      onClick={() => {
+                        setPuzzleHintOpen(false);
+                        resetBattle();
+                      }}
+                    >
+                      ↻ Retry Trial
+                    </button>
+                    {solved && nextPuz ? (
+                      <button
+                        className="btn gold"
+                        onClick={() => {
+                          setPuzzleHintOpen(false);
+                          startPuzzle(nextPuz.id);
+                        }}
+                      >
+                        Next Trial →
+                      </button>
+                    ) : (
+                      <button className="btn ghost" onClick={returnToRealmMap}>
+                        ← Realm Map
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {game.winner && dialogueQueue.length === 0 && !activeTutorial && !activePuzzleId && (
             <VictoryRankModal
               winner={game.winner}
               winReason={game.winReason}
@@ -1595,6 +1872,9 @@ export function App() {
                       <span>
                         ⚔ Attack {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected})
                       </span>
+                      {p.critLabel && (
+                        <span className="crit-pill">⚡ {p.critLabel}</span>
+                      )}
                       {guaranteedKo ? (
                         <span className="ko-pill">☠ KO!</span>
                       ) : likelyKo ? (
@@ -1668,6 +1948,14 @@ export function App() {
                       <strong className="dmg-out">
                         {combatPreview.attackerDamageExpected} dmg
                       </strong>
+                      {combatPreview.critLabel && (
+                        <span className="crit-pill">
+                          ⚡ {combatPreview.critLabel} +{combatPreview.critBonus}%
+                        </span>
+                      )}
+                      {combatPreview.attackerVeteran && (
+                        <span className="vet-pill">★ Vet</span>
+                      )}
                       {guaranteedKo && <span className="ko-pill">☠ KO!</span>}
                       {likelyKo && <span className="ko-pill likely">☠ Likely KO</span>}
                     </div>
@@ -1738,6 +2026,11 @@ export function App() {
                         {inspectUnit.heroId
                           ? `★ ${HERO_DEFS[inspectUnit.heroId].name}`
                           : UNIT_DEFS[inspectUnit.type].name}
+                        {inspectUnit.veteran && (
+                          <span className="vet-pill" title="Veteran: +10% Attack & +10% Defense">
+                            ★ Veteran
+                          </span>
+                        )}
                       </strong>
                       <span>HP {displayedHp(inspectUnit.hp)}/10 ({inspectUnit.hp})</span>
                     </div>

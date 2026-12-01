@@ -92,6 +92,8 @@ export interface Unit {
   /** Internal HP from 1 to 100. Displayed HP is Math.ceil(hp / 10). */
   hp: number;
   acted: boolean;
+  /** In-battle Veterancy earned on scoring a KO (+10% Atk / +10% Def for rest of battle) */
+  veteran?: boolean;
   heroId?: HeroId;
   /** Units currently carried inside a transport (War Wagon, Pegasus Skiff, Longship) */
   cargo?: Unit[];
@@ -116,6 +118,8 @@ export interface PlayerState {
   /** 0..100 Valor/Arcane Meter */
   valor: number;
   heroPowerActive: boolean;
+  /** Whether a Breakthrough Hero Power (e.g. Tilly) has already granted its bonus action this turn */
+  heroBreakthroughUsed?: boolean;
   /** Turns remaining before a fallen hero can be re-summoned at the Citadel */
   heroCooldown: number;
   /** Optional equipped Royal Armory Tactical Relic for this battle */
@@ -207,7 +211,16 @@ export type ActionEvent =
       newHp: number;
       refundGold: number;
     }
-  | { type: 'hero_power'; heroId: HeroId; realm: RealmId; powerName: string; affectedUnitIds: string[] }
+  | {
+      type: 'hero_power';
+      heroId: HeroId;
+      realm: RealmId;
+      powerName: string;
+      affectedUnitIds: string[];
+      damagedEnemyIds?: string[];
+    }
+  | { type: 'hero_breakthrough'; unitId: string; heroId: HeroId; coord: Coord }
+  | { type: 'unit_promoted'; unitId: string; coord: Coord }
   | { type: 'recruit'; unitId: string; unitType: UnitTypeId; coord: Coord; cost: number }
   | { type: 'resummon_hero'; unitId: string; heroId: HeroId; coord: Coord }
   | { type: 'turn_start'; turn: number; realm: RealmId; income: number; healedUnitIds: string[] }
@@ -228,4 +241,8 @@ export interface CombatPreview {
   canCounter: boolean;
   attackerInAura: boolean;
   defenderInAura: boolean;
+  critLabel?: string;
+  critBonus?: number;
+  attackerVeteran?: boolean;
+  defenderVeteran?: boolean;
 }

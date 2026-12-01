@@ -117,6 +117,7 @@ export function TitleScreen({
   onOpenCodex,
 }: TitleScreenProps) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
 
   const activeProfile =
     PLAYER_PROFILES.find((p) => p.id === activeProfileId) ?? PLAYER_PROFILES[0];
@@ -221,11 +222,57 @@ export function TitleScreen({
         </nav>
       </main>
 
-      {/* Bottom Corner Version Stamp */}
+      {/* Bottom Corner Credits & Version Stamp */}
       <div className="title-bottom-chrome">
-        <span />
-        <span className="title-version-stamp">v5.0</span>
+        <button
+          className="title-credits-btn"
+          onClick={() => setCreditsOpen(true)}
+          title="View Credits & Attributions"
+        >
+          📜 Credits
+        </button>
+        <span className="title-version-stamp">v6.0</span>
       </div>
+
+      {creditsOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCreditsOpen(false);
+          }}
+        >
+          <div className="confirm-modal controls-modal" role="dialog" aria-label="Credits">
+            <h3>👑 Crown &amp; Citadel — Credits</h3>
+            <p className="muted small" style={{ marginBottom: 10 }}>
+              A Medieval High-Fantasy tactical war simulator inspired by <em>Advance Wars</em>,{' '}
+              <em>Wargroove</em>, and <em>Shining Force</em>. Dedicated to the Four Sisters:
+              Wren, Percy, Mona, and Tilly.
+            </p>
+            <div className="controls-crits">
+              <h4>Design, Engine &amp; Pixel Craft</h4>
+              <p className="muted small">
+                Built with TypeScript, React 19, HTML5 Canvas 2D, Zustand, Web Workers,
+                WebAudio, and IndexedDB — with a 100% Fair AI Guarantee (zero hidden resource
+                or vision cheating).
+              </p>
+            </div>
+            <div className="controls-crits">
+              <h4>Soundtrack &amp; Audio</h4>
+              <p className="muted small">
+                Features original orchestral fantasy loops (<em>Crown &amp; Citadel Theme</em>,{' '}
+                <em>Lively Meadow</em>, <em>Blackmoor Tides</em>, <em>Battle in the Winter</em>,{' '}
+                <em>Little Town</em>, <em>Dark Descent</em>) paired with a custom WebAudio
+                medieval harp/brass synthesizer &amp; SFX engine.
+              </p>
+            </div>
+            <div className="confirm-actions">
+              <button className="btn gold" onClick={() => setCreditsOpen(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

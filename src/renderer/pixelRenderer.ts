@@ -3882,6 +3882,19 @@ function drawUnit(
       ctx.fillText(auraCount >= 3 ? '♛' : auraCount === 2 ? '✦' : '★', px + 8.5, py + 11.5);
     }
 
+    // Veteran promotion chevron badge (top-right, golden star)
+    if (unit.veteran) {
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(px + TILE_SIZE - 14, py + 2, 12, 12);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + TILE_SIZE - 13.5, py + 2.5, 11, 11);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('★', px + TILE_SIZE - 8, py + 11);
+    }
+
     // Cargo pip indicator for loaded transports (bottom-left)
     if (unit.cargo && unit.cargo.length > 0) {
       ctx.fillStyle = '#0f172a';
