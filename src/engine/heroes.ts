@@ -211,6 +211,25 @@ export function getCombatModifiers(
     defense += 5;
   }
 
+  // Optional War Room Weather modifiers (applied identically to both realms)
+  const weather = state.modifiers?.weather ?? 'clear';
+  if (weather !== 'clear') {
+    const unitHere = state.units.find(
+      (u) => u.owner === realm && u.x === coord.x && u.y === coord.y
+    );
+    const uDef = unitHere ? UNIT_DEFS[unitHere.type] : null;
+    if (weather === 'rain' && uDef && uDef.maxRange > 1) {
+      offense -= 10;
+    } else if (weather === 'stormy_seas' && uDef && uDef.domain === 'air') {
+      offense -= 10;
+    } else if (
+      weather === 'alpine_gale' &&
+      (tileTerrain === 'woods' || tileTerrain === 'mountain' || tileTerrain === 'wall')
+    ) {
+      defense += 5;
+    }
+  }
+
   return { offense, defense, inAura, bondName };
 }
 

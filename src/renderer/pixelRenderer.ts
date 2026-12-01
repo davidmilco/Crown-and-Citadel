@@ -4,6 +4,7 @@ import {
   getCommandAuraCoverage,
   getCoveringHeroes,
 } from '@/engine/heroes';
+import { computeVisibleTiles, isUnitVisibleToRealm } from '@/engine/visibility';
 import { BASE_DAMAGE } from '@/data/units';
 import {
   computeDangerZone,
@@ -628,6 +629,27 @@ export function renderBattleCanvas(
     }
   }
 
+  // 5b. Fair Fog of War Veil (when enabled in War Room modifiers)
+  const fogViewerRealm =
+    !game.players.solaria.isCpu && game.players.ironhold.isCpu
+      ? 'solaria'
+      : game.activeRealm;
+  const visibleTiles = game.modifiers?.fogOfWar
+    ? computeVisibleTiles(game, fogViewerRealm)
+    : null;
+  if (visibleTiles) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 15, 32, 0.54)';
+    for (let y = 0; y < game.height; y++) {
+      for (let x = 0; x < game.width; x++) {
+        if (!visibleTiles.has(`${x},${y}`)) {
+          ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   // 6. Draw Units (with smooth tile-by-tile walk + combat lunge + staged preview)
   const computeWalkOffset = (unitId: string, anchorX: number, anchorY: number) => {
     if (!moveAnim || moveAnim.unitId !== unitId || moveAnim.path.length < 2) {
@@ -649,6 +671,9 @@ export function renderBattleCanvas(
   };
 
   for (const unit of game.units) {
+    if (visibleTiles && !isUnitVisibleToRealm(game, unit, fogViewerRealm, visibleTiles)) {
+      continue;
+    }
     const isMovingGhost = selectedUnit?.id === unit.id && pendingMoveTo !== null;
     const lunge = computeUnitLungeOffset(unit, activeClash, timeMs);
     const walk = isMovingGhost ? { dx: 0, dy: 0 } : computeWalkOffset(unit.id, unit.x, unit.y);
@@ -680,6 +705,9 @@ export function renderBattleCanvas(
   if (selectedUnit) {
     for (const enemy of game.units) {
       if (enemy.owner === selectedUnit.owner) continue;
+      if (visibleTiles && !isUnitVisibleToRealm(game, enemy, fogViewerRealm, visibleTiles)) {
+        continue;
+      }
       const baseDmg = BASE_DAMAGE[selectedUnit.type][enemy.type];
       if (baseDmg <= 0) continue;
       const isStrong = baseDmg >= 65;

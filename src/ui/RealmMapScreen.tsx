@@ -66,6 +66,7 @@ interface RealmMapScreenProps {
   onEquipRelic: (relicId: RelicId | null) => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
+  onReturnToTitle?: () => void;
 }
 
 const WORLD_REGION_POS: Record<
@@ -214,6 +215,7 @@ export function RealmMapScreen({
   onEquipRelic,
   bgmOn,
   onToggleBgm,
+  onReturnToTitle,
 }: RealmMapScreenProps) {
   const [viewMode, setViewMode] = useState<'world' | 'theater'>(
     () => returnTarget?.viewMode ?? 'world'
@@ -533,6 +535,15 @@ export function RealmMapScreen({
           >
             {bgmOn ? '🔊' : '🔇'}
           </button>
+          {onReturnToTitle && (
+            <button
+              className="btn ghost"
+              onClick={onReturnToTitle}
+              title="Return to Title Screen"
+            >
+              ⌂ Title
+            </button>
+          )}
           <div className="dev-popover-wrap" ref={devMenuRef}>
             <button
               className={`btn ghost ${devMode || unlockAll ? 'dev-active' : ''}`}

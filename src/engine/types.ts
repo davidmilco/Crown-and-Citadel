@@ -122,6 +122,15 @@ export interface PlayerState {
   activeRelicId?: RelicId;
 }
 
+export type StartingGoldPreset = 'standard' | 'rich' | 'blitz';
+export type WeatherType = 'clear' | 'rain' | 'stormy_seas' | 'alpine_gale';
+
+export interface MatchModifiers {
+  startingGold?: StartingGoldPreset;
+  weather?: WeatherType;
+  fogOfWar?: boolean;
+}
+
 export interface GameState {
   seed: number;
   rngState: number;
@@ -138,6 +147,8 @@ export interface GameState {
   winReason: string | null;
   nextUnitSeq: number;
   log: string[];
+  /** Optional War Room skirmish modifiers (Starting Gold, Weather, Fair Fog of War) */
+  modifiers?: MatchModifiers;
 }
 
 export type GameAction =

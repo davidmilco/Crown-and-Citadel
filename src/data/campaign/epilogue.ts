@@ -63,7 +63,60 @@ export const EPILOGUE_MISSIONS: MissionDef[] = [
         text: 'Thank you, Garrick. That is the Solaria we fought for.',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'ep1_turn3_militia',
+        once: true,
+        condition: { type: 'turn_start', turn: 3, realm: 'solaria' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Border Scout',
+                portraitId: 'scout',
+                side: 'left',
+                expression: 'smiling',
+                text: 'Princess Wren! The rebuilt border villages heard your horn—volunteer Pikemen and a Sun Cleric have rallied to the road!',
+              },
+              {
+                speaker: 'Wren',
+                portraitId: 'wren',
+                side: 'left',
+                expression: 'smiling',
+                text: 'Welcome to the line, friends! Form up inside the Golden Aegis!',
+              },
+            ],
+          },
+          {
+            type: 'spawn_units',
+            units: [
+              { type: 'pikemen', owner: 'solaria', x: 1, y: 4 },
+              { type: 'sun_cleric', owner: 'solaria', x: 1, y: 6 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'ep1_gate_breach',
+        once: true,
+        condition: { type: 'gate_breached' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Warden Garrick',
+                portraitId: 'garrick',
+                side: 'right',
+                expression: 'surprised',
+                text: 'You broke the border gate in record time! Ironhold holdouts—hold the inner courtyard with honor!',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'ep2_percys_horizon',
@@ -115,7 +168,40 @@ export const EPILOGUE_MISSIONS: MissionDef[] = [
         text: 'Trade ships are already hoisting white sails! Every harbor from here to the sunrise is free!',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'ep2_turn4_corsairs',
+        once: true,
+        condition: { type: 'turn_start', turn: 4, realm: 'ironhold' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Admiral Vespera',
+                portraitId: 'vespera',
+                side: 'right',
+                expression: 'smug',
+                text: 'Caught a fresh tailwind from the outer reefs! Let’s see your Gryphons outfly my storm-wing reserves!',
+              },
+              {
+                speaker: 'Percy',
+                portraitId: 'percy',
+                side: 'left',
+                expression: 'determined',
+                text: 'More sails on the horizon? Good—more targets for Sunwing! Keep our harbors locked down!',
+              },
+            ],
+          },
+          {
+            type: 'spawn_units',
+            units: [
+              { type: 'wind_drakes', owner: 'ironhold', x: 18, y: 2 },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'ep3_monas_archive',
@@ -167,7 +253,40 @@ export const EPILOGUE_MISSIONS: MissionDef[] = [
         text: 'The Crucible is calm and singing in solar harmony. Even Kael volunteered to catalog the blueprints!',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'ep3_turn4_forge_surge',
+        once: true,
+        condition: { type: 'turn_start', turn: 4, realm: 'ironhold' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'High Artificer Kael',
+                portraitId: 'kael',
+                side: 'right',
+                expression: 'surprised',
+                text: 'Oops—the secondary furnace just auto-cycled! Another War Golem is marching off the assembly line!',
+              },
+              {
+                speaker: 'Mona',
+                portraitId: 'mona',
+                side: 'left',
+                expression: 'determined',
+                text: 'Battle Mages and Sun Clerics, focus solar fire on the Golem’s rune-core before it reaches our flank!',
+              },
+            ],
+          },
+          {
+            type: 'spawn_units',
+            units: [
+              { type: 'war_golem', owner: 'ironhold', x: 16, y: 6 },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'ep4_tillys_thunder',
@@ -219,7 +338,41 @@ export const EPILOGUE_MISSIONS: MissionDef[] = [
         text: 'WOOHOO! The Ashen Wall is wide open from coast to crest—and the supply caravans are already rolling through!',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'ep4_turn3_vanguard_charge',
+        once: true,
+        condition: { type: 'turn_start', turn: 3, realm: 'solaria' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Tilly',
+                portraitId: 'tilly',
+                side: 'left',
+                expression: 'smiling',
+                text: 'Hear those hooves? My outrider squadron just crested the ridge—time to roll right through the pass!',
+              },
+              {
+                speaker: 'Warden Garrick',
+                portraitId: 'garrick',
+                side: 'right',
+                expression: 'determined',
+                text: 'Brace pikes! Never let Princess Tilly build a full gallop!',
+              },
+            ],
+          },
+          {
+            type: 'spawn_units',
+            units: [
+              { type: 'outriders', owner: 'solaria', x: 1, y: 5 },
+              { type: 'knights', owner: 'solaria', x: 2, y: 7 },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'ep5_crown_of_four',
@@ -286,6 +439,59 @@ export const EPILOGUE_MISSIONS: MissionDef[] = [
         text: 'Thank you for leading us through every battle, Commander. Solaria is home at last.',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'ep5_turn4_grand_salute',
+        once: true,
+        condition: { type: 'turn_start', turn: 4, realm: 'solaria' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Border Scout',
+                portraitId: 'scout',
+                side: 'left',
+                expression: 'smiling',
+                text: 'The crowd at the Citadel ramparts is on its feet! Royal honor-guards have joined the tournament field!',
+              },
+              {
+                speaker: 'Wren',
+                portraitId: 'wren',
+                side: 'left',
+                expression: 'smiling',
+                text: 'Let’s keep all four banners together and bring the Crown of Four home!',
+              },
+            ],
+          },
+          {
+            type: 'spawn_units',
+            units: [
+              { type: 'sun_cleric', owner: 'solaria', x: 2, y: 8 },
+              { type: 'gryphon_riders', owner: 'solaria', x: 2, y: 6 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'ep5_iron_challenge',
+        once: true,
+        condition: { type: 'property_captured', realm: 'solaria' },
+        effects: [
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'High Regent Malakor',
+                portraitId: 'malakor',
+                side: 'right',
+                expression: 'determined',
+                text: 'Even in a wargame, I will not yield a single stone without a fight! Show me the strength of all four sisters!',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
 ];

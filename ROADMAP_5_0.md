@@ -83,7 +83,7 @@
 | Phase | Milestone | Status |
 | :---: | :--- | :---: |
 | **5.1** | Battle Feel, Pacing & Balance (Enemy Turn Pacing, Valor Rebalance, Undo Move, Defeat Screen, Forecast Polish) | ✅ Done |
-| **5.2** | Visual Craft Pass II (World Map Pins, Action Projectiles/FX, Hero/Portrait Polish) | 🔄 Next |
-| **5.3** | Epilogue & Campaign Depth (Mission Triggers & Banter Gaps) | 🔄 Planned |
-| **5.4** | War Room Replayability & Navigation (Modifiers, Restart, Quit to Title) | 🔄 Planned |
-| **5.5** | Audio & Atmosphere Finishing Touches (Persisted Prefs, Hub & Fanfares) | 🔄 Planned |
+| **5.2** | Visual Craft Pass II (World Map Pins, Action Projectiles/FX, Hero/Portrait Polish) | ✅ Done |
+| **5.3** | Epilogue & Campaign Depth (Mission Triggers & Banter Gaps) | ✅ Done |
+| **5.4** | War Room Replayability & Navigation (Modifiers, Restart, Quit to Title) | ✅ Done |
+| **5.5** | Audio & Atmosphere Finishing Touches (Persisted Prefs, Hub & Fanfares) | ✅ Done |

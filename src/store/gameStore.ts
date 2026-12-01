@@ -6,19 +6,25 @@ import {
   isSfxEnabled,
   playAttackSfx,
   playCaptureSfx,
+  playDefeatFanfare,
   playGateHitSfx,
   playHealSfx,
   playHeroPowerSfx,
   playKoSfx,
   playMoveSfx,
   playTransportSfx,
+  playVictoryFanfare,
   setSfxEnabled,
 } from '@/audio/sfx';
 import type { MoveAnim } from '@/renderer/pixelRenderer';
 import {
+  spawnAttackProjectile,
   spawnCaptureConfetti,
+  spawnCapturePulse,
   spawnCombatSparks,
   spawnExplosion,
+  spawnGoldBurst,
+  spawnHealRing,
   spawnHeroPowerBurst,
   spawnHeroPowerShockwave,
 } from '@/renderer/particles';
@@ -89,12 +95,14 @@ import {
   reconstructPath,
   type ReachableMap,
 } from '@/engine/pathfinding';
+import { applyMatchModifiers } from '@/engine/visibility';
 import type {
   ActionEvent,
   Coord,
   GameAction,
   GameState,
   HeroId,
+  MatchModifiers,
   RealmId,
   RelicId,
   TerrainType,
@@ -256,7 +264,9 @@ interface GameStore {
     ironholdHeroId: HeroId;
     cpuDifficulty: AiDifficulty;
     isHotseat?: boolean;
+    modifiers?: MatchModifiers;
   }) => void;
+  returnToTitle: () => void;
   resetBattle: () => void;
 }
 
@@ -442,12 +452,13 @@ function buildCombatClashAndSfx(
       spawnCaptureConfetti(ev.coord, ev.newOwner);
     } else if (ev.type === 'supply_claimed') {
       playCaptureSfx(true);
-      spawnCaptureConfetti(ev.coord, ev.realm);
+      spawnGoldBurst(ev.coord);
     } else if (ev.type === 'unit_healed') {
       playHealSfx();
-      spawnHeroPowerBurst([ev.coord]);
+      spawnHealRing(ev.coord);
     } else if (ev.type === 'capture_progress') {
       playCaptureSfx(false);
+      spawnCapturePulse(ev.coord, prevState.activeRealm);
     } else if (ev.type === 'unit_loaded') {
       playTransportSfx(false);
     } else if (ev.type === 'unit_unloaded') {
@@ -478,18 +489,21 @@ function buildCombatClashAndSfx(
       const attackerKo = !atkAfter;
 
       playAttackSfx(atkBefore.type, false, 0.04);
+      const defenderCoord = { x: defBefore.x, y: defBefore.y };
+      spawnAttackProjectile(attackerCoord, defenderCoord, atkBefore.type);
       const sparkKind =
         atkBefore.type === 'dragon'
           ? 'fire'
           : atkBefore.type === 'battle_mage' || atkBefore.type === 'hero_stormmage'
             ? 'arcane'
             : 'steel';
-      spawnCombatSparks({ x: defBefore.x, y: defBefore.y }, sparkKind);
+      spawnCombatSparks(defenderCoord, sparkKind);
       if (defenderKo) playKoSfx(0.24);
       if (hasCounter) {
         playAttackSfx(defBefore.type, true, 0.52);
         if (typeof window !== 'undefined') {
           window.setTimeout(() => {
+            spawnAttackProjectile(defenderCoord, attackerCoord, defBefore.type);
             spawnCombatSparks(attackerCoord, 'steel');
           }, 540);
         }
@@ -549,6 +563,7 @@ function buildCombatClashAndSfx(
           ? moveEv.path[moveEv.path.length - 1]
           : { x: atkBefore.x, y: atkBefore.y };
       playGateHitSfx(breached);
+      spawnAttackProjectile(attackerCoord, gateEv.gateCoord, atkBefore.type);
       spawnCombatSparks(gateEv.gateCoord, 'rubble');
       if (breached) spawnExplosion(gateEv.gateCoord);
 
@@ -691,9 +706,14 @@ export const useGameStore = create<GameStore>((set, get) => {
       }).then((progress) => set({ campaignProgress: progress }));
     }
 
-    // Handle Victory grading & persistence
+    // Handle Victory grading, fanfare & persistence
     let grade: MissionGrade | null = prevStore.lastGrade;
     if (nextState.winner && !prev.winner) {
+      if (nextState.winner === 'solaria') {
+        playVictoryFanfare();
+      } else {
+        playDefeatFanfare();
+      }
       if (nextState.winner === 'solaria' && activeMission) {
         grade = computeMissionGrade(nextState.turn, activeMission.parTurns, nextStats);
         if (activeMission.victoryDialogue.length > 0) {
@@ -2043,12 +2063,22 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startSkirmish: ({ mapId, solariaHeroId, ironholdHeroId, cpuDifficulty, isHotseat = false }) => {
-      const nextGame = MAP_REGISTRY[mapId].create(
-        Date.now() & 0x7fffffff,
-        !isHotseat,
-        solariaHeroId,
-        ironholdHeroId
+    startSkirmish: ({
+      mapId,
+      solariaHeroId,
+      ironholdHeroId,
+      cpuDifficulty,
+      isHotseat = false,
+      modifiers,
+    }) => {
+      const nextGame = applyMatchModifiers(
+        MAP_REGISTRY[mapId].create(
+          Date.now() & 0x7fffffff,
+          !isHotseat,
+          solariaHeroId,
+          ironholdHeroId
+        ),
+        modifiers
       );
       const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
       set((s) => ({
@@ -2079,6 +2109,22 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
+    returnToTitle: () =>
+      set({
+        screen: 'title',
+        realmReturnTarget: null,
+        activeTutorialId: null,
+        tutorialStepIndex: 0,
+        selectedUnitId: null,
+        inspectedEnemyId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        recruitBarracks: null,
+        dialogueQueue: [],
+        cpuBusy: false,
+      }),
+
     resetBattle: () => {
       const { activeMissionId, mapId, solariaHeroId, ironholdHeroId, game } = get();
       const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
@@ -2086,11 +2132,14 @@ export const useGameStore = create<GameStore>((set, get) => {
         get().startMission(activeMission);
         return;
       }
-      const nextGame = MAP_REGISTRY[mapId].create(
-        undefined,
-        game.players.ironhold.isCpu,
-        solariaHeroId,
-        ironholdHeroId
+      const nextGame = applyMatchModifiers(
+        MAP_REGISTRY[mapId].create(
+          undefined,
+          game.players.ironhold.isCpu,
+          solariaHeroId,
+          ironholdHeroId
+        ),
+        game.modifiers
       );
       const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
       set((s) => ({

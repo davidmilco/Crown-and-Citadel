@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { AI_PROFILES } from '@/ai/profiles';
 import {
   BATTLE_TRACKS,
+  getBgmVolume,
   getDefaultBattleTrackForMap,
   setBgmTrack,
+  setBgmVolume,
   TRACK_TITLES,
   unlockBgmAudio,
   type BgmTrack,
 } from '@/audio/bgm';
 import { ALL_CAMPAIGN_MISSIONS, getMissionById } from '@/data/campaign';
+import { WEATHER_INFO } from '@/engine/visibility';
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY } from '@/data/maps';
 import { getTutorialLessonById } from '@/data/tutorial';
@@ -111,6 +114,7 @@ export function App() {
   const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [customBattleTrackIdx, setCustomBattleTrackIdx] = useState<number | null>(null);
+  const [bgmVolPct, setBgmVolPct] = useState<number>(() => Math.round(getBgmVolume() * 100));
 
   const {
     screen,
@@ -162,6 +166,7 @@ export function App() {
     startTutorial,
     enterRealmMap,
     returnToRealmMap,
+    returnToTitle,
     dismissDialogue,
     quicksaveBattle,
     resumeQuicksave,
@@ -529,6 +534,7 @@ export function App() {
           onEquipRelic={(rid) => void equipRelic(rid)}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}
+          onReturnToTitle={returnToTitle}
         />
         {warRoomOpen && (
           <WarRoomModal
@@ -1105,6 +1111,25 @@ export function App() {
             <button className="btn ghost" onClick={toggleBgm}>
               🎵 {bgmOn ? TRACK_TITLES[currentBattleTrack] : 'Muted'}
             </button>
+            <label
+              className="btn ghost"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'default' }}
+            >
+              <span>🔊 {bgmVolPct}%</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={bgmVolPct}
+                onChange={(e) => {
+                  const pct = Number(e.target.value);
+                  setBgmVolPct(pct);
+                  setBgmVolume(pct / 100);
+                }}
+                aria-label="Music Volume"
+                style={{ width: 78 }}
+              />
+            </label>
             <button className="btn ghost" onClick={cycleBattleSong}>
               ⏭ Next Song
             </button>
@@ -1130,6 +1155,25 @@ export function App() {
             >
               💾 {toastMessage ?? 'Quicksave'}
             </button>
+            <button
+              className="btn ghost"
+              disabled={cpuBusy}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                resetBattle();
+              }}
+            >
+              ↻ Restart Battle
+            </button>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                returnToTitle();
+              }}
+            >
+              ⌂ Title Screen
+            </button>
           </div>
         )}
       </header>
@@ -1139,6 +1183,23 @@ export function App() {
           <div className="camera-bar">
             <span className="camera-label">
               {activeMission ? activeMission.objective.summary : `${currentMap.name} (${currentMap.sizeLabel})`}
+              {game.modifiers?.weather && game.modifiers.weather !== 'clear' && (
+                <span
+                  className="hud-mod-pill"
+                  title={WEATHER_INFO[game.modifiers.weather].summary}
+                >
+                  {WEATHER_INFO[game.modifiers.weather].icon}{' '}
+                  {WEATHER_INFO[game.modifiers.weather].label}
+                </span>
+              )}
+              {game.modifiers?.fogOfWar && (
+                <span
+                  className="hud-mod-pill fog"
+                  title="Fair Fog of War active — both sides spot enemies within vision range"
+                >
+                  🌫 Fog of War
+                </span>
+              )}
             </span>
             <div className="camera-controls">
               <button className="btn-cam" onClick={() => adjustZoom(-0.15)} title="Zoom Out">
@@ -1344,6 +1405,15 @@ export function App() {
                       💾 Save &amp; Leave
                     </button>
                   )}
+                  <button
+                    className="btn ghost"
+                    onClick={() => {
+                      setConfirmLeaveOpen(false);
+                      resetBattle();
+                    }}
+                  >
+                    ↻ Restart
+                  </button>
                   <button
                     className="btn danger"
                     onClick={() => {

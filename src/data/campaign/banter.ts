@@ -35,6 +35,42 @@ const BOSS_CLASH_BANTER: Partial<Record<string, DialogueLine[]>> = {
     { speaker: 'Mona', portraitId: 'mona', side: 'left', expression: 'determined', text: 'Every dark rune on your fortress has a flaw, Malakor—and I just found it!' },
     { speaker: 'High Regent Malakor', portraitId: 'malakor', side: 'right', expression: 'surprised', text: 'Impossible! How could a child unravel the Obsidian Seal?!' },
   ],
+  'wren:vespera': [
+    { speaker: 'Admiral Vespera', portraitId: 'vespera', side: 'right', expression: 'smug', text: 'Heavy plate armor on open water? One rogue wave and you sink like an anchor, Princess!' },
+    { speaker: 'Wren', portraitId: 'wren', side: 'left', expression: 'determined', text: 'An anchor holds steady through any storm, Vespera—and so does Solaria!' },
+  ],
+  'wren:kael': [
+    { speaker: 'High Artificer Kael', portraitId: 'kael', side: 'right', expression: 'smug', text: 'A classic Solarian tower-shield! Let us test its tensile limit against Ironhold siege steel!' },
+    { speaker: 'Wren', portraitId: 'wren', side: 'left', expression: 'determined', text: 'You can measure my shield all day, Kael—it will not break while my people stand behind it!' },
+  ],
+  'percy:garrick': [
+    { speaker: 'Warden Garrick', portraitId: 'garrick', side: 'right', expression: 'determined', text: 'No fortress wall can block the sky, eh, Princess Percy? Then my pikemen will meet your dive head-on!' },
+    { speaker: 'Percy', portraitId: 'percy', side: 'left', expression: 'smiling', text: 'Fair warning, Warden—Sunwing dives faster than your pikes can pivot!' },
+  ],
+  'percy:kael': [
+    { speaker: 'High Artificer Kael', portraitId: 'kael', side: 'right', expression: 'surprised', text: 'Hold still! How am I supposed to calibrate my anti-air ballistae when you keep banking?!' },
+    { speaker: 'Percy', portraitId: 'percy', side: 'left', expression: 'smug', text: 'Sorry, Professor—I only fly in straight lines when I’m diving straight at your gears!' },
+  ],
+  'mona:garrick': [
+    { speaker: 'Warden Garrick', portraitId: 'garrick', side: 'right', expression: 'determined', text: 'Arcane fire may melt iron, Princess Mona, yet discipline outlasts any spell!' },
+    { speaker: 'Mona', portraitId: 'mona', side: 'left', expression: 'determined', text: 'Then let us see whether your shield wall holds when the stars themselves align against it!' },
+  ],
+  'mona:vespera': [
+    { speaker: 'Admiral Vespera', portraitId: 'vespera', side: 'right', expression: 'smug', text: 'Scholar of the sun, meet mistress of the tempest! My stormclouds blot out your precious light!' },
+    { speaker: 'Mona', portraitId: 'mona', side: 'left', expression: 'determined', text: 'Clouds scatter when solar geometry strikes true—watch closely, Admiral!' },
+  ],
+  'tilly:garrick': [
+    { speaker: 'Warden Garrick', portraitId: 'garrick', side: 'right', expression: 'smug', text: 'Still charging headfirst without checking the flank, Princess Tilly?' },
+    { speaker: 'Tilly', portraitId: 'tilly', side: 'left', expression: 'smiling', text: 'Who needs a flank when Thunderhoof can punch straight through the front door?!' },
+  ],
+  'tilly:vespera': [
+    { speaker: 'Admiral Vespera', portraitId: 'vespera', side: 'right', expression: 'surprised', text: 'Cavalry storming my coastal battery?! Have you lost your mind, girl?!' },
+    { speaker: 'Tilly', portraitId: 'tilly', side: 'left', expression: 'smiling', text: 'Your cannons shoot slow and my horse runs fast—math’s Mona’s job, but I like those odds!' },
+  ],
+  'tilly:kael': [
+    { speaker: 'High Artificer Kael', portraitId: 'kael', side: 'right', expression: 'surprised', text: 'Wait—don’t dent the chassis! That War Golem took six months of precision riveting!' },
+    { speaker: 'Tilly', portraitId: 'tilly', side: 'left', expression: 'smiling', text: 'Oops! Good thing my lightning lance comes with free rapid disassembly!' },
+  ],
 };
 
 export function getBossClashBanter(

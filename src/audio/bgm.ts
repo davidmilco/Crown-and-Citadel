@@ -367,9 +367,39 @@ const TRACKS: Record<Exclude<BgmTrack, 'title_screen'>, TrackDef> = {
   },
 };
 
+const BGM_ENABLED_KEY = 'cc_bgm_enabled_v1';
+const BGM_VOLUME_KEY = 'cc_bgm_volume_v1';
+
+function loadStoredBool(key: string, fallback: boolean): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function loadStoredVolume(key: string, fallback: number): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(key);
+    if (raw !== null) {
+      const n = Number(raw);
+      if (Number.isFinite(n)) return Math.min(1, Math.max(0, n));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
 let bgmCtx: AudioContext | null = null;
 let masterFilter: BiquadFilterNode | null = null;
-let bgmEnabled = true;
+let bgmEnabled = loadStoredBool(BGM_ENABLED_KEY, true);
+let bgmVolume = loadStoredVolume(BGM_VOLUME_KEY, 0.42);
 let activeTrack: BgmTrack | null = null;
 let stepIndex = 0;
 let timerId: number | null = null;
@@ -377,7 +407,6 @@ let htmlAudio: HTMLAudioElement | null = null;
 let htmlAudioUrl: string | null = null;
 let fadeInTimer: number | null = null;
 
-const TARGET_HTML_VOLUME = 0.42;
 const CROSSFADE_MS = 600;
 const FADE_STEP_MS = 30;
 
@@ -443,7 +472,7 @@ function playHtmlAudio(url: string): void {
           return;
         }
         step += 1;
-        el.volume = Math.min(TARGET_HTML_VOLUME, (step / steps) * TARGET_HTML_VOLUME);
+        el.volume = Math.min(bgmVolume, (step / steps) * bgmVolume);
         if (step >= steps && fadeInTimer !== null) {
           window.clearInterval(fadeInTimer);
           fadeInTimer = null;
@@ -452,7 +481,7 @@ function playHtmlAudio(url: string): void {
     })
     .catch(() => {
       // Browser autoplay gate: restore volume so unlockBgmAudio can play cleanly
-      el.volume = TARGET_HTML_VOLUME;
+      el.volume = bgmVolume;
     });
 }
 
@@ -519,6 +548,7 @@ function tickStep(): void {
   const bassEv = track.bass[idx];
   const harpEv = track.harp[idx];
 
+  const synthScale = bgmVolume / 0.42;
   if (leadEv) {
     playVoice(
       audio.ctx,
@@ -526,7 +556,7 @@ function tickStep(): void {
       leadEv.f,
       (leadEv.d ?? 1) * stepSec * 0.96,
       track.leadWave,
-      0.046,
+      0.046 * synthScale,
       0.03
     );
   }
@@ -537,7 +567,7 @@ function tickStep(): void {
       bassEv.f,
       (bassEv.d ?? 1) * stepSec * 0.92,
       'sine',
-      0.052,
+      0.052 * synthScale,
       0.04
     );
   }
@@ -548,7 +578,7 @@ function tickStep(): void {
       harpEv.f,
       (harpEv.d ?? 1) * stepSec * 0.85,
       'triangle',
-      0.02,
+      0.02 * synthScale,
       0.012
     );
   }
@@ -604,6 +634,13 @@ export function setBgmTrack(track: BgmTrack | null): void {
 
 export function setBgmEnabled(enabled: boolean): void {
   bgmEnabled = enabled;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(BGM_ENABLED_KEY, String(enabled));
+    }
+  } catch {
+    // ignore storage errors
+  }
   if (!enabled) {
     if (timerId !== null) {
       window.clearInterval(timerId);
@@ -618,4 +655,22 @@ export function setBgmEnabled(enabled: boolean): void {
 
 export function isBgmEnabled(): boolean {
   return bgmEnabled;
+}
+
+export function getBgmVolume(): number {
+  return bgmVolume;
+}
+
+export function setBgmVolume(volume: number): void {
+  bgmVolume = Math.min(1, Math.max(0, volume));
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(BGM_VOLUME_KEY, String(bgmVolume));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  if (htmlAudio && fadeInTimer === null) {
+    htmlAudio.volume = bgmVolume;
+  }
 }

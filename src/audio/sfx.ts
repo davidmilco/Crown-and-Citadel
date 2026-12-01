@@ -1,7 +1,21 @@
 import type { UnitTypeId } from '@/engine/types';
 
+const SFX_ENABLED_KEY = 'cc_sfx_enabled_v1';
+
+function loadSfxEnabled(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    const raw = window.localStorage.getItem(SFX_ENABLED_KEY);
+    if (raw === 'false') return false;
+    if (raw === 'true') return true;
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+}
+
 let audioCtx: AudioContext | null = null;
-let sfxEnabled = true;
+let sfxEnabled = loadSfxEnabled();
 
 function getCtx(): AudioContext | null {
   if (!sfxEnabled || typeof window === 'undefined') return null;
@@ -20,6 +34,13 @@ function getCtx(): AudioContext | null {
 
 export function setSfxEnabled(enabled: boolean): void {
   sfxEnabled = enabled;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(SFX_ENABLED_KEY, String(enabled));
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function isSfxEnabled(): boolean {
@@ -183,6 +204,28 @@ export function playHeroPowerSfx(isResonant = false): void {
 export function playHealSfx(): void {
   playTone(587.33, 880, 0.16, 'sine', 0.14, 0);
   playTone(880, 1174.66, 0.22, 'triangle', 0.13, 0.09);
+}
+
+export function playVictoryFanfare(): void {
+  // Bright ascending medieval brass triad (G4 -> B4 -> D5 -> G5)
+  const notes = [392.0, 493.88, 587.33, 783.99];
+  const delays = [0, 0.11, 0.22, 0.34];
+  const durs = [0.16, 0.16, 0.18, 0.55];
+  notes.forEach((f, i) => {
+    playTone(f, f * 1.005, durs[i], 'triangle', 0.16, delays[i]);
+    playTone(f * 0.5, f * 0.5, durs[i], 'sine', 0.1, delays[i]);
+  });
+}
+
+export function playDefeatFanfare(): void {
+  // Somber descending minor horn cadence (D4 -> C4 -> Bb3 -> A3)
+  const notes = [293.66, 261.63, 233.08, 220.0];
+  const delays = [0, 0.18, 0.36, 0.56];
+  const durs = [0.22, 0.22, 0.24, 0.55];
+  notes.forEach((f, i) => {
+    playTone(f, f * 0.99, durs[i], 'sawtooth', 0.08, delays[i]);
+    playTone(f * 0.5, f * 0.5, durs[i], 'sine', 0.1, delays[i]);
+  });
 }
 
 export function playMoveSfx(moveType: string, steps: number): void {

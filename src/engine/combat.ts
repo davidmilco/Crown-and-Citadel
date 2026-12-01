@@ -1,6 +1,7 @@
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { BASE_DAMAGE, UNIT_DEFS } from '@/data/units';
 import { getCombatModifiers, manhattan } from '@/engine/heroes';
+import { isUnitVisibleToRealm } from '@/engine/visibility';
 import type { CombatPreview, Coord, GameState, Unit } from '@/engine/types';
 
 export function displayedHp(hp: number): number {
@@ -64,7 +65,8 @@ export function getAttackableEnemyUnits(
     (other) =>
       other.owner !== unit.owner &&
       BASE_DAMAGE[unit.type][other.type] > 0 &&
-      canUnitAttackCoord(unit, fromCoord, other)
+      canUnitAttackCoord(unit, fromCoord, other) &&
+      isUnitVisibleToRealm(state, other, unit.owner)
   );
 }
 

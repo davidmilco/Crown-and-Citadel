@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { AI_DIFFICULTY_LIST, type AiDifficulty } from '@/ai/profiles';
 import { HERO_DEFS, IRONHOLD_HEROES, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
-import type { HeroId } from '@/engine/types';
+import type {
+  HeroId,
+  MatchModifiers,
+  StartingGoldPreset,
+  WeatherType,
+} from '@/engine/types';
+import { WEATHER_INFO } from '@/engine/visibility';
 import { getBiomeForMap } from '@/renderer/biomes';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { MapPreviewCanvas } from '@/ui/MapPreviewCanvas';
@@ -18,6 +24,7 @@ interface WarRoomModalProps {
     ironholdHeroId: HeroId;
     cpuDifficulty: AiDifficulty;
     isHotseat: boolean;
+    modifiers?: MatchModifiers;
   }) => void;
   onClose: () => void;
 }
@@ -42,6 +49,9 @@ export function WarRoomModal({
   const [irnHero, setIrnHero] = useState<HeroId>(initialIronholdHero);
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
   const [isHotseat, setIsHotseat] = useState(false);
+  const [startingGold, setStartingGold] = useState<StartingGoldPreset>('standard');
+  const [weather, setWeather] = useState<WeatherType>('clear');
+  const [fogOfWar, setFogOfWar] = useState(false);
 
   const p2Heroes: HeroId[] = isHotseat
     ? [...SOLARIA_HEROES, ...IRONHOLD_HEROES]
@@ -265,6 +275,70 @@ export function WarRoomModal({
           </div>
         )}
 
+        <div className="wr-section">
+          <h3>{isHotseat ? '4.' : '5.'} Optional Battle Modifiers (Fair AI)</h3>
+          <div className="wr-mod-grid">
+            <div className="wr-mod-group">
+              <span className="wr-mod-label">Starting Gold</span>
+              <div className="wr-filter-pills">
+                {(
+                  [
+                    ['standard', 'Standard'],
+                    ['rich', 'Rich (+4k)'],
+                    ['blitz', 'Blitz (+10k)'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    className={`map-chip ${startingGold === id ? 'active' : ''}`}
+                    onClick={() => setStartingGold(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="wr-mod-group">
+              <span className="wr-mod-label">Battlefield Weather</span>
+              <div className="wr-filter-pills">
+                {(['clear', 'rain', 'stormy_seas', 'alpine_gale'] as const).map((w) => (
+                  <button
+                    key={w}
+                    className={`map-chip ${weather === w ? 'active' : ''}`}
+                    onClick={() => setWeather(w)}
+                    title={WEATHER_INFO[w].summary}
+                  >
+                    {WEATHER_INFO[w].icon} {WEATHER_INFO[w].label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small" style={{ margin: '4px 0 0' }}>
+                {WEATHER_INFO[weather].summary}
+              </p>
+            </div>
+
+            <div className="wr-mod-group">
+              <span className="wr-mod-label">Fog of War</span>
+              <div className="wr-filter-pills">
+                <button
+                  className={`map-chip ${!fogOfWar ? 'active' : ''}`}
+                  onClick={() => setFogOfWar(false)}
+                >
+                  👁 Full Vision
+                </button>
+                <button
+                  className={`map-chip ${fogOfWar ? 'active' : ''}`}
+                  onClick={() => setFogOfWar(true)}
+                  title="Units & owned properties reveal nearby tiles; enemies in Woods require adjacent spotting. Honored fairly by CPU!"
+                >
+                  🌫 Fog of War
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="wr-footer">
           <button className="btn ghost" onClick={onClose}>
             Cancel
@@ -278,6 +352,7 @@ export function WarRoomModal({
                 ironholdHeroId: irnHero,
                 cpuDifficulty: difficulty,
                 isHotseat,
+                modifiers: { startingGold, weather, fogOfWar },
               });
               onClose();
             }}

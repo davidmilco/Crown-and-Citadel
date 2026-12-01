@@ -49,7 +49,17 @@ export function computeReachableTiles(state: GameState, unit: Unit): ReachableMa
     HERO_DEFS[player.heroId].powerMoveBonusDomains?.includes(def.domain)
       ? 1
       : 0;
-  const maxMove = def.move + (bond?.moveBonus ?? 0) + relicMove + heroPowerMove;
+  const weather = state.modifiers?.weather ?? 'clear';
+  const weatherMovePenalty =
+    (weather === 'rain' && (def.moveType === 'horse' || def.moveType === 'wheel')) ||
+    (weather === 'stormy_seas' && (def.moveType === 'ship' || def.moveType === 'lander')) ||
+    (weather === 'alpine_gale' && def.moveType === 'air')
+      ? -1
+      : 0;
+  const maxMove = Math.max(
+    2,
+    def.move + (bond?.moveBonus ?? 0) + relicMove + heroPowerMove + weatherMovePenalty
+  );
   const startKey = coordKey(unit);
   const costByKey = new Map<string, number>([[startKey, 0]]);
   const parentByKey = new Map<string, string | null>([[startKey, null]]);
