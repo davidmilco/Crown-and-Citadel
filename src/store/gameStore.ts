@@ -49,8 +49,10 @@ import {
   loadAllProfileSummaries,
   loadCampaignProgress,
   loadQuicksave,
+  markInterludeSeen,
   markSupportRead,
   recordMissionCompletion,
+  resetSeenInterludes,
   recordPairDeployments,
   resetProfileSave,
   saveActiveProfileId,
@@ -198,6 +200,9 @@ interface GameStore {
   resetProfile: (profileId: PlayerProfileId) => Promise<void>;
   chooseCampaignBranch: (branch: CampaignBranch) => Promise<void>;
   markSupportSceneRead: (supportId: string) => Promise<void>;
+  markMapInterludeSeen: (interludeId: string) => Promise<void>;
+  devMarkMissionCleared: (missionId: string) => Promise<void>;
+  devResetSeenInterludes: () => Promise<void>;
   equipRelic: (relicId: RelicId | null) => Promise<void>;
   startMission: (
     mission: MissionDef,
@@ -1027,6 +1032,25 @@ export const useGameStore = create<GameStore>((set, get) => {
     markSupportSceneRead: async (supportId) => {
       const pid = get().activeProfileId;
       const updated = await markSupportRead(pid, supportId);
+      set({ campaignProgress: updated });
+    },
+
+    markMapInterludeSeen: async (interludeId) => {
+      const pid = get().activeProfileId;
+      const updated = await markInterludeSeen(pid, interludeId);
+      set({ campaignProgress: updated });
+    },
+
+    devMarkMissionCleared: async (missionId) => {
+      const pid = get().activeProfileId;
+      const updated = await recordMissionCompletion(pid, missionId, 'A', 240, 8);
+      const summaries = await loadAllProfileSummaries();
+      set({ campaignProgress: updated, profileSummaries: summaries });
+    },
+
+    devResetSeenInterludes: async () => {
+      const pid = get().activeProfileId;
+      const updated = await resetSeenInterludes(pid);
       set({ campaignProgress: updated });
     },
 

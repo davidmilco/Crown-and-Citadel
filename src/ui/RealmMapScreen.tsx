@@ -4,7 +4,15 @@ import {
   ALL_CAMPAIGN_MISSIONS,
   CAMPAIGN_CHAPTERS,
   EPILOGUE_MISSIONS,
+  TOTAL_STORY_MISSIONS,
 } from '@/data/campaign';
+import {
+  CAMPAIGN_INTERLUDES,
+  getPendingTheaterInterlude,
+  getPendingWorldInterlude,
+  isInterludeUnlocked,
+  type MapInterlude,
+} from '@/data/campaign/interludes';
 import { getSisterBondDef, HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
 import { getUnlockedRelics, RELIC_DEFS } from '@/data/relics';
@@ -23,6 +31,7 @@ import {
 } from '@/store/persistence';
 import { CampfireModal } from '@/ui/CampfireModal';
 import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
+import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { MapPreviewCanvas } from '@/ui/MapPreviewCanvas';
 import { ProfileModal } from '@/ui/ProfileModal';
 import { RealmMapArt, type RealmArtKey } from '@/ui/RealmMapArt';
@@ -49,6 +58,9 @@ interface RealmMapScreenProps {
   onOpenCodex: () => void;
   onStartTutorial: () => void;
   onMarkSupportRead: (supportId: string) => void;
+  onMarkInterludeSeen: (interludeId: string) => void;
+  onDevMarkMissionCleared: (missionId: string) => void;
+  onDevResetSeenInterludes: () => void;
   onEquipRelic: (relicId: RelicId | null) => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
@@ -59,8 +71,8 @@ const WORLD_REGION_POS: Record<
   { x: number; y: number; regionTitle: string; lockHint: string }
 > = {
   act1: {
-    x: 20,
-    y: 44,
+    x: 19,
+    y: 56,
     regionTitle: 'Solaria Heartland',
     lockHint: 'Always unlocked',
   },
@@ -71,8 +83,8 @@ const WORLD_REGION_POS: Record<
     lockHint: 'Clear Act I & choose Bulwark',
   },
   act3_bulwark: {
-    x: 24,
-    y: 74,
+    x: 26,
+    y: 30,
     regionTitle: 'Solaria’s Gates',
     lockHint: 'Clear Act II-B Bulwark',
   },
@@ -193,6 +205,9 @@ export function RealmMapScreen({
   onOpenCodex,
   onStartTutorial,
   onMarkSupportRead,
+  onMarkInterludeSeen,
+  onDevMarkMissionCleared,
+  onDevResetSeenInterludes,
   onEquipRelic,
   bgmOn,
   onToggleBgm,
@@ -207,6 +222,14 @@ export function RealmMapScreen({
   const [chapterId, setChapterId] = useState<RealmArtKey>('act1');
   const briefingLayout = isCompactViewport ? 'modal' : 'panel';
   const [selectedId, setSelectedId] = useState<string>(ALL_CAMPAIGN_MISSIONS[0].id);
+  const [activeInterlude, setActiveInterlude] = useState<MapInterlude | null>(null);
+  const [revealingMissionId, setRevealingMissionId] = useState<string | null>(null);
+  const localSeenInterludesRef = useRef<Set<string>>(new Set());
+
+  // Reset synchronous seen-interlude guard whenever switching player profiles
+  useEffect(() => {
+    localSeenInterludesRef.current.clear();
+  }, [activeProfileId]);
   const [finaleHero, setFinaleHero] = useState<HeroId>('wren');
   const [partnerHero, setPartnerHero] = useState<HeroId | null>(null);
   const [difficultyOverride, setDifficultyOverride] = useState<AiDifficulty | null>(null);
@@ -242,12 +265,15 @@ export function RealmMapScreen({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Automatically open the Rebel Council choice the moment the player finishes Act I (Mission 5)
+  // Automatically open the Rebel Council choice after Act I (Mission 5) AND its closing interlude finish
+  const act1ClosingInterludeSeen = (progress.seenInterludes ?? []).includes(
+    'interlude_act1_complete'
+  );
   useEffect(() => {
-    if (act1Cleared && !progress.chosenBranch) {
+    if (act1Cleared && !progress.chosenBranch && !activeInterlude && act1ClosingInterludeSeen) {
       setCouncilOpen(true);
     }
-  }, [act1Cleared, progress.chosenBranch]);
+  }, [act1Cleared, progress.chosenBranch, activeInterlude, act1ClosingInterludeSeen]);
 
   // Keyboard shortcut Ctrl+Shift+D toggles Dev Mode; Esc or click-outside closes Dev dropdown
   useEffect(() => {
@@ -344,6 +370,67 @@ export function RealmMapScreen({
     ? getSisterBondDef([selectedMission.solariaHero, activePartner])
     : null;
 
+  // Auto-trigger unseen World Map / Theater Map March Interludes
+  useEffect(() => {
+    if (activeInterlude) return;
+    const mergedSeen = Array.from(
+      new Set([...(progress.seenInterludes ?? []), ...localSeenInterludesRef.current])
+    );
+    if (viewMode === 'world') {
+      const pending = getPendingWorldInterlude(
+        progress.completed,
+        mergedSeen,
+        progress.chosenBranch
+      );
+      if (pending) setActiveInterlude(pending);
+    } else {
+      const pending = getPendingTheaterInterlude(
+        chapter.id,
+        progress.completed,
+        mergedSeen,
+        progress.chosenBranch
+      );
+      if (pending) setActiveInterlude(pending);
+    }
+  }, [
+    viewMode,
+    chapter.id,
+    progress.completed,
+    progress.seenInterludes,
+    progress.chosenBranch,
+    activeInterlude,
+  ]);
+
+  function finishActiveInterlude() {
+    if (!activeInterlude) return;
+    const finished = activeInterlude;
+    // Mark seen synchronously so the effect never re-triggers while IndexedDB persists
+    localSeenInterludesRef.current.add(finished.id);
+    setActiveInterlude(null);
+    onMarkInterludeSeen(finished.id);
+    if (finished.revealsMissionId) {
+      const targetId = finished.revealsMissionId;
+      setRevealingMissionId(targetId);
+      setSelectedId(targetId);
+      window.setTimeout(() => {
+        setRevealingMissionId((curr) => (curr === targetId ? null : curr));
+      }, 1900);
+    }
+  }
+
+  function replayLatestTheaterInterlude() {
+    const matching = CAMPAIGN_INTERLUDES.filter(
+      (item) =>
+        item.surface === chapter.id &&
+        isInterludeUnlocked(item, progress.completed, progress.chosenBranch)
+    );
+    const latest = matching[matching.length - 1];
+    if (latest) {
+      setRevealingMissionId(null);
+      setActiveInterlude(latest);
+    }
+  }
+
   function deploySelectedMission() {
     const chosenPartner = hasPartnerPicker ? [activePartner] : undefined;
     setMissionModalOpen(false);
@@ -361,7 +448,7 @@ export function RealmMapScreen({
         <div className="brand">
           <h1>Crown &amp; Citadel</h1>
           <span className="subtitle">
-            {completedCount} / {ALL_CAMPAIGN_MISSIONS.length} Missions Cleared
+            {completedCount} / {TOTAL_STORY_MISSIONS} Missions Cleared
           </span>
         </div>
 
@@ -478,6 +565,61 @@ export function RealmMapScreen({
                   {progress.chosenBranch
                     ? `: ${progress.chosenBranch === 'vanguard' ? 'Vanguard' : 'Bulwark'}`
                     : ''}
+                </button>
+                {viewMode === 'theater' && (
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      const mid = selectedMission.id;
+                      const isActFinale =
+                        mid === 'act1_m5' ||
+                        mid === 'act2a_m10' ||
+                        mid === 'act2b_m10' ||
+                        mid === 'act3a_m15' ||
+                        mid === 'act3b_m15';
+                      setDevMenuOpen(false);
+                      onDevMarkMissionCleared(mid);
+                      if (isActFinale) {
+                        setViewMode('world');
+                      }
+                    }}
+                    title="Flag the currently selected mission as cleared to preview its March Interlude and dot-by-dot trail reveal"
+                  >
+                    ✅ Mark M{selectedMission.number} Cleared ({selectedMission.title})
+                  </button>
+                )}
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    localSeenInterludesRef.current.clear();
+                    setDevMenuOpen(false);
+                    onDevResetSeenInterludes();
+                  }}
+                  title="Reset seen story interludes for this profile so they replay automatically"
+                >
+                  🔄 Reset Seen Interludes
+                </button>
+                <button
+                  className="btn danger"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Reset all campaign progress for "${activeProfile.name}" back to Mission 1?`
+                      )
+                    ) {
+                      localSeenInterludesRef.current.clear();
+                      setActiveInterlude(null);
+                      setRevealingMissionId(null);
+                      setDevMenuOpen(false);
+                      setChapterId('act1');
+                      setSelectedId(ALL_CAMPAIGN_MISSIONS[0].id);
+                      setViewMode('world');
+                      onResetProfile(activeProfileId);
+                    }
+                  }}
+                  title="Wipe this profile's campaign progress and start fresh from the Opening Prologue"
+                >
+                  🗑 Reset {activeProfile.name}&apos;s Progress
                 </button>
                 <select
                   className="quick-jump-select"
@@ -604,29 +746,52 @@ export function RealmMapScreen({
                 </button>
               );
             })}
+            {CAMPAIGN_INTERLUDES.some(
+              (item) =>
+                item.surface === chapter.id &&
+                isInterludeUnlocked(item, progress.completed, progress.chosenBranch)
+            ) && (
+              <button
+                className="chapter-tab replay-story-tab"
+                onClick={replayLatestTheaterInterlude}
+                title="Replay the latest March Interlude and trail reveal"
+              >
+                📜 Story
+              </button>
+            )}
           </div>
 
           <main className={`realm-layout ${briefingLayout === 'modal' ? 'full-map' : ''}`}>
             <section className="realm-map-card">
               <div className="realm-canvas">
                 {(() => {
-                  const unlockedMissions = chapter.missions.filter((m) => isUnlocked(m));
+                  const heldId = activeInterlude?.revealsMissionId ?? null;
+                  const unlockedMissions = chapter.missions.filter(
+                    (m) => isUnlocked(m) && m.id !== heldId
+                  );
                   const visibleMissions =
                     unlockedMissions.length > 0 ? unlockedMissions : [chapter.missions[0]];
                   return (
                     <>
-                      <RealmMapArt chapterId={chapter.id} missions={visibleMissions} />
+                      <RealmMapArt
+                        chapterId={chapter.id}
+                        missions={visibleMissions}
+                        revealingMissionId={revealingMissionId}
+                      />
 
                       {visibleMissions.map((m) => {
                         const mRec = progress.completed[m.id];
                         const isSelected = m.id === selectedMission.id;
                         const isNextStory = !mRec;
+                        const isJustRevealed = revealingMissionId === m.id;
                         return (
                           <button
                             key={m.id}
                             className={`mission-node ${isSelected ? 'selected' : ''} unlocked ${
                               mRec ? 'cleared' : ''
-                            } ${isNextStory ? 'next-story' : ''}`}
+                            } ${isNextStory ? 'next-story' : ''} ${
+                              isJustRevealed ? 'just-revealed' : ''
+                            }`}
                             style={{ left: `${m.realmMapPos.x}%`, top: `${m.realmMapPos.y}%` }}
                             onClick={() => {
                               setSelectedId(m.id);
@@ -1043,6 +1208,17 @@ export function RealmMapScreen({
           devMode={devMode}
           onMarkRead={onMarkSupportRead}
           onClose={() => setCampfireOpen(false)}
+        />
+      )}
+
+      {activeInterlude && (
+        <DialogueOverlay
+          lines={activeInterlude.lines}
+          bannerTitle={activeInterlude.title}
+          bannerKicker={activeInterlude.locationLabel}
+          perspective={activeInterlude.perspective}
+          narration={activeInterlude.narration}
+          onComplete={finishActiveInterlude}
         />
       )}
     </div>

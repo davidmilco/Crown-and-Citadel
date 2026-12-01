@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALL_CAMPAIGN_MISSIONS } from '@/data/campaign';
+import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import { CHARACTER_DOSSIERS } from '@/data/campaign/banter';
+import {
+  CAMPAIGN_INTERLUDES,
+  isInterludeUnlocked,
+  type MapInterlude,
+} from '@/data/campaign/interludes';
 import { HERO_DEFS, IRONHOLD_HEROES, SOLARIA_HEROES } from '@/data/heroes';
 import { isSupportUnlocked, SISTER_SUPPORTS } from '@/data/supports';
 import { TERRAIN_DEFS } from '@/data/terrain';
@@ -10,6 +15,7 @@ import type { RealmId, TerrainType, UnitTypeId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import type { CampaignProgress } from '@/store/persistence';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
+import { DialogueOverlay } from '@/ui/DialogueOverlay';
 
 interface CodexModalProps {
   progress?: CampaignProgress;
@@ -57,14 +63,15 @@ const CODEX_TERRAINS: TerrainType[] = [
 
 export function CodexModal({ progress, onClose }: CodexModalProps) {
   const [tab, setTab] = useState<CodexTab>('units');
+  const [replayInterlude, setReplayInterlude] = useState<MapInterlude | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !replayInterlude) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, replayInterlude]);
 
   const allUnits: { domain: string; list: UnitTypeId[] }[] = [
     { domain: 'Land Units (Barracks)', list: RECRUITABLE_BY_DOMAIN.land },
@@ -309,7 +316,7 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                     <div className="trophy-stat">
                       <span className="muted small">Chapters Cleared</span>
                       <strong>
-                        {Object.keys(progress.completed).length} / {ALL_CAMPAIGN_MISSIONS.length}
+                        {Object.keys(progress.completed).length} / {TOTAL_STORY_MISSIONS}
                       </strong>
                     </div>
                     <div className="trophy-stat">
@@ -336,10 +343,58 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                   </div>
                 </div>
               )}
+
+              <div className="codex-group">
+                <h3>📜 Campaign Story Interludes (Rewatch Archive)</h3>
+                <div className="codex-interlude-grid">
+                  {CAMPAIGN_INTERLUDES.map((item) => {
+                    const unlocked = progress
+                      ? isInterludeUnlocked(item, progress.completed, progress.chosenBranch)
+                      : !item.afterMissionId && !item.afterAnyMissionIds;
+                    const badge =
+                      item.perspective === 'ironhold'
+                        ? '⚔ Ironhold'
+                        : item.perspective === 'parley'
+                          ? '⚖ Parley'
+                          : '☀ Solaria';
+                    return (
+                      <button
+                        key={item.id}
+                        className={`codex-interlude-btn ${unlocked ? 'unlocked' : 'locked'} ${item.perspective}`}
+                        disabled={!unlocked}
+                        onClick={() => setReplayInterlude(item)}
+                        title={
+                          unlocked
+                            ? `Rewatch "${item.title}"`
+                            : 'Continue the campaign to unlock this story interlude'
+                        }
+                      >
+                        <span className="codex-interlude-top">
+                          <span className="codex-interlude-badge">{badge}</span>
+                          {!unlocked && <span className="muted small">🔒</span>}
+                        </span>
+                        <strong>{unlocked ? item.title : 'Locked Chapter Interlude'}</strong>
+                        <span className="muted small">{unlocked ? item.locationLabel : '—'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
+
+      {replayInterlude && (
+        <DialogueOverlay
+          lines={replayInterlude.lines}
+          bannerTitle={replayInterlude.title}
+          bannerKicker={replayInterlude.locationLabel}
+          perspective={replayInterlude.perspective}
+          narration={replayInterlude.narration}
+          onComplete={() => setReplayInterlude(null)}
+        />
+      )}
     </div>
   );
 }

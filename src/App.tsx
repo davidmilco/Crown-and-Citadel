@@ -153,6 +153,9 @@ export function App() {
     resetProfile,
     chooseCampaignBranch,
     markSupportSceneRead,
+    markMapInterludeSeen,
+    devMarkMissionCleared,
+    devResetSeenInterludes,
     equipRelic,
     startMission,
     startTutorial,
@@ -518,6 +521,9 @@ export function App() {
           onOpenCodex={() => setCodexOpen(true)}
           onStartTutorial={() => startTutorial('tut_1')}
           onMarkSupportRead={(sid) => void markSupportSceneRead(sid)}
+          onMarkInterludeSeen={(iid) => void markMapInterludeSeen(iid)}
+          onDevMarkMissionCleared={(mid) => void devMarkMissionCleared(mid)}
+          onDevResetSeenInterludes={() => void devResetSeenInterludes()}
           onEquipRelic={(rid) => void equipRelic(rid)}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}

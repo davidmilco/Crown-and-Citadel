@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import { updateAndRenderBiomeAtmosphere } from '@/renderer/particles';
 import {
   PLAYER_PROFILES,
@@ -139,7 +140,7 @@ export function TitleScreen({
           >
             <span>👑 {activeProfile.name}</span>
             <span className="title-pill-sub">
-              {clearedCount > 0 ? `${clearedCount}/15` : 'New'}
+              {clearedCount > 0 ? `${clearedCount}/${TOTAL_STORY_MISSIONS}` : 'New'}
             </span>
             <span>▾</span>
           </button>
@@ -163,7 +164,7 @@ export function TitleScreen({
                       <small>{p.subtitle}</small>
                     </span>
                     <span className="title-pill-sub">
-                      {sum && sum.clearedCount > 0 ? `${sum.clearedCount}/15` : 'New'}
+                      {sum && sum.clearedCount > 0 ? `${sum.clearedCount}/${TOTAL_STORY_MISSIONS}` : 'New'}
                     </span>
                   </button>
                 );
@@ -204,7 +205,7 @@ export function TitleScreen({
           <button className="title-menu-btn primary" onClick={onEnterCampaign}>
             <span className="menu-btn-main">⚔ Campaign</span>
             <span className="menu-btn-meta">
-              {clearedCount > 0 ? `${clearedCount} / 15` : 'Start'}
+              {clearedCount > 0 ? `${clearedCount} / ${TOTAL_STORY_MISSIONS}` : 'Start'}
             </span>
           </button>
           <button className="title-menu-btn" onClick={onOpenWarRoom}>
@@ -223,7 +224,7 @@ export function TitleScreen({
       {/* Bottom Corner Version Stamp */}
       <div className="title-bottom-chrome">
         <span />
-        <span className="title-version-stamp">v3.0</span>
+        <span className="title-version-stamp">v4.0</span>
       </div>
     </div>
   );

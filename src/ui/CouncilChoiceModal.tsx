@@ -12,8 +12,15 @@ export function CouncilChoiceModal({
   onChoose,
   onClose,
 }: CouncilChoiceModalProps) {
+  const canClose = Boolean(currentBranch);
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      onClick={() => {
+        if (canClose) onClose();
+      }}
+    >
       <div className="war-room-modal" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
           <div>
@@ -22,9 +29,11 @@ export function CouncilChoiceModal({
               Solaria’s capital is free, but High Regent Malakor still holds the Iron Throne. All four sisters stay united on both paths — and you can replay the other branch anytime!
             </p>
           </div>
-          <button className="btn ghost" onClick={onClose}>
-            ✕ Close
-          </button>
+          {canClose && (
+            <button className="btn ghost" onClick={onClose}>
+              ✕ Close
+            </button>
+          )}
         </div>
 
         <div className="wr-split">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HERO_DEFS } from '@/data/heroes';
+import type { InterludePerspective } from '@/data/campaign/interludes';
 import type { DialogueLine } from '@/engine/campaign';
 import type { HeroId } from '@/engine/types';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
@@ -7,9 +8,20 @@ import { CharacterPortrait } from '@/ui/CharacterPortrait';
 interface DialogueOverlayProps {
   lines: DialogueLine[];
   onComplete: () => void;
+  bannerTitle?: string;
+  bannerKicker?: string;
+  perspective?: InterludePerspective;
+  narration?: string;
 }
 
-export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
+export function DialogueOverlay({
+  lines,
+  onComplete,
+  bannerTitle,
+  bannerKicker,
+  perspective,
+  narration,
+}: DialogueOverlayProps) {
   const [index, setIndex] = useState(0);
   const [charCount, setCharCount] = useState(0);
 
@@ -64,15 +76,38 @@ export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
     current.portraitId !== 'scout' ? HERO_DEFS[current.portraitId as HeroId] : null;
   const isIronhold = heroMeta?.realm === 'ironhold';
 
+  const perspectiveBadge =
+    perspective === 'ironhold'
+      ? '⚔ IRONHOLD WAR ROOM'
+      : perspective === 'parley'
+        ? '⚖ RIVAL PARLEY'
+        : perspective === 'solaria'
+          ? '☀ SOLARIA WAR TABLE'
+          : null;
+
   return (
     <div className="dialogue-backdrop" onClick={advance}>
-      <div
-        className={`dialogue-box sf-dialogue ${current.side} ${isIronhold ? 'ironhold' : 'solaria'}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          advance();
-        }}
-      >
+      <div className="dialogue-stack">
+        {(bannerTitle || narration) && (
+          <div className={`interlude-banner ${perspective ?? 'solaria'}`}>
+            {perspectiveBadge && (
+              <div className="interlude-kicker">
+                <span>{perspectiveBadge}</span>
+                {bannerKicker && <span className="interlude-loc">• {bannerKicker}</span>}
+              </div>
+            )}
+            {bannerTitle && <h3 className="interlude-title">{bannerTitle}</h3>}
+            {narration && <p className="interlude-narration">{narration}</p>}
+          </div>
+        )}
+
+        <div
+          className={`dialogue-box sf-dialogue ${current.side} ${isIronhold ? 'ironhold' : 'solaria'}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            advance();
+          }}
+        >
         <div
           key={`${index}-${current.portraitId}-${current.expression}`}
           className={`sf-portrait-frame ${isIronhold ? 'ironhold' : 'solaria'} expr-${current.expression}`}
@@ -109,6 +144,7 @@ export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
             <span className="dialogue-arrow">{isDoneTyping ? '▼' : '…'}</span>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

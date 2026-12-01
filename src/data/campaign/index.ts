@@ -63,6 +63,9 @@ export const ALL_CAMPAIGN_MISSIONS: MissionDef[] = [
   ...BULWARK_MISSIONS,
 ];
 
+export const TOTAL_STORY_MISSIONS =
+  ALL_CAMPAIGN_MISSIONS.length + EPILOGUE_MISSIONS.length;
+
 export { EPILOGUE_MISSIONS };
 
 export function getMissionById(id: string): MissionDef | undefined {

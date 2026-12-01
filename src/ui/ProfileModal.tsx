@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALL_CAMPAIGN_MISSIONS } from '@/data/campaign';
+import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import type { PortraitId } from '@/engine/campaign';
 import {
   exportAllProfilesJson,
@@ -121,7 +121,7 @@ export function ProfileModal({
                     </div>
                     <div className="profile-stats-line">
                       <span>
-                        {cleared} / {ALL_CAMPAIGN_MISSIONS.length} Missions Cleared
+                        {cleared} / {TOTAL_STORY_MISSIONS} Missions Cleared
                       </span>
                       {summary?.chosenBranch && (
                         <span className="profile-branch-tag">

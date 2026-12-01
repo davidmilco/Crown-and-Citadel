@@ -1,96 +1,59 @@
-# Crown & Citadel — 4.0 Roadmap: Public Release Readiness
+# Crown & Citadel — 4.0 Roadmap: The Chronicle Update (Connected Saga & Living Map)
 
 > [!NOTE]
-> **Baseline:** **Crown & Citadel 3.0** is content-complete (Shrines & Supply Caches, set-piece objectives, Sun Cleric + Sea Serpent, Royal Armory Relics) and deployable via GitHub Pages (`https://davidmilco.github.io/Crown-and-Citadel/`).
-> **4.0 Focus:** Make the game **worthy of strangers on the open web**—safe exits, trustworthy saves, no prototype chrome, a real public front door, and polish that no longer feels like stubs next to the finished campaign.
+> **Baseline:** Crown & Citadel has its full 30-mission campaign (Act I, Vanguard II–III, Bulwark II–III, Epilogue), Shining Force-style illustrated portraits & dialogue boxes, HD-2D battlefield visuals, and progressive World/Theater Maps with planted banner pins.
+> **4.0 Focus:** Elevate the campaign from individual battles into a **sweeping, connected fantasy saga**—with a larger-scale overarching mystery (*The Eclipse of the Sun-Crown*), **mission-to-mission and act-to-act March Interludes** (alternating Heroes, Villains, and direct Rival Parleys), and an **animated dot-by-dot map trail reveal** as each new mission unlocks.
 
 ---
 
-## Core Architectural Guardrails (Carried from 1.0–3.0)
-1. **Strict Pure Engine Boundary:** `src/engine/` remains free of DOM/React/Audio imports; rules stay deterministic and Vitest-covered.
-2. **Fair AI Guarantee:** The CPU never cheats on gold, vision, or information the player lacks.
-3. **Zero-Scroll UI Discipline:** New Settings / Credits / confirm dialogs stay compact on desktop and mobile.
-4. **Public-Safe UX:** No silent data loss, no visible Dev spoiler controls in a normal session, and clear feedback when storage or audio fails.
-
----
-
-## Explicitly Deferred (Not 4.0)
-- **Phase 10 Map Forge** and Fog / Weather / Starting Gold modifiers (`IMPLEMENTATION_PLAN.md`)
-- Online multiplayer / netcode
-- Arcane Titan / Sea Serpent submerge
-- Full canvas keyboard play and deep accessibility rewrite (light pass only in 4.5–4.6)
+## Core Guardrails
+1. **Four-Sister Parity:** Wren, Percy, Mona, and Tilly share equal narrative spotlight, agency, and voice across every act.
+2. **Dynamic Perspectives:** Mix **Solaria War Table** scenes, **Ironhold Villain Cutaways** (Malakor, Garrick, Vespera, Kael), and **Hero-vs-Villain Parleys** so every transition feels fresh and dramatic.
+3. **Zero Friction:** Every interlude is 1-click skippable (`Skip ⏭`), auto-plays once on first unlock, and stays replayable in **Codex → Chronicle**.
+4. **Strict Pure Engine Boundary:** Interlude scripts and map-reveal choreography live cleanly in `src/data/campaign/` and `src/ui/` with zero engine coupling.
 
 ---
 
 ## Phased 4.0 Implementation Plan
 
-### Phase 4.1 — Safe Exits & Path Home
-- **Abandon-Battle Confirm (`src/App.tsx`, `src/store/gameStore.ts`):**
-  - Leaving battle via **← Realm Map** (or equivalent) requires a confirm dialog when the mission is still in progress—warn that progress is lost unless Quicksave was used.
-  - Mirror the care already given to **End Turn** confirmation.
-- **Quit to Title (`src/ui/RealmMapScreen.tsx`, `src/App.tsx`):**
-  - Add a clear **Title / Main Menu** path from Realm Map and from the battle menu so Title is not a dead-end first screen.
-  - Mobile ⚙ menu gains Quit / Abandon alongside existing toggles.
+### Phase 4.1 — Story Bible & Full 30-Mission Arc (`STORY_BIBLE.md`)
+- Establish the overarching plot (**The Eclipse of the Sun-Crown**: Malakor draining Solaria’s ancient Sun-Shrines to fuel Kael’s Runeforge and forge an Obsidian Crown).
+- Define character arcs for all 4 Sisters (Wren, Percy, Mona, Tilly) and all 4 Ironhold commanders (Garrick’s honor vs. loyalty, Vespera’s ambition, Kael’s obsession, Malakor’s grand design).
+- Map out every **mission-to-mission** and **act-to-act** connective beat across:
+  - Opening Campaign Prologue → Act I (M1–M5) → Rebel Council Split
+  - Vanguard Path (Act II Shattered Archipelago → Act III Obsidian Frontier)
+  - Bulwark Path (Act II Solaria Borderlands → Act III Solaria’s Gates)
+  - Post-Finale → Epilogue (After the Crown, E1–E5)
 
-### Phase 4.2 — Save Trust & Audio Prefs
-- **IndexedDB Health (`src/store/persistence.ts`, UI toast/banner):**
-  - When IDB is unavailable or open fails, show a persistent warning that progress will not survive refresh—do not fail silently into memory-only mode.
-  - Surface save/write failures with actionable copy (try Export, or free browser storage).
-- **Clearer Import Errors (`src/ui/ProfileModal.tsx`):**
-  - Distinguish invalid JSON, wrong schema, and IO failures instead of a single “Invalid backup file.”
-- **Persisted Audio Prefs:**
-  - Remember BGM/SFX mute (and volume if added) per profile or globally across sessions—not only in-memory toggles.
+### Phase 4.2 — Living Map Reveal & Interlude Engine
+- **Data & Persistence (`src/data/campaign/interludes.ts`, `src/store/persistence.ts`):**
+  - Define typed `MapInterlude` entries keyed by trigger (e.g. `campaign_start`, `after_act1_m1`, `act_unlock_act2_vanguard`, etc.) with `perspective: 'solaria' | 'ironhold' | 'parley'` and `locationLabel`.
+  - Track `seenInterludes: string[]` per player profile in IndexedDB.
+- **Dot-by-Dot Map Trail Animation (`src/ui/RealmMapArt.tsx`, `src/ui/RealmMapScreen.tsx`, `src/index.css`):**
+  - After clearing a mission and returning to the Theater Map:
+    1. Play the post-mission **March Interlude** over the illustrated map.
+    2. When dialogue finishes, animate the **curved hand-inked dotted trail dot-by-dot** toward the next landmark.
+    3. Reveal the next mission’s **Crossed Swords & Parchment Scroll** with a crisp golden pop-in flourish!
+  - On Act transitions, play the **Act Interlude** over the **Continental World Map** as the newly unlocked region illuminates.
 
-### Phase 4.3 — Release Chrome (Hide Prototype Tooling)
-- **Dev Mode Gate (`src/ui/RealmMapScreen.tsx`):**
-  - Remove the always-visible **🛠 Dev** control from the Realm Map header in normal play.
-  - Keep a non-obvious developer path (e.g. `Ctrl+Shift+D`) for unlock-all / jump-to-mission while testing.
-- **Progress Math (`src/ui/TitleScreen.tsx`, profile/trophy surfaces):**
-  - Fix hardcoded `/15` (and inconsistent denominators) so campaign + epilogue never show nonsense like `20/15`.
-  - Use one coherent progress story (path length vs total content) across Title, Realm Map, and Profile.
+### Phase 4.3 — Act I Connected Interludes & Opening Prologue
+- Write & wire the **Campaign Opening Prologue** (before Mission 1) + all 4 **Act I mission-to-mission interludes** (`M1→M2`, `M2→M3`, `M3→M4`, `M4→M5`) + the **Act I Victory → Rebel Council** transition scene.
 
-### Phase 4.4 — Public Shell, Docs & Versioning
-- **Title Front Door (`src/ui/TitleScreen.tsx`):**
-  - Add compact **Settings** (BGM/SFX + volume), **Credits**, and a short **How to Play** entry.
-  - Expose Export/Import (or link to Profile tools) from Title so returning players are not trapped on Realm Map-only flows.
-  - Optional Privacy one-liner: saves stay local in the browser; no accounts.
-- **Repo Hygiene:**
-  - Root **README** (play URL, `npm run dev` / `build` / `test`, family profiles, Export/Import, mobile notes).
-  - **LICENSE** and in-game/repo **audio & art credits** for custom tracks and key art.
-  - Bump [`package.json`](package.json) to **`4.0.0`**, stamp Title `v4.0`, and add a short **CHANGELOG**.
+### Phase 4.4 — Vanguard & Bulwark Connected Interludes (Acts II & III)
+- Write & wire all **Vanguard Path** interludes (Act II-A `M6→M7→M8→M9→M10`, Act II→III Obsidian Frontier transition, Act III-A `M11→M12→M13→M14→M15`).
+- Write & wire all **Bulwark Path** interludes (Act II-B `M6→M7→M8→M9→M10`, Act II→III Solaria’s Gates transition, Act III-B `M11→M12→M13→M14→M15`, including Garrick’s turning point).
 
-### Phase 4.5 — Feel Finished (Defeat, Hub Audio, Boot)
-- **Defeat Screen (`src/ui/VictoryRankModal.tsx`):**
-  - Give defeat distinct framing from victory: tip or retry guidance, clear **Retry / Retreat** actions—not a stub win modal with flipped text.
-- **Remaining BGM Slots (`src/audio/bgm.ts`):**
-  - Priority: real custom track for **`realm_map`** (most-visited hub).
-  - Optional: `ironhold_turn`, `hero_power`, and victory/defeat fanfares when assets are ready.
-- **Boot Shell (`index.html`, `src/main.tsx` / `App.tsx`):**
-  - Lightweight splash/loading shell so first paint is not a blank `#root` while modules and audio hydrate.
-- **Light A11y Pass:**
-  - Battle canvas `aria-label`; respect `prefers-reduced-motion` for particles/cutscenes where cheap.
-
-### Phase 4.6 — PWA Hardening
-- **Installable Icons (`public/`, `manifest.webmanifest`):**
-  - Add PNG **192** and **512** icons suitable for Android/Chrome “Add to Home Screen” (keep SVG where useful).
-- **Offline Shell:**
-  - Lightweight service worker caching the app shell so a revisit offline does not hard-fail (honest offline story).
-- **Safe Areas (`src/index.css`):**
-  - Honor `env(safe-area-inset-*)` so notch / home-indicator devices do not clip HUD chrome.
-
-### Phase 4.7 — Epilogue Light Polish
-- **Less Rematch Theater (`src/data/campaign/epilogue.ts`, map intros):**
-  - Keep map reuse if needed, but give each epilogue mission unique intro battle logs and **at least one mid-battle trigger beat**.
-  - Fill sparse banter gaps that epilogue matchups hit (e.g. missing clash pairs in `src/data/campaign/banter.ts`).
-- **Not required for 4.0:** five fully unique epilogue maps (nice-to-have if time allows).
+### Phase 4.5 — Epilogue Interludes & Codex Chronicle Archive
+- Write & wire the **Post-Finale → Epilogue** transition and all 4 **Epilogue mission-to-mission interludes** (`E1→E2→E3→E4→E5`).
+- Add a clean **Rewatch Interludes** section inside **Codex → Chronicle** so players can replay any unlocked story beat anytime.
 
 ---
 
-## Verification Checklist (Per Phase)
+## Verification Checklist
 - [ ] `npm run typecheck` — zero TypeScript errors
-- [ ] `npm test` — all Vitest suites passing
-- [ ] `npm run build` — clean production bundle for GitHub Pages
-- [ ] Playtest: desktop + mobile viewport; leave-battle confirm; Title reachable; Dev hidden; storage warning if IDB blocked
+- [ ] `npm test` — all Vitest suites passing (plus validation test ensuring every interlude references valid portrait/mission IDs)
+- [ ] `npm run build` — clean production bundle
+- [ ] Playtest: clearing a mission triggers the March Interlude → dot-by-dot trail animation → next mission pop-in on desktop & mobile
 
 ---
 
@@ -98,10 +61,8 @@
 
 | Phase | Milestone | Status |
 | :---: | :--- | :---: |
-| **4.1** | Safe Exits & Quit to Title | 🔄 Planned |
-| **4.2** | Save Trust, Import Clarity & Persisted Audio Prefs | 🔄 Planned |
-| **4.3** | Hide Dev Mode & Fix Progress Math | 🔄 Planned |
-| **4.4** | Public Shell (Settings/Credits/How to Play) + README/LICENSE/Version | 🔄 Planned |
-| **4.5** | Defeat Polish, Realm Map BGM, Boot Shell & Light A11y | 🔄 Planned |
-| **4.6** | PWA Icons, Offline Shell SW & Safe-Area Insets | 🔄 Planned |
-| **4.7** | Epilogue Light Polish (Logs, Triggers, Banter Gaps) | 🔄 Planned |
+| **4.1** | Story Bible & Full 30-Mission Connected Arc (`STORY_BIBLE.md`) | ✅ Done |
+| **4.2** | Living Map Reveal (Dot-by-Dot Trail Animation) & Interlude Engine | ✅ Done |
+| **4.3** | Act I Prologue, Mission Interludes & Council Transition | ✅ Done |
+| **4.4** | Vanguard & Bulwark Interludes (Acts II & III) | ✅ Done |
+| **4.5** | Epilogue Interludes & Codex Chronicle Archive | ✅ Done |

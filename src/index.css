@@ -4160,3 +4160,185 @@ body {
   background: radial-gradient(circle at 35% 30%, #94a3b8, #475569);
   color: #f8fafc;
 }
+
+/* =========================================================
+   Map Interlude Chronicle Header & Dot-by-Dot Trail Reveal
+   ========================================================= */
+
+.dialogue-stack {
+  width: min(96%, 720px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialogue-stack .dialogue-box.sf-dialogue {
+  width: 100%;
+}
+
+.interlude-banner {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 10px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(22, 30, 52, 0.94), rgba(10, 15, 28, 0.96));
+  border: 1.5px solid rgba(234, 179, 8, 0.72);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.7);
+  animation: sfPortraitEnter 0.25s ease-out;
+}
+
+.interlude-banner.ironhold {
+  background: linear-gradient(180deg, rgba(42, 16, 22, 0.95), rgba(18, 9, 13, 0.97));
+  border-color: rgba(248, 113, 113, 0.72);
+}
+
+.interlude-banner.parley {
+  background: linear-gradient(90deg, rgba(22, 34, 62, 0.95) 0%, rgba(36, 18, 28, 0.95) 100%);
+  border-color: rgba(250, 204, 21, 0.75);
+}
+
+.interlude-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fde047;
+}
+
+.interlude-banner.ironhold .interlude-kicker {
+  color: #fca5a5;
+}
+
+.interlude-loc {
+  color: #cbd5e1;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.interlude-title {
+  margin: 3px 0 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.04rem;
+  color: #fef9c3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.interlude-narration {
+  margin: 6px auto 0;
+  max-width: 620px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  font-style: italic;
+  color: #e2e8f0;
+}
+
+.world-prologue-btn {
+  margin-top: 4px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(15, 23, 42, 0.82);
+  color: #fef08a;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.replay-story-tab {
+  margin-left: auto;
+  border-color: rgba(250, 204, 21, 0.5) !important;
+  color: #fef08a !important;
+}
+
+/* Dot-by-Dot Animated Ink Trail Reveal */
+.trail-reveal-mask-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: trailDotsReveal 1.15s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes trailDotsReveal {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Next Mission Golden Pop-In as Dots Arrive */
+.mission-node.just-revealed {
+  opacity: 0;
+  animation: missionRevealPop 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) 0.82s forwards;
+}
+
+@keyframes missionRevealPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45);
+    filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0));
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.16);
+    filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.95));
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0));
+  }
+}
+
+/* Codex Story Interlude Archive */
+.codex-interlude-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.codex-interlude-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+
+.codex-interlude-btn.unlocked:hover {
+  border-color: #facc15;
+  transform: translateY(-1px);
+}
+
+.codex-interlude-btn.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.codex-interlude-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.codex-interlude-badge {
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fde047;
+}
+
+.codex-interlude-btn.ironhold .codex-interlude-badge {
+  color: #fca5a5;
+}

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ALL_CAMPAIGN_MISSIONS } from '@/data/campaign';
+import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import { HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import type { HeroId } from '@/engine/types';
 import type { CampaignProgress, PlayerProfileMeta } from '@/store/persistence';
@@ -123,7 +123,7 @@ export function TrophyModal({ profile, progress, onClose }: TrophyModalProps) {
           <div>
             <h2>🏆 {profile.name}&apos;s Trophy Room</h2>
             <p className="muted small">
-              {unlockedBadges} / {badges.length} Medals Unlocked • {clearedCount} / {ALL_CAMPAIGN_MISSIONS.length} Missions Cleared
+              {unlockedBadges} / {badges.length} Medals Unlocked • {clearedCount} / {TOTAL_STORY_MISSIONS} Missions Cleared
             </p>
           </div>
           <button className="btn ghost" onClick={onClose}>

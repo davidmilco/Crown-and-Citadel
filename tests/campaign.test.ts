@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runAiTurn } from '@/ai/tacticalAI';
 import { ALL_CAMPAIGN_MISSIONS, CAMPAIGN_CHAPTERS, getMissionById } from '@/data/campaign';
 import { ACT1_STARTER_MISSIONS } from '@/data/campaign/act1Starter';
+import { CAMPAIGN_INTERLUDES } from '@/data/campaign/interludes';
 import { HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY } from '@/data/maps';
 import { createBorderKeepState } from '@/data/maps/borderKeep';
@@ -241,6 +242,42 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
       st.players.solaria.isCpu = true;
       const after = runAiTurn(st, 'captain');
       expect(after.state.activeRealm).toBe('ironhold');
+    }
+  });
+
+  it('validates all campaign interludes reference real missions, portraits, and unique IDs', () => {
+    const validPortraits = new Set([
+      'wren',
+      'percy',
+      'mona',
+      'tilly',
+      'garrick',
+      'vespera',
+      'kael',
+      'malakor',
+      'scout',
+    ]);
+    const ids = new Set<string>();
+    expect(CAMPAIGN_INTERLUDES.length).toBeGreaterThanOrEqual(25);
+    for (const item of CAMPAIGN_INTERLUDES) {
+      expect(ids.has(item.id), `Duplicate interlude id: ${item.id}`).toBe(false);
+      ids.add(item.id);
+      if (item.afterMissionId) {
+        expect(getMissionById(item.afterMissionId), `Invalid afterMissionId: ${item.afterMissionId}`).toBeDefined();
+      }
+      if (item.afterAnyMissionIds) {
+        for (const mid of item.afterAnyMissionIds) {
+          expect(getMissionById(mid), `Invalid afterAnyMissionId: ${mid}`).toBeDefined();
+        }
+      }
+      if (item.revealsMissionId) {
+        expect(getMissionById(item.revealsMissionId), `Invalid revealsMissionId: ${item.revealsMissionId}`).toBeDefined();
+      }
+      expect(item.lines.length).toBeGreaterThanOrEqual(2);
+      for (const line of item.lines) {
+        expect(validPortraits.has(line.portraitId), `Invalid portraitId: ${line.portraitId}`).toBe(true);
+        expect(line.text.trim().length).toBeGreaterThan(0);
+      }
     }
   });
 });

@@ -55,6 +55,8 @@ export interface CampaignProgress {
   pairDeployments?: Record<string, number>;
   /** Support scene IDs already read by this profile */
   readSupports?: string[];
+  /** Map interlude IDs already seen by this profile */
+  seenInterludes?: string[];
   /** Currently equipped Royal Armory Relic for campaign battles */
   equippedRelicId?: RelicId | null;
 }
@@ -239,6 +241,27 @@ export async function markSupportRead(
   const set = new Set(progress.readSupports ?? []);
   set.add(supportId);
   progress.readSupports = Array.from(set);
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function markInterludeSeen(
+  profileId: PlayerProfileId,
+  interludeId: string
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const set = new Set(progress.seenInterludes ?? []);
+  set.add(interludeId);
+  progress.seenInterludes = Array.from(set);
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function resetSeenInterludes(
+  profileId: PlayerProfileId
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  progress.seenInterludes = [];
   await idbSet(progressKey(profileId), progress);
   return progress;
 }

@@ -15,9 +15,14 @@ const THEATER_IMAGE_URLS: Record<RealmArtKey, string> = {
 interface RealmMapArtProps {
   chapterId: RealmArtKey;
   missions: MissionDef[];
+  revealingMissionId?: string | null;
 }
 
-export function RealmMapArt({ chapterId, missions }: RealmMapArtProps) {
+export function RealmMapArt({
+  chapterId,
+  missions,
+  revealingMissionId = null,
+}: RealmMapArtProps) {
   const bgUrl = THEATER_IMAGE_URLS[chapterId];
 
   const routeLines = missions.slice(0, -1).map((m, idx) => {
@@ -35,26 +40,45 @@ export function RealmMapArt({ chapterId, missions }: RealmMapArtProps) {
     const cx = mx - dy * bend;
     const cy = my + dx * bend;
     const d = `M ${x1} ${y1} Q ${cx.toFixed(2)} ${cy.toFixed(2)} ${x2} ${y2}`;
+    const isRevealing = Boolean(revealingMissionId && next.id === revealingMissionId);
+    const maskId = `trail-reveal-mask-${next.id}`;
 
     return (
-      <g key={m.id}>
-        <path
-          d={d}
-          fill="none"
-          stroke="rgba(42, 24, 12, 0.72)"
-          strokeWidth="1.45"
-          strokeLinecap="round"
-          strokeDasharray="0.2 2.4"
-        />
-        <path
-          d={d}
-          fill="none"
-          stroke="#f5d08a"
-          strokeWidth="0.72"
-          strokeLinecap="round"
-          strokeDasharray="0.2 2.4"
-          className="realm-route-dash"
-        />
+      <g key={`${m.id}-${isRevealing ? 'rev' : 'std'}`}>
+        {isRevealing && (
+          <defs>
+            <mask id={maskId}>
+              <path
+                d={d}
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="4"
+                strokeLinecap="round"
+                pathLength={100}
+                className="trail-reveal-mask-path"
+              />
+            </mask>
+          </defs>
+        )}
+        <g mask={isRevealing ? `url(#${maskId})` : undefined}>
+          <path
+            d={d}
+            fill="none"
+            stroke="rgba(42, 24, 12, 0.72)"
+            strokeWidth="1.45"
+            strokeLinecap="round"
+            strokeDasharray="0.2 2.4"
+          />
+          <path
+            d={d}
+            fill="none"
+            stroke="#f5d08a"
+            strokeWidth="0.72"
+            strokeLinecap="round"
+            strokeDasharray="0.2 2.4"
+            className="realm-route-dash"
+          />
+        </g>
       </g>
     );
   });
