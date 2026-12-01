@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ALL_CAMPAIGN_MISSIONS } from '@/data/campaign';
 import type { PortraitId } from '@/engine/campaign';
-import { renderPortrait } from '@/renderer/portraits';
 import {
   exportAllProfilesJson,
   importAllProfilesJson,
@@ -9,6 +8,7 @@ import {
   type PlayerProfileId,
   type ProfileSummary,
 } from '@/store/persistence';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface ProfileModalProps {
   activeProfileId: PlayerProfileId;
@@ -20,17 +20,10 @@ interface ProfileModalProps {
 }
 
 function ProfilePortrait({ portrait }: { portrait?: PortraitId }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    if (!portrait || !ref.current) return;
-    const ctx = ref.current.getContext('2d');
-    if (ctx) renderPortrait(ctx, portrait, 'neutral');
-  }, [portrait]);
-
   if (!portrait) {
     return <div className="profile-crest">👑</div>;
   }
-  return <canvas ref={ref} width={64} height={64} className="profile-face" />;
+  return <CharacterPortrait id={portrait} expression="neutral" className="profile-face" />;
 }
 
 export function ProfileModal({

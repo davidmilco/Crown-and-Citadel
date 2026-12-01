@@ -8,8 +8,8 @@ import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
 import type { PortraitId } from '@/engine/campaign';
 import type { RealmId, TerrainType, UnitTypeId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
-import { renderPortrait } from '@/renderer/portraits';
 import type { CampaignProgress } from '@/store/persistence';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface CodexModalProps {
   progress?: CampaignProgress;
@@ -30,14 +30,7 @@ function CodexUnitSprite({ type, owner }: { type: UnitTypeId; owner: RealmId }) 
 }
 
 function CodexHeroFace({ id }: { id: PortraitId }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    if (ctx) renderPortrait(ctx, id, 'neutral');
-  }, [id]);
-  return <canvas ref={ref} width={64} height={64} className="profile-face" />;
+  return <CharacterPortrait id={id} expression="neutral" className="profile-face" />;
 }
 
 const CODEX_TERRAINS: TerrainType[] = [

@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { renderPortrait } from '@/renderer/portraits';
 import type { CampaignBranch } from '@/store/persistence';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface CouncilChoiceModalProps {
   currentBranch?: CampaignBranch;
@@ -13,22 +12,6 @@ export function CouncilChoiceModal({
   onChoose,
   onClose,
 }: CouncilChoiceModalProps) {
-  const wrenRef = useRef<HTMLCanvasElement | null>(null);
-  const monaRef = useRef<HTMLCanvasElement | null>(null);
-  const percyRef = useRef<HTMLCanvasElement | null>(null);
-  const tillyRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const draw = (ref: React.RefObject<HTMLCanvasElement | null>, id: 'wren' | 'mona' | 'percy' | 'tilly') => {
-      const ctx = ref.current?.getContext('2d');
-      if (ctx) renderPortrait(ctx, id, 'determined');
-    };
-    draw(wrenRef, 'wren');
-    draw(monaRef, 'mona');
-    draw(percyRef, 'percy');
-    draw(tillyRef, 'tilly');
-  }, []);
-
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="war-room-modal" onClick={(e) => e.stopPropagation()}>
@@ -47,8 +30,8 @@ export function CouncilChoiceModal({
         <div className="wr-split">
           <div className={`council-card ${currentBranch === 'vanguard' ? 'selected' : ''}`}>
             <div className="council-portraits">
-              <canvas ref={percyRef} width={64} height={64} className="council-face" />
-              <canvas ref={tillyRef} width={64} height={64} className="council-face" />
+              <CharacterPortrait id="percy" expression="determined" className="council-face" />
+              <CharacterPortrait id="tilly" expression="determined" className="council-face" />
             </div>
             <h3>⚔ Branch A — Vanguard (“Push On”)</h3>
             <p className="muted small">
@@ -70,8 +53,8 @@ export function CouncilChoiceModal({
 
           <div className={`council-card ${currentBranch === 'bulwark' ? 'selected' : ''}`}>
             <div className="council-portraits">
-              <canvas ref={wrenRef} width={64} height={64} className="council-face" />
-              <canvas ref={monaRef} width={64} height={64} className="council-face" />
+              <CharacterPortrait id="wren" expression="determined" className="council-face" />
+              <CharacterPortrait id="mona" expression="determined" className="council-face" />
             </div>
             <h3>🛡 Branch B — Bulwark (“Hold &amp; Fortify”)</h3>
             <p className="muted small">

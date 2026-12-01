@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { AI_DIFFICULTY_LIST, type AiDifficulty } from '@/ai/profiles';
 import { HERO_DEFS, IRONHOLD_HEROES, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
 import type { HeroId } from '@/engine/types';
 import { getBiomeForMap } from '@/renderer/biomes';
-import { renderPortrait } from '@/renderer/portraits';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { MapPreviewCanvas } from '@/ui/MapPreviewCanvas';
 
 interface WarRoomModalProps {
@@ -25,14 +25,7 @@ interface WarRoomModalProps {
 type MapFilter = 'all' | 'land' | 'naval' | 'siege' | 'wide';
 
 function HeroMiniPortrait({ heroId }: { heroId: HeroId }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    if (ctx) renderPortrait(ctx, heroId, 'determined');
-  }, [heroId]);
-  return <canvas ref={ref} width={64} height={64} className="wr-hero-face" />;
+  return <CharacterPortrait id={heroId} expression="determined" className="wr-hero-face" />;
 }
 
 export function WarRoomModal({

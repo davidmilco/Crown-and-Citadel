@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { HERO_DEFS } from '@/data/heroes';
 import type { DialogueLine } from '@/engine/campaign';
-import { renderPortrait } from '@/renderer/portraits';
+import type { HeroId } from '@/engine/types';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface DialogueOverlayProps {
   lines: DialogueLine[];
@@ -10,7 +12,6 @@ interface DialogueOverlayProps {
 export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
   const [index, setIndex] = useState(0);
   const [charCount, setCharCount] = useState(0);
-  const portraitRef = useRef<HTMLCanvasElement | null>(null);
 
   const current = lines[index];
   const isDoneTyping = !current || charCount >= current.text.length;
@@ -27,15 +28,6 @@ export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
     }, 18);
     return () => window.clearTimeout(id);
   }, [charCount, current]);
-
-  // Draw pixel-art portrait
-  useEffect(() => {
-    if (!current || !portraitRef.current) return;
-    const ctx = portraitRef.current.getContext('2d');
-    if (ctx) {
-      renderPortrait(ctx, current.portraitId, current.expression);
-    }
-  }, [current]);
 
   function advance() {
     if (!current) {
@@ -68,26 +60,37 @@ export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
 
   if (!current) return null;
 
+  const heroMeta =
+    current.portraitId !== 'scout' ? HERO_DEFS[current.portraitId as HeroId] : null;
+  const isIronhold = heroMeta?.realm === 'ironhold';
+
   return (
     <div className="dialogue-backdrop" onClick={advance}>
       <div
-        className={`dialogue-box ${current.side}`}
+        className={`dialogue-box sf-dialogue ${current.side} ${isIronhold ? 'ironhold' : 'solaria'}`}
         onClick={(e) => {
           e.stopPropagation();
           advance();
         }}
       >
-        <canvas
-          ref={portraitRef}
-          width={64}
-          height={64}
-          className="dialogue-portrait"
-        />
+        <div
+          key={`${index}-${current.portraitId}-${current.expression}`}
+          className={`sf-portrait-frame ${isIronhold ? 'ironhold' : 'solaria'} expr-${current.expression}`}
+        >
+          <CharacterPortrait
+            id={current.portraitId}
+            expression={current.expression}
+            alt={current.speaker}
+            className="sf-dialogue-portrait"
+          />
+        </div>
+
         <div className="dialogue-content">
-          <div className="dialogue-header">
-            <span className={`dialogue-speaker ${current.side}`}>
-              {current.speaker}
-            </span>
+          <div className="dialogue-header sf-header">
+            <div className={`sf-nameplate ${isIronhold ? 'ironhold' : 'solaria'}`}>
+              <span className="sf-speaker-name">{current.speaker}</span>
+              {heroMeta && <span className="sf-speaker-title">{heroMeta.title}</span>}
+            </div>
             <button
               className="btn-xs"
               onClick={(e) => {
@@ -98,10 +101,10 @@ export function DialogueOverlay({ lines, onComplete }: DialogueOverlayProps) {
               Skip ⏭
             </button>
           </div>
-          <p className="dialogue-text">{current.text.slice(0, charCount)}</p>
+          <p className="dialogue-text sf-text">{current.text.slice(0, charCount)}</p>
           <div className="dialogue-footer">
             <span className="muted small">
-              {index + 1} / {lines.length} • Click or press Space to continue
+              {index + 1} / {lines.length} • Click or press Space
             </span>
             <span className="dialogue-arrow">{isDoneTyping ? '▼' : '…'}</span>
           </div>

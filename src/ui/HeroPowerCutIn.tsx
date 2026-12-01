@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { HERO_DEFS } from '@/data/heroes';
 import type { HeroId, RealmId } from '@/engine/types';
-import { renderPortrait } from '@/renderer/portraits';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 export interface HeroPowerCutInData {
   id: number;
@@ -17,22 +16,12 @@ interface HeroPowerCutInProps {
 }
 
 function CutInPortrait({ heroId, size = 76 }: { heroId: HeroId; size?: number }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    renderPortrait(ctx, heroId, 'determined');
-  }, [heroId]);
-
   return (
-    <canvas
-      ref={ref}
-      width={64}
-      height={64}
+    <CharacterPortrait
+      id={heroId}
+      expression="determined"
+      size={size}
       className="cutin-portrait"
-      style={{ width: size, height: size }}
     />
   );
 }

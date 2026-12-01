@@ -12,7 +12,7 @@ import { countUnreadSupports } from '@/data/supports';
 import type { MissionDef } from '@/engine/campaign';
 import type { HeroId, RelicId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
-import { renderPortrait } from '@/renderer/portraits';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import {
   PLAYER_PROFILES,
   type CampaignBranch,
@@ -97,14 +97,7 @@ const WORLD_REGION_POS: Record<
 };
 
 function BriefingPortrait({ heroId }: { heroId: HeroId }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    if (ctx) renderPortrait(ctx, heroId, 'determined');
-  }, [heroId]);
-  return <canvas ref={ref} width={64} height={64} className="briefing-vs-face" />;
+  return <CharacterPortrait id={heroId} expression="determined" className="briefing-vs-face" />;
 }
 
 function HeroNodeSprite({ heroId }: { heroId: HeroId }) {

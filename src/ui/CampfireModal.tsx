@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HERO_DEFS } from '@/data/heroes';
 import {
   isSupportUnlocked,
@@ -6,8 +6,8 @@ import {
   type SupportScene,
 } from '@/data/supports';
 import type { HeroId } from '@/engine/types';
-import { renderPortrait } from '@/renderer/portraits';
 import type { CampaignProgress } from '@/store/persistence';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 
 interface CampfireModalProps {
@@ -18,14 +18,7 @@ interface CampfireModalProps {
 }
 
 function PairPortrait({ heroId }: { heroId: HeroId }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    if (ctx) renderPortrait(ctx, heroId, 'smiling');
-  }, [heroId]);
-  return <canvas ref={ref} width={64} height={64} className="campfire-face" />;
+  return <CharacterPortrait id={heroId} expression="smiling" className="campfire-face" />;
 }
 
 export function CampfireModal({
