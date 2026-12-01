@@ -1,5 +1,10 @@
 # Changelog — Crown & Citadel
 
+## v7.0.0 — Visual Spectacle, Game-Feel Juice & Smart Fair AI
+- **7.1 Animated Split-Screen Cutscenes & Live Weather FX:** Sweeping projectile/arcane/flame volley streaks, glowing `⚡ CRIT! (+15%)` banners, `★ Vet` badges, heavy impact box-shake in `CombatCutsceneOverlay`, plus live battlefield rain streaks (`Heavy Rain`), sea-spray gusts (`Stormy Seas`), and driving snow/wind ribbons (`Alpine Gale`).
+- **7.2 Intuitive Healing, Living Sprites & Tactile Audio Juice:** Direct-click emerald healing on adjacent wounded allies (plus exact `before→after HP` readouts and auto-wait fix for Sun Clerics), animated ship water wakes, dynamic airborne wingbeat shadow pulse, damped micro screen-shake on Crits/KOs/Gate breaches/Hero Powers, and crisp Crit chimes, selection ticks, and turn-start horn cues.
+- **7.3 v6.0-Aware Fair AI (Difficulty-Gated):** Tactician & Grandmaster actively hunt Positional Crits, protect/heal `★ Veterans`, and time AoE & Breakthrough Hero Powers smartly—while keeping Squire 100% beginner-friendly with all advanced flags disabled.
+
 ## v6.0.0 — Tactical Mastery & Public Release
 - **6.1 Signature Hero Powers:** Distinct board-changing mechanics for all 8 Heroes (Wren *Aegis Shield*, Percy *Tailwind Gust*, Mona *Solar Starfall* AoE, Tilly *Twin Thunder Breakthrough*, plus Ironhold Boss twists).
 - **6.2 Combat Depth:** In-battle **Unit Veterancy (`★`, +10% Atk/Def on KO)** and transparent **Positional Crits (+15% Atk: `Charge`, `Phalanx`, `High Ground`, `Flank Dive`)** surfaced live in the Combat Forecast and Battlefield Inspector.

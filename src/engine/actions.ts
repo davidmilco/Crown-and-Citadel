@@ -224,6 +224,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         luck: luckRoll.value,
         attackerAura: atkMods.inAura,
         defenderAura: defMods.inAura,
+        critLabel: crit?.label,
       });
       state.log.push(
         `${UNIT_DEFS[attacker.type].name}${crit ? ` [⚡ ${crit.label}]` : ''} dealt ${appliedDmg} dmg to ${UNIT_DEFS[defender.type].name}.`

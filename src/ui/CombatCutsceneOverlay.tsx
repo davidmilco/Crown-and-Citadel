@@ -315,6 +315,7 @@ export function CombatCutsceneOverlay({
         hpBefore: clash.attackerHpBefore,
         hpAfter: clash.attackerHpAfter,
         aura: clash.attackerAura,
+        veteran: Boolean(clash.attackerVeteran),
         isAttacker: true,
         damageTaken: clash.hasCounter ? clash.counterDamage : 0,
         ko: clash.attackerKo,
@@ -330,6 +331,7 @@ export function CombatCutsceneOverlay({
         hpBefore: clash.defenderHpBefore,
         hpAfter: clash.defenderHpAfter,
         aura: clash.defenderAura,
+        veteran: Boolean(clash.defenderVeteran),
         isAttacker: false,
         damageTaken: clash.damageDealt,
         ko: clash.defenderKo,
@@ -347,6 +349,7 @@ export function CombatCutsceneOverlay({
         hpBefore: clash.defenderHpBefore,
         hpAfter: clash.defenderHpAfter,
         aura: clash.defenderAura,
+        veteran: Boolean(clash.defenderVeteran),
         isAttacker: false,
         damageTaken: clash.damageDealt,
         ko: clash.defenderKo,
@@ -362,6 +365,7 @@ export function CombatCutsceneOverlay({
         hpBefore: clash.attackerHpBefore,
         hpAfter: clash.attackerHpAfter,
         aura: clash.attackerAura,
+        veteran: Boolean(clash.attackerVeteran),
         isAttacker: true,
         damageTaken: clash.hasCounter ? clash.counterDamage : 0,
         ko: clash.attackerKo,
@@ -377,12 +381,28 @@ export function CombatCutsceneOverlay({
       onClick={onDismiss}
       title="Click to skip combat cutscene"
     >
-      <div className="cutscene-box">
+      <div
+        className={`cutscene-box ${
+          impacted && (clash.critLabel || clash.defenderKo || clash.gateBreached)
+            ? 'impact-heavy'
+            : ''
+        }`}
+      >
+        {clash.critLabel && (
+          <div className="cutscene-crit-banner">
+            ⚡ {clash.critLabel.toUpperCase()} CRIT! (+15%)
+          </div>
+        )}
+        <div
+          className={`cutscene-volley ${solariaIsAttacker ? 'dir-right' : 'dir-left'} fx-${fxKind}`}
+          aria-hidden="true"
+        />
         {/* LEFT PANE: SOLARIA */}
         <div className={`cutscene-pane solaria ${leftSide.isAttacker ? 'attacker' : 'defender'}`}>
           <div className="cutscene-hud">
             <div className="cutscene-unit-name">
               <span>☀ {leftSide.name}</span>
+              {leftSide.veteran && <span className="cutscene-vet">★ Vet</span>}
               {leftSide.aura && <span className="cutscene-aura">★ Aura</span>}
             </div>
             <div className="cutscene-hp-bar">
@@ -449,6 +469,7 @@ export function CombatCutsceneOverlay({
           <div className="cutscene-hud">
             <div className="cutscene-unit-name">
               <span>⚔ {rightSide.name}</span>
+              {rightSide.veteran && <span className="cutscene-vet">★ Vet</span>}
               {rightSide.aura && <span className="cutscene-aura">★ Aura</span>}
             </div>
             <div className="cutscene-hp-bar">

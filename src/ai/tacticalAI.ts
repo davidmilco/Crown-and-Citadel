@@ -42,6 +42,29 @@ function shouldPopHeroPower(state: GameState, profile: AiProfile): boolean {
     if (wounded.length >= 2) return true;
   }
 
+  // Signature AoE Hero Powers (Mona, Percy, Vespera, Malakor): pop when 2+ enemies are in AoE radius
+  if (heroDef.powerAoEDamage && heroDef.powerAoERadius) {
+    const enemiesInAoE = state.units.filter(
+      (u) => u.owner !== realm && manhattan(hero, u) <= heroDef.powerAoERadius!
+    );
+    if (enemiesInAoE.length >= 2) return true;
+  }
+
+  // Signature Breakthrough Hero Power (Tilly): pop when Hero can score a KO or breach a Gate this turn
+  if (heroDef.powerBreakthrough && !hero.acted) {
+    const heroReach = computeReachableTiles(state, hero);
+    for (const d of heroReach.destinations) {
+      const enemies = getAttackableEnemyUnits(state, hero, d);
+      if (enemies.some((e) => computeCombatPreview(state, hero, d, e).attackerDamageExpected >= e.hp)) {
+        return true;
+      }
+      const gates = getAttackableEnemyGates(state, hero, d);
+      if (gates.some((g) => (state.tiles[g.y]?.[g.x]?.gateHp ?? 100) <= 75)) {
+        return true;
+      }
+    }
+  }
+
   // Otherwise pop when at least 2 unacted units can attack an enemy this turn
   let readyAttackers = 0;
   for (const u of state.units) {
@@ -123,9 +146,11 @@ function scoreUnitActions(
       ? profile.protectIndirectWeight * 1.1
       : unit.heroId && unit.hp < 55
         ? 1.1
-        : unit.hp < 50
-          ? 0.55
-          : 0.18;
+        : profile.protectVeterans && unit.veteran && unit.hp < 65
+          ? 0.9
+          : unit.hp < 50
+            ? 0.55
+            : 0.18;
     const threatPenalty = threatHere * profile.threatWeight * fragility;
 
     const auraBonusHere =
@@ -135,11 +160,12 @@ function scoreUnitActions(
           ? 18
           : 0;
 
+    const vetHealMult = profile.protectVeterans && unit.veteran ? 1.45 : 1;
     const healBonusHere =
       unit.hp <= 55 &&
       destTile.owner === realm &&
       TERRAIN_DEFS[destTile.terrain].healsDomain === def.domain
-        ? (100 - unit.hp) * 1.6
+        ? (100 - unit.hp) * 1.6 * vetHealMult
         : 0;
 
     // 0. Unload cargo if transport is carrying units
@@ -192,7 +218,12 @@ function scoreUnitActions(
       for (const ally of healables) {
         const allyCost = ally.heroId ? 14000 : UNIT_DEFS[ally.type].cost || 4000;
         const missing = 100 - ally.hp;
-        const healScore = (allyCost / 1000) * Math.min(50, missing) * 1.15 - threatPenalty * 0.25 + jitter();
+        const vetPriority = profile.protectVeterans && ally.veteran ? 90 : 0;
+        const healScore =
+          (allyCost / 1000) * Math.min(50, missing) * 1.15 +
+          vetPriority -
+          threatPenalty * 0.25 +
+          jitter();
         if (healScore > bestScore) {
           bestScore = healScore;
           bestAction = {
@@ -214,6 +245,9 @@ function scoreUnitActions(
 
       const killBonus = preview.attackerDamageExpected >= target.hp ? 280 : 0;
       const heroTargetBonus = target.heroId ? 90 : 0;
+      const critHuntBonus =
+        profile.useCritPositioning && preview.critLabel ? 55 * profile.combatSkill : 0;
+      const vetTargetBonus = profile.protectVeterans && target.veteran ? 45 : 0;
       const isEnemyCapturing =
         TERRAIN_DEFS[targetTile.terrain].capturable &&
         targetTile.owner !== target.owner &&
@@ -229,6 +263,8 @@ function scoreUnitActions(
         tradeValue +
         killBonus * profile.combatSkill +
         heroTargetBonus +
+        critHuntBonus +
+        vetTargetBonus +
         interruptBonus +
         auraBonusHere +
         TERRAIN_DEFS[destTile.terrain].defenseStars * 12 -

@@ -1,5 +1,10 @@
 import { MAX_CAPTURE_POINTS, MAX_GATE_HP } from '@/data/terrain';
-import { displayedHp, getAttackableEnemyGates, getAttackableEnemyUnits } from '@/engine/combat';
+import {
+  displayedHp,
+  getAttackableEnemyGates,
+  getAttackableEnemyUnits,
+  getHealableAllies,
+} from '@/engine/combat';
 import {
   getCommandAuraCoverage,
   getCoveringHeroes,
@@ -19,7 +24,12 @@ import type { MapId } from '@/data/maps';
 import type { Coord, GameState, HeroId, RealmId, Tile, Unit, UnitTypeId } from '@/engine/types';
 import { getBiomeForMap, type BiomePalette } from '@/renderer/biomes';
 import type { Camera } from '@/renderer/camera';
-import { updateAndRenderBiomeAtmosphere, updateAndRenderParticles } from '@/renderer/particles';
+import {
+  getScreenShakeOffset,
+  updateAndRenderBiomeAtmosphere,
+  updateAndRenderParticles,
+  updateAndRenderWeatherOverlay,
+} from '@/renderer/particles';
 import type { CombatClash, FloatingFx } from '@/store/gameStore';
 
 export const TILE_SIZE = 48;
@@ -336,16 +346,17 @@ export function renderBattleCanvas(
   ctx.fillStyle = biome.canvasBg;
   ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-  // Brief micro screen-shake on combat impact
-  let shakeX = 0;
-  let shakeY = 0;
+  // Brief micro screen-shake on combat impact, Crits, KOs, Gate breaches & Hero Powers
+  const extraShake = getScreenShakeOffset(dtSec);
+  let shakeX = extraShake.x;
+  let shakeY = extraShake.y;
   if (activeClash) {
     const age = timeMs - activeClash.createdAt;
     const hit1 = age >= 120 && age <= 280;
     const hit2 = activeClash.hasCounter && age >= 600 && age <= 760;
     if (hit1 || hit2) {
-      shakeX = Math.round(Math.sin(timeMs * 0.9) * 3);
-      shakeY = Math.round(Math.cos(timeMs * 1.1) * 2.5);
+      shakeX += Math.round(Math.sin(timeMs * 0.9) * 3);
+      shakeY += Math.round(Math.cos(timeMs * 1.1) * 2.5);
     }
   }
 
@@ -587,6 +598,16 @@ export function renderBattleCanvas(
     for (const g of directGates) {
       drawTargetReticle(ctx, g.x, g.y, timeMs);
     }
+    // Highlight adjacent healable allies in emerald green for Sun Cleric
+    const directHeals = getHealableAllies(game, selectedUnit, selectedUnit);
+    for (const ally of directHeals) {
+      const pulse = 0.28 + Math.sin(timeMs / 210) * 0.12;
+      ctx.fillStyle = `rgba(74, 222, 128, ${pulse})`;
+      ctx.fillRect(ally.x * TILE_SIZE + 2, ally.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(ally.x * TILE_SIZE + 3, ally.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+    }
 
     // Path preview arrow when hovering a reachable tile
     if (hoveredTile) {
@@ -613,6 +634,15 @@ export function renderBattleCanvas(
     const gates = getAttackableEnemyGates(game, selectedUnit, pendingMoveTo);
     for (const g of gates) {
       drawTargetReticle(ctx, g.x, g.y, timeMs);
+    }
+    const stagedHeals = getHealableAllies(game, selectedUnit, pendingMoveTo);
+    for (const ally of stagedHeals) {
+      const pulse = 0.32 + Math.sin(timeMs / 200) * 0.14;
+      ctx.fillStyle = `rgba(74, 222, 128, ${pulse})`;
+      ctx.fillRect(ally.x * TILE_SIZE + 2, ally.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(ally.x * TILE_SIZE + 3, ally.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
     }
     if (unloadCargoId) {
       const cargo = selectedUnit.cargo?.find((c) => c.id === unloadCargoId);
@@ -821,6 +851,7 @@ export function renderBattleCanvas(
 
   // 8b. Ambient Biome Atmosphere (snow, embers, sun-motes, sea spray, obsidian ash)
   updateAndRenderBiomeAtmosphere(ctx, biome.id, viewWidth, viewHeight, dtSec);
+  updateAndRenderWeatherOverlay(ctx, game.modifiers?.weather, viewWidth, viewHeight, dtSec);
 
   // 8b2. Subtle Biome Directional Sunlight & Diorama Vignette
   ctx.save();
@@ -1880,11 +1911,19 @@ function drawUnit(
     unit.type === 'war_galley' ||
     unit.type === 'galleon' ||
     unit.type === 'sea_serpent';
+  const isAir =
+    unit.type === 'pegasus_skiff' ||
+    unit.type === 'gryphon_riders' ||
+    unit.type === 'wind_drakes' ||
+    unit.type === 'dragon' ||
+    unit.type === 'hero_gryphon';
   const bob = unit.acted
     ? 0
     : isNaval
       ? Math.round(Math.sin(timeMs / 360 + unit.x * 1.1) * 1.5)
-      : Math.round(Math.sin(timeMs / 260 + unit.x + unit.y * 0.5) * 1.5);
+      : isAir
+        ? Math.round(Math.sin(timeMs / 210 + unit.x * 0.9) * 2.2)
+        : Math.round(Math.sin(timeMs / 260 + unit.x + unit.y * 0.5) * 1.5);
   const stride =
     unit.acted || hideBadges
       ? 0
@@ -1894,14 +1933,28 @@ function drawUnit(
   ctx.save();
   ctx.globalAlpha = unit.acted ? alpha * 0.62 : alpha;
 
-  // Grounded 2-layer elliptical shadow (soft outer + crisp core)
+  if (isNaval && !hideBadges) {
+    // Gentle concentric water-wake ripples pulsing beneath ships
+    const ripple = (timeMs / 950 + unit.x * 0.37 + unit.y * 0.23) % 1;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = (1 - ripple) * 0.55;
+    ctx.beginPath();
+    ctx.ellipse(px + 24, py + 40, 12 + ripple * 10, 4 + ripple * 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Grounded 2-layer elliptical shadow (scales dynamically with airborne wingbeat bob)
+  const shadowScale = isAir ? 1 - bob * 0.045 : 1;
   ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
   ctx.beginPath();
-  ctx.ellipse(px + 24, py + 40.5, 16, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(px + 24, py + 40.5, 16 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
   ctx.beginPath();
-  ctx.ellipse(px + 24, py + 40, 11.5, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(px + 24, py + 40, 11.5 * shadowScale, 4 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const cy = py + bob;

@@ -6,13 +6,16 @@ import {
   isSfxEnabled,
   playAttackSfx,
   playCaptureSfx,
+  playCritSfx,
   playDefeatFanfare,
   playGateHitSfx,
   playHealSfx,
   playHeroPowerSfx,
   playKoSfx,
   playMoveSfx,
+  playSelectSfx,
   playTransportSfx,
+  playTurnStartSfx,
   playVictoryFanfare,
   setSfxEnabled,
 } from '@/audio/sfx';
@@ -27,6 +30,7 @@ import {
   spawnHealRing,
   spawnHeroPowerBurst,
   spawnHeroPowerShockwave,
+  triggerScreenShake,
 } from '@/renderer/particles';
 import { CAMPAIGN_CHAPTERS, EPILOGUE_MISSIONS, getMissionById } from '@/data/campaign';
 import type { RealmArtKey } from '@/ui/RealmMapArt';
@@ -77,6 +81,7 @@ import {
 import {
   getAttackableEnemyGates,
   getAttackableEnemyUnits,
+  getHealableAllies,
 } from '@/engine/combat';
 import {
   applyRelicStartOfBattle,
@@ -154,6 +159,9 @@ export interface CombatClash {
   defenderKo: boolean;
   attackerKo: boolean;
   gateBreached: boolean;
+  critLabel?: string;
+  attackerVeteran?: boolean;
+  defenderVeteran?: boolean;
 }
 
 export type CutsceneMode = 'player' | 'all' | 'off';
@@ -466,6 +474,7 @@ function buildCombatClashAndSfx(
       );
       if (heroUnit) {
         spawnHeroPowerShockwave({ x: heroUnit.x, y: heroUnit.y }, ev.heroId);
+      triggerScreenShake(4.5, 0.28);
       }
       const coords = ev.affectedUnitIds
         .map((uid) => nextState.units.find((u) => u.id === uid))
@@ -529,6 +538,13 @@ function buildCombatClashAndSfx(
       const attackerKo = !atkAfter;
 
       playAttackSfx(atkBefore.type, false, 0.04);
+      if (atkEv.critLabel) {
+        playCritSfx();
+        triggerScreenShake(4.2, 0.24);
+      }
+      if (defenderKo) {
+        triggerScreenShake(4.5, 0.26);
+      }
       const defenderCoord = { x: defBefore.x, y: defBefore.y };
       spawnAttackProjectile(attackerCoord, defenderCoord, atkBefore.type);
       const sparkKind =
@@ -586,6 +602,9 @@ function buildCombatClashAndSfx(
         defenderKo,
         attackerKo,
         gateBreached: false,
+        critLabel: atkEv.critLabel,
+        attackerVeteran: Boolean(atkBefore.veteran),
+        defenderVeteran: Boolean(defBefore.veteran),
       };
     }
   }
@@ -605,7 +624,10 @@ function buildCombatClashAndSfx(
       playGateHitSfx(breached);
       spawnAttackProjectile(attackerCoord, gateEv.gateCoord, atkBefore.type);
       spawnCombatSparks(gateEv.gateCoord, 'rubble');
-      if (breached) spawnExplosion(gateEv.gateCoord);
+      if (breached) {
+        spawnExplosion(gateEv.gateCoord);
+        triggerScreenShake(5, 0.3);
+      }
 
       return {
         id: clashSeq++,
@@ -935,6 +957,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     }
 
     if (nextTurnBanner && typeof window !== 'undefined') {
+      playTurnStartSfx(!nextState.players[nextTurnBanner.realm].isCpu);
       const bid = nextTurnBanner.id;
       window.setTimeout(() => {
         if (get().turnBanner?.id === bid) {
@@ -1577,6 +1600,17 @@ export const useGameStore = create<GameStore>((set, get) => {
             });
             return;
           }
+          // Direct-click heal on an adjacent wounded ally when Sun Cleric is staged
+          const healableAllies = getHealableAllies(game, unit, pendingMoveTo);
+          if (clickedUnit && healableAllies.some((a) => a.id === clickedUnit.id)) {
+            dispatch({
+              type: 'MOVE_AND_HEAL',
+              unitId: unit.id,
+              to: pendingMoveTo,
+              targetUnitId: clickedUnit.id,
+            });
+            return;
+          }
           // Clicking the same staged tile again confirms Wait
           if (coord.x === pendingMoveTo.x && coord.y === pendingMoveTo.y) {
             dispatch({ type: 'MOVE_AND_WAIT', unitId: unit.id, to: pendingMoveTo });
@@ -1598,6 +1632,19 @@ export const useGameStore = create<GameStore>((set, get) => {
             if (directTargets.some((t) => t.id === clickedUnit.id)) {
               dispatch({
                 type: 'MOVE_AND_ATTACK',
+                unitId: unit.id,
+                to: { x: unit.x, y: unit.y },
+                targetUnitId: clickedUnit.id,
+              });
+              return;
+            }
+          }
+          // Direct heal without moving if Sun Cleric is already beside a wounded ally
+          if (clickedUnit && clickedUnit.owner === unit.owner && unit.type === 'sun_cleric') {
+            const directHeals = getHealableAllies(game, unit, unit);
+            if (directHeals.some((a) => a.id === clickedUnit.id)) {
+              dispatch({
+                type: 'MOVE_AND_HEAL',
                 unitId: unit.id,
                 to: { x: unit.x, y: unit.y },
                 targetUnitId: clickedUnit.id,
@@ -1676,8 +1723,15 @@ export const useGameStore = create<GameStore>((set, get) => {
               (c) => getUnloadableTiles(game, unit, coord, c).length > 0
             );
 
+            const heals = getHealableAllies(game, unit, coord);
             // If no actions are available at destination, wait immediately for snappy feel
-            if (enemies.length === 0 && gates.length === 0 && !canCap && !hasUnload) {
+            if (
+              enemies.length === 0 &&
+              gates.length === 0 &&
+              heals.length === 0 &&
+              !canCap &&
+              !hasUnload
+            ) {
               dispatch({ type: 'MOVE_AND_WAIT', unitId: unit.id, to: coord });
             } else {
               // Walk smoothly to the staged destination so every unit animates along its path
@@ -1712,6 +1766,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       // 3. Select an unacted friendly unit
       if (clickedUnit && clickedUnit.owner === game.activeRealm && !clickedUnit.acted) {
+        playSelectSfx();
         const reach = computeReachableTiles(game, clickedUnit);
         set({
           selectedUnitId: clickedUnit.id,

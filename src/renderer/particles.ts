@@ -1,4 +1,4 @@
-import type { Coord, HeroId, RealmId, UnitTypeId } from '@/engine/types';
+import type { Coord, HeroId, RealmId, UnitTypeId, WeatherType } from '@/engine/types';
 import type { BiomeId } from '@/renderer/biomes';
 import { TILE_SIZE } from '@/renderer/pixelRenderer';
 
@@ -15,6 +15,29 @@ interface Particle {
 }
 
 const particles: Particle[] = [];
+
+let shakeTimeLeft = 0;
+let shakeDuration = 0.2;
+let shakeIntensity = 0;
+
+export function triggerScreenShake(intensityPx = 4, durationSec = 0.22): void {
+  if (intensityPx >= shakeIntensity || shakeTimeLeft <= 0) {
+    shakeIntensity = intensityPx;
+    shakeDuration = Math.max(0.05, durationSec);
+    shakeTimeLeft = shakeDuration;
+  }
+}
+
+export function getScreenShakeOffset(dtSec: number): { x: number; y: number } {
+  if (shakeTimeLeft <= 0) return { x: 0, y: 0 };
+  shakeTimeLeft = Math.max(0, shakeTimeLeft - dtSec);
+  const decay = shakeTimeLeft / shakeDuration;
+  const amp = shakeIntensity * decay;
+  return {
+    x: Math.round((Math.random() * 2 - 1) * amp),
+    y: Math.round((Math.random() * 2 - 1) * amp),
+  };
+}
 
 function pushParticle(p: Particle): void {
   if (particles.length > 360) {
@@ -619,6 +642,125 @@ export function updateAndRenderBiomeAtmosphere(
     ctx.globalAlpha = m.alpha * flicker;
     ctx.fillStyle = m.color;
     ctx.fillRect(Math.round(m.x), Math.round(m.y), m.size, m.size);
+  }
+  ctx.restore();
+}
+
+interface WeatherDrop {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  len: number;
+  alpha: number;
+}
+
+let activeWeatherType: WeatherType | null = null;
+let weatherDrops: WeatherDrop[] = [];
+
+function spawnWeatherDrop(
+  weather: Exclude<WeatherType, 'clear'>,
+  viewWidth: number,
+  viewHeight: number,
+  randomY: boolean
+): WeatherDrop {
+  const x = Math.random() * Math.max(1, viewWidth + 120) - 60;
+  const y = randomY ? Math.random() * Math.max(1, viewHeight) : -20;
+  if (weather === 'rain') {
+    return {
+      x,
+      y,
+      vx: -95 - Math.random() * 45,
+      vy: 420 + Math.random() * 140,
+      len: 12 + Math.random() * 8,
+      alpha: 0.28 + Math.random() * 0.24,
+    };
+  }
+  if (weather === 'stormy_seas') {
+    return {
+      x,
+      y,
+      vx: -210 - Math.random() * 90,
+      vy: 260 + Math.random() * 120,
+      len: 14 + Math.random() * 10,
+      alpha: 0.24 + Math.random() * 0.22,
+    };
+  }
+  // alpine_gale: driving horizontal snow & wind ribbons
+  return {
+    x: randomY ? Math.random() * Math.max(1, viewWidth) : viewWidth + 20,
+    y: Math.random() * Math.max(1, viewHeight),
+    vx: -260 - Math.random() * 120,
+    vy: 55 + Math.random() * 45,
+    len: 16 + Math.random() * 14,
+    alpha: 0.3 + Math.random() * 0.25,
+  };
+}
+
+/**
+ * Renders live screen-space weather streaks & atmospheric tint when
+ * War Room Weather modifiers (Heavy Rain, Stormy Seas, Alpine Gale) are active.
+ */
+export function updateAndRenderWeatherOverlay(
+  ctx: CanvasRenderingContext2D,
+  weather: WeatherType | undefined,
+  viewWidth: number,
+  viewHeight: number,
+  dtSec: number
+): void {
+  if (!weather || weather === 'clear') {
+    if (activeWeatherType !== null) {
+      activeWeatherType = null;
+      weatherDrops = [];
+    }
+    return;
+  }
+
+  const targetCount = weather === 'rain' ? 76 : weather === 'stormy_seas' ? 60 : 54;
+  if (activeWeatherType !== weather || weatherDrops.length !== targetCount) {
+    activeWeatherType = weather;
+    weatherDrops = Array.from({ length: targetCount }, () =>
+      spawnWeatherDrop(weather, viewWidth, viewHeight, true)
+    );
+  }
+
+  ctx.save();
+  // Subtle atmospheric weather wash
+  ctx.fillStyle =
+    weather === 'rain'
+      ? 'rgba(15, 30, 62, 0.14)'
+      : weather === 'stormy_seas'
+        ? 'rgba(8, 47, 73, 0.16)'
+        : 'rgba(203, 213, 225, 0.10)';
+  ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+  ctx.strokeStyle =
+    weather === 'rain'
+      ? '#bae6fd'
+      : weather === 'stormy_seas'
+        ? '#7dd3fc'
+        : '#f8fafc';
+  ctx.lineWidth = weather === 'alpine_gale' ? 1.8 : 1.3;
+  ctx.lineCap = 'round';
+
+  for (let i = 0; i < weatherDrops.length; i++) {
+    const d = weatherDrops[i];
+    d.x += d.vx * dtSec;
+    d.y += d.vy * dtSec;
+
+    if (d.y > viewHeight + 24 || d.x < -80) {
+      weatherDrops[i] = spawnWeatherDrop(weather, viewWidth, viewHeight, false);
+      continue;
+    }
+
+    const mag = Math.hypot(d.vx, d.vy) || 1;
+    const dx = (d.vx / mag) * d.len;
+    const dy = (d.vy / mag) * d.len;
+    ctx.globalAlpha = d.alpha;
+    ctx.beginPath();
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x + dx, d.y + dy);
+    ctx.stroke();
   }
   ctx.restore();
 }

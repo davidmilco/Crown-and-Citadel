@@ -1452,15 +1452,19 @@ export function App() {
                   </button>
                 );
               })}
-              {stagedHealables.map((ally) => (
-                <button
-                  key={ally.id}
-                  className="btn gold"
-                  onClick={() => confirmHealAlly(ally.id)}
-                >
-                  ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} (+5 HP)
-                </button>
-              ))}
+              {stagedHealables.map((ally) => {
+                const bonus = game.players[game.activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
+                const afterHp = Math.min(100, ally.hp + 50 + bonus);
+                return (
+                  <button
+                    key={ally.id}
+                    className="btn gold"
+                    onClick={() => confirmHealAlly(ally.id)}
+                  >
+                    ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} ({displayedHp(ally.hp)}→{displayedHp(afterHp)} HP)
+                  </button>
+                );
+              })}
               {stagedUnloadables.map((cargo) => (
                 <button
                   key={cargo.id}
@@ -1847,15 +1851,19 @@ export function App() {
                     ⚑ Capture Property
                   </button>
                 )}
-                {stagedHealables.map((ally) => (
-                  <button
-                    key={ally.id}
-                    className="btn gold"
-                    onClick={() => confirmHealAlly(ally.id)}
-                  >
-                    ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} (+5 HP)
-                  </button>
-                ))}
+                {stagedHealables.map((ally) => {
+                  const bonus = game.players[game.activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
+                  const afterHp = Math.min(100, ally.hp + 50 + bonus);
+                  return (
+                    <button
+                      key={ally.id}
+                      className="btn gold"
+                      onClick={() => confirmHealAlly(ally.id)}
+                    >
+                      ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} ({displayedHp(ally.hp)}→{displayedHp(afterHp)} HP)
+                    </button>
+                  );
+                })}
                 {stagedEnemies.map((enemy) => {
                   const p = computeCombatPreview(game, selectedUnit, pendingMoveTo, enemy);
                   const guaranteedKo = p.attackerDamageMin >= enemy.hp;

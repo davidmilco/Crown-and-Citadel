@@ -206,6 +206,28 @@ export function playHealSfx(): void {
   playTone(880, 1174.66, 0.22, 'triangle', 0.13, 0.09);
 }
 
+export function playCritSfx(): void {
+  // Crisp electric steel crit chime
+  playTone(880, 1318.5, 0.11, 'triangle', 0.15, 0);
+  playTone(1318.5, 1760, 0.16, 'sine', 0.13, 0.05);
+}
+
+export function playSelectSfx(): void {
+  // Subtle tactile parchment/wood selection tick
+  playTone(520, 660, 0.045, 'triangle', 0.055, 0);
+}
+
+export function playTurnStartSfx(isPlayer: boolean): void {
+  if (isPlayer) {
+    // Warm rising brass call (G4 -> D5)
+    playTone(392.0, 396.0, 0.14, 'triangle', 0.1, 0);
+    playTone(587.33, 592.0, 0.24, 'triangle', 0.11, 0.11);
+  } else {
+    // Low iron drum pulse
+    playTone(130.81, 98.0, 0.18, 'sawtooth', 0.07, 0);
+  }
+}
+
 export function playVictoryFanfare(): void {
   // Bright ascending medieval brass triad (G4 -> B4 -> D5 -> G5)
   const notes = [392.0, 493.88, 587.33, 783.99];

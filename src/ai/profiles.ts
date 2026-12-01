@@ -23,6 +23,10 @@ export interface AiProfile {
   smartHeroPower: boolean;
   /** Whether AI orders units strategically (Hero aura -> siege soften -> lethal finishers) */
   smartUnitOrdering: boolean;
+  /** Whether AI actively hunts Positional Crits (Charge, Phalanx, High Ground, Flank Dive) */
+  useCritPositioning: boolean;
+  /** Whether AI prioritizes protecting/healing ★ Veteran units and focusing enemy Veterans */
+  protectVeterans: boolean;
 }
 
 export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
@@ -40,6 +44,8 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     useCounterRecruit: false,
     smartHeroPower: false,
     smartUnitOrdering: false,
+    useCritPositioning: false,
+    protectVeterans: false,
   },
   captain: {
     id: 'captain',
@@ -55,12 +61,14 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     useCounterRecruit: false,
     smartHeroPower: false,
     smartUnitOrdering: false,
+    useCritPositioning: false,
+    protectVeterans: true,
   },
   tactician: {
     id: 'tactician',
     name: 'Tactician',
     tagline: 'Sharp & Adaptive',
-    description: 'Uses Threat Maps, screens siege units, counters your army composition, and times Hero Powers.',
+    description: 'Uses Threat Maps, screens siege units, hunts Positional Crits, counters your army, and times Hero Powers.',
     noise: 6,
     combatSkill: 1.05,
     threatWeight: 0.45,
@@ -70,12 +78,14 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     useCounterRecruit: true,
     smartHeroPower: true,
     smartUnitOrdering: false,
+    useCritPositioning: true,
+    protectVeterans: true,
   },
   grandmaster: {
     id: 'grandmaster',
     name: 'Grandmaster',
     tagline: 'Ruthless Strategist',
-    description: 'Coordinates multi-unit turn order (Hero aura first, siege soften, lethal focus-fire) and denies captures.',
+    description: 'Coordinates multi-unit turn order, hunts Positional Crits, protects Veterans, and times Signature Hero Powers.',
     noise: 0,
     combatSkill: 1.25,
     threatWeight: 0.55,
@@ -85,6 +95,8 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     useCounterRecruit: true,
     smartHeroPower: true,
     smartUnitOrdering: true,
+    useCritPositioning: true,
+    protectVeterans: true,
   },
 };
 

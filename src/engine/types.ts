@@ -185,6 +185,7 @@ export type ActionEvent =
       luck: number;
       attackerAura: boolean;
       defenderAura: boolean;
+      critLabel?: string;
     }
   | {
       type: 'counterattack';
