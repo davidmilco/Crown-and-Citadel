@@ -22,25 +22,37 @@ export function RealmMapArt({ chapterId, missions }: RealmMapArtProps) {
 
   const routeLines = missions.slice(0, -1).map((m, idx) => {
     const next = missions[idx + 1];
+    const x1 = m.realmMapPos.x;
+    const y1 = m.realmMapPos.y;
+    const x2 = next.realmMapPos.x;
+    const y2 = next.realmMapPos.y;
+    // Gentle perpendicular curve so the dotted trail feels hand-inked across valleys & hills
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const bend = (idx % 2 === 0 ? 1 : -1) * 0.14;
+    const cx = mx - dy * bend;
+    const cy = my + dx * bend;
+    const d = `M ${x1} ${y1} Q ${cx.toFixed(2)} ${cy.toFixed(2)} ${x2} ${y2}`;
+
     return (
       <g key={m.id}>
-        <line
-          x1={m.realmMapPos.x}
-          y1={m.realmMapPos.y}
-          x2={next.realmMapPos.x}
-          y2={next.realmMapPos.y}
-          stroke="rgba(15, 23, 42, 0.72)"
-          strokeWidth="1.6"
-          strokeDasharray="2.2 1.8"
+        <path
+          d={d}
+          fill="none"
+          stroke="rgba(42, 24, 12, 0.72)"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          strokeDasharray="0.2 2.4"
         />
-        <line
-          x1={m.realmMapPos.x}
-          y1={m.realmMapPos.y}
-          x2={next.realmMapPos.x}
-          y2={next.realmMapPos.y}
-          stroke="#fde047"
-          strokeWidth="0.9"
-          strokeDasharray="2.2 1.8"
+        <path
+          d={d}
+          fill="none"
+          stroke="#f5d08a"
+          strokeWidth="0.72"
+          strokeLinecap="round"
+          strokeDasharray="0.2 2.4"
           className="realm-route-dash"
         />
       </g>

@@ -739,59 +739,82 @@ body {
 }
 
 .node-num {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-family: Georgia, 'Times New Roman', serif;
   font-weight: 800;
-  font-size: 1rem;
-  background: #1e293b;
-  border: 3px solid #94a3b8;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  font-size: 0.96rem;
+  color: #fef9c3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  background: radial-gradient(circle at 35% 30%, #334155, #0f172a 78%);
+  border: 2px solid #d4a84b;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.32),
+    0 0 0 2px rgba(24, 16, 8, 0.78),
+    0 4px 12px rgba(0, 0, 0, 0.58);
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .mission-node.unlocked .node-num {
-  background: #1d4ed8;
-  border-color: #60a5fa;
+  background: radial-gradient(circle at 35% 30%, #3b82f6, #1e3a8a 78%);
+  border-color: #eab308;
 }
 
 .mission-node.cleared .node-num {
-  background: #15803d;
-  border-color: #4ade80;
+  background: radial-gradient(circle at 35% 30%, #15803d, #0f3d26 80%);
+  border-color: #d4a84b;
 }
 
 .mission-node.selected .node-num {
-  border-color: #facc15;
+  border-color: #fde047;
   transform: scale(1.12);
-  box-shadow: 0 0 18px rgba(250, 204, 21, 0.65);
+  box-shadow:
+    inset 0 1px 3px rgba(255, 255, 255, 0.45),
+    0 0 0 2px rgba(24, 16, 8, 0.85),
+    0 0 18px rgba(250, 204, 21, 0.72);
 }
 
 .node-title {
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid #334155;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(180deg, rgba(30, 22, 16, 0.92), rgba(16, 12, 10, 0.96));
+  border: 1px solid rgba(212, 168, 75, 0.68);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.72rem;
   font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fef3c7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
   white-space: nowrap;
 }
 
+.mission-node.selected .node-title {
+  border-color: #fde047;
+  background: linear-gradient(180deg, rgba(30, 41, 72, 0.95), rgba(15, 23, 42, 0.97));
+  color: #fef9c3;
+}
+
 .node-rank {
-  position: absolute;
-  top: -6px;
-  right: -2px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.68rem;
   font-weight: 900;
-  border: 2px solid #0f172a;
+  line-height: 1;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
 .briefing-card {
@@ -4042,4 +4065,98 @@ body {
     font-size: 0.86rem;
     min-height: 36px;
   }
+}
+
+/* =========================================================
+   Medieval Cartography Map Pins (Banners & Crossed Swords)
+   ========================================================= */
+
+.node-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, filter 0.14s ease;
+  filter: drop-shadow(0 3px 5px rgba(24, 14, 6, 0.55));
+}
+
+.mission-node:hover .node-marker {
+  transform: scale(1.1);
+}
+
+.mission-node.selected .node-marker {
+  transform: scale(1.14);
+  filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.85));
+}
+
+.pin-banner-svg {
+  width: 34px;
+  height: 36px;
+}
+
+.pin-swords-svg {
+  width: 36px;
+  height: 36px;
+}
+
+/* Aged Parchment Cartography Scroll Nameplate */
+.node-title.parchment-scroll {
+  background: linear-gradient(180deg, #faf0d7 0%, #ead5a7 100%);
+  border: 1.5px solid #8c6239;
+  color: #2c1a0e;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 800;
+  font-size: 0.72rem;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 3px 9px rgba(20, 12, 5, 0.52);
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+
+.mission-node.selected .node-title.parchment-scroll {
+  background: linear-gradient(180deg, #fffbeb 0%, #f5dfa6 100%);
+  border-color: #ca8a04;
+  color: #1e130a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 0 12px rgba(250, 204, 21, 0.65),
+    0 3px 9px rgba(20, 12, 5, 0.58);
+}
+
+/* Antique Wax-Seal Rank Badges (crisp text-shadow reset so no double-letter ghosting) */
+.node-rank.wax-seal {
+  border-radius: 999px;
+  padding: 0;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  font-size: 0.68rem;
+  line-height: 1;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(44, 26, 14, 0.55);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+}
+
+.node-rank.wax-seal.rank-S {
+  background: radial-gradient(circle at 35% 30%, #fde047, #b45309);
+  color: #1e130a;
+  text-shadow: none;
+}
+
+.node-rank.wax-seal.rank-A {
+  background: radial-gradient(circle at 35% 30%, #3b82f6, #1e3a8a);
+  color: #fef9c3;
+}
+
+.node-rank.wax-seal.rank-B {
+  background: radial-gradient(circle at 35% 30%, #22c55e, #14532d);
+  color: #fef9c3;
+}
+
+.node-rank.wax-seal.rank-C {
+  background: radial-gradient(circle at 35% 30%, #94a3b8, #475569);
+  color: #f8fafc;
 }

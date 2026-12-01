@@ -96,6 +96,63 @@ const WORLD_REGION_POS: Record<
   },
 };
 
+function MissionPinIcon({
+  cleared,
+  selected,
+}: {
+  cleared: boolean;
+  selected: boolean;
+}) {
+  if (cleared) {
+    // Planted Solaria Royal Pennant Flag
+    return (
+      <svg viewBox="0 0 36 38" className="pin-svg pin-banner-svg" aria-hidden="true">
+        <ellipse cx="13" cy="34" rx="7" ry="2.6" fill="rgba(24,14,6,0.45)" />
+        <line x1="12" y1="6" x2="12" y2="34" stroke="#2c1a0e" strokeWidth="3.6" strokeLinecap="round" />
+        <line x1="12" y1="6" x2="12" y2="34" stroke="#d4a84b" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="5.5" r="2.4" fill="#fde047" stroke="#2c1a0e" strokeWidth="1.2" />
+        <path
+          d="M 13.5 8 Q 22 7 32 10.5 L 26.5 15 L 32 19.5 Q 22 20.5 13.5 19 Z"
+          fill={selected ? '#2563eb' : '#1d4ed8'}
+          stroke="#2c1a0e"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 14.5 10 Q 21 9.5 28 11.5 L 24 15 L 28 18 Q 21 18.5 14.5 17.5 Z"
+          fill="none"
+          stroke="#facc15"
+          strokeWidth="0.9"
+        />
+        <circle cx="19.5" cy="14" r="2.1" fill="#fde047" />
+      </svg>
+    );
+  }
+  // Crossed Gleaming Battle Swords for Active/Next Battle
+  return (
+    <svg viewBox="0 0 38 38" className="pin-svg pin-swords-svg" aria-hidden="true">
+      <circle
+        cx="19"
+        cy="20"
+        r="13"
+        fill="rgba(30, 58, 138, 0.52)"
+        stroke={selected ? '#fde047' : '#d4a84b'}
+        strokeWidth="2"
+      />
+      <g stroke="#2c1a0e" strokeWidth="3.4" strokeLinecap="round">
+        <line x1="10" y1="29" x2="28" y2="11" />
+        <line x1="28" y1="29" x2="10" y2="11" />
+      </g>
+      <g stroke="#f8fafc" strokeWidth="1.8" strokeLinecap="round">
+        <line x1="10.5" y1="28.5" x2="27.5" y2="11.5" />
+        <line x1="27.5" y1="28.5" x2="10.5" y2="11.5" />
+      </g>
+      <line x1="11" y1="24" x2="15" y2="28" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+      <line x1="27" y1="24" x2="23" y2="28" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function BriefingPortrait({ heroId }: { heroId: HeroId }) {
   return <CharacterPortrait id={heroId} expression="determined" className="briefing-vs-face" />;
 }
@@ -226,7 +283,7 @@ export function RealmMapScreen({
     {
       id: 'epilogue',
       label: 'Epilogue — After the Crown',
-      shortLabel: '👑 Epilogue (E1–E5)',
+      shortLabel: 'Epilogue',
       branch: 'shared',
       missions: EPILOGUE_MISSIONS,
     },
@@ -482,12 +539,8 @@ export function RealmMapScreen({
               <p>Select a theater region to zoom into its campaign battles</p>
             </div>
 
-            {allChapters.map((ch) => {
+            {visibleChapters.map((ch) => {
               const pos = WORLD_REGION_POS[ch.id];
-              const isOpen = isChapterUnlocked(ch.id);
-              // Hide Epilogue pin until finale cleared or Dev Mode
-              if (ch.id === 'epilogue' && !isOpen) return null;
-
               const clearedInRegion = ch.missions.filter((m) =>
                 Boolean(progress.completed[m.id])
               ).length;
@@ -496,24 +549,23 @@ export function RealmMapScreen({
               return (
                 <button
                   key={ch.id}
-                  className={`world-region-pin ${isOpen ? 'unlocked' : 'locked'} ${
+                  className={`world-region-pin unlocked ${
                     isComplete ? 'completed' : ''
                   } ${ch.branch}`}
                   style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                  disabled={!isOpen}
                   onClick={() => enterTheater(ch.id)}
-                  title={isOpen ? `Enter ${ch.label}` : pos.lockHint}
+                  title={`Enter ${ch.label}`}
                 >
                   <span className="region-pin-crest">
-                    {!isOpen ? '🔒' : ch.id === 'epilogue' ? '👑' : isComplete ? '★' : '⚔'}
+                    {ch.id === 'epilogue' ? '👑' : isComplete ? '★' : '⚔'}
                   </span>
                   <span className="region-pin-body">
                     <span className="region-pin-act">{ch.shortLabel}</span>
                     <strong className="region-pin-name">{pos.regionTitle}</strong>
                     <span className="region-pin-meta">
-                      {isOpen
-                        ? `${clearedInRegion} / ${ch.missions.length} Cleared`
-                        : pos.lockHint}
+                      {isComplete
+                        ? `✓ ${ch.missions.length} / ${ch.missions.length} Cleared`
+                        : `${clearedInRegion} / ${ch.missions.length} Cleared`}
                     </span>
                   </span>
                 </button>
@@ -557,44 +609,58 @@ export function RealmMapScreen({
           <main className={`realm-layout ${briefingLayout === 'modal' ? 'full-map' : ''}`}>
             <section className="realm-map-card">
               <div className="realm-canvas">
-                <RealmMapArt chapterId={chapter.id} missions={chapter.missions} />
-
-                {chapter.missions.map((m) => {
-                  const mUnlocked = isUnlocked(m);
-                  const mRec = progress.completed[m.id];
-                  const isSelected = m.id === selectedMission.id;
-                  const suffix =
-                    m.branch === 'vanguard' ? 'A' : m.branch === 'bulwark' ? 'B' : '';
-                  const isNextStory = mUnlocked && !mRec;
+                {(() => {
+                  const unlockedMissions = chapter.missions.filter((m) => isUnlocked(m));
+                  const visibleMissions =
+                    unlockedMissions.length > 0 ? unlockedMissions : [chapter.missions[0]];
                   return (
-                    <button
-                      key={m.id}
-                      className={`mission-node ${isSelected ? 'selected' : ''} ${
-                        mUnlocked ? 'unlocked' : 'locked'
-                      } ${mRec ? 'cleared' : ''} ${isNextStory ? 'next-story' : ''}`}
-                      style={{ left: `${m.realmMapPos.x}%`, top: `${m.realmMapPos.y}%` }}
-                      onClick={() => {
-                        setSelectedId(m.id);
-                        if (briefingLayout === 'modal') {
-                          setMissionModalOpen(true);
-                        }
-                      }}
-                    >
-                      {isSelected && mUnlocked && (
-                        <HeroNodeSprite heroId={displayLeadHero} />
-                      )}
-                      <span className="node-num">
-                        {mUnlocked ? `${m.number}${suffix}` : '🔒'}
-                      </span>
-                      <span className="node-title">{m.title}</span>
-                      {mRec && (
-                        <span className={`node-rank rank-${mRec.bestRank}`}>
-                          {mRec.bestRank}
-                        </span>
-                      )}
-                    </button>
+                    <>
+                      <RealmMapArt chapterId={chapter.id} missions={visibleMissions} />
+
+                      {visibleMissions.map((m) => {
+                        const mRec = progress.completed[m.id];
+                        const isSelected = m.id === selectedMission.id;
+                        const isNextStory = !mRec;
+                        return (
+                          <button
+                            key={m.id}
+                            className={`mission-node ${isSelected ? 'selected' : ''} unlocked ${
+                              mRec ? 'cleared' : ''
+                            } ${isNextStory ? 'next-story' : ''}`}
+                            style={{ left: `${m.realmMapPos.x}%`, top: `${m.realmMapPos.y}%` }}
+                            onClick={() => {
+                              setSelectedId(m.id);
+                              if (briefingLayout === 'modal') {
+                                setMissionModalOpen(true);
+                              }
+                            }}
+                          >
+                            {isSelected && <HeroNodeSprite heroId={displayLeadHero} />}
+                            <span className="node-marker">
+                              <MissionPinIcon
+                                cleared={Boolean(mRec)}
+                                selected={isSelected}
+                              />
+                            </span>
+                            <span className="node-title parchment-scroll">
+                              <span className="node-title-text">
+                                {m.number}. {m.title}
+                              </span>
+                              {mRec && (
+                                <span
+                                  className={`node-rank wax-seal rank-${mRec.bestRank}`}
+                                  title={`Best Rank: ${mRec.bestRank}`}
+                                >
+                                  {mRec.bestRank}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </>
                   );
-                })}
+                })()}
               </div>
             </section>
 
@@ -605,13 +671,7 @@ export function RealmMapScreen({
                   <div className="briefing-head compact">
                     <span className="wr-tag">{selectedMission.subtitle}</span>
                     <h2>
-                      M{selectedMission.number}
-                      {selectedMission.branch === 'vanguard'
-                        ? 'A'
-                        : selectedMission.branch === 'bulwark'
-                          ? 'B'
-                          : ''}
-                      : {selectedMission.title}
+                      Mission {selectedMission.number}: {selectedMission.title}
                     </h2>
                   </div>
 
@@ -777,13 +837,7 @@ export function RealmMapScreen({
                   <div>
                     <span className="wr-tag">{selectedMission.subtitle}</span>
                     <h2>
-                      Mission {selectedMission.number}
-                      {selectedMission.branch === 'vanguard'
-                        ? 'A'
-                        : selectedMission.branch === 'bulwark'
-                          ? 'B'
-                          : ''}
-                      : {selectedMission.title}
+                      Mission {selectedMission.number}: {selectedMission.title}
                     </h2>
                   </div>
                   <button
