@@ -133,6 +133,7 @@ const MAP_BIOME: Record<MapId, BiomeId> = {
   twin_citadels: 'solaria',
   iron_valley: 'cinder',
   solarias_dawn: 'solaria',
+  timber_keep_trail: 'solaria',
   // Branch A — Vanguard
   cinder_coast: 'cinder',
   shattered_archipelago: 'archipelago',
@@ -155,6 +156,11 @@ const MAP_BIOME: Record<MapId, BiomeId> = {
   broken_siege: 'solaria',
   march_of_tyrant: 'obsidian',
   solarias_gates: 'solaria',
+  // Secret Theater Maps (Acts II & III)
+  beacon_spire: 'archipelago',
+  high_watch_ruin: 'solaria',
+  glacier_basin: 'alpine',
+  river_wall_dockyard: 'solaria',
 };
 
 export function getBiomeForMap(mapId?: MapId): BiomePalette {

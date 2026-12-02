@@ -14,10 +14,12 @@ import {
   canResummonHero,
   getActiveBondAt,
   getCombatModifiers,
+  getGaleSwoopTarget,
   getRealmCitadel,
   getRealmHero,
   getShrineBonuses,
   hasSisterResonance,
+  isProtectedByRoyalAegis,
   manhattan,
 } from '@/engine/heroes';
 import {
@@ -135,11 +137,25 @@ function handleUnitDestruction(
   if (unit.heroId) {
     const heroDef = HERO_DEFS[unit.heroId];
     const player = state.players[unit.owner];
-    player.heroCooldown = heroDef.resummonCooldown;
+    // 2 ticks = sits out 1 full own turn, then auto-respawns at the start of the turn after
+    player.heroCooldown = 2;
     player.valor = 0;
     player.heroPowerActive = false;
-    state.log.push(`${heroDef.name} retreated to the Citadel!`);
-    events.push({ type: 'hero_retreated', heroId: unit.heroId, realm: unit.owner });
+    if (unit.tandemPartnerHeroId) {
+      const partnerDef = HERO_DEFS[unit.tandemPartnerHeroId];
+      state.log.push(
+        `${heroDef.name} & ${partnerDef.name} both retreated to the Citadel (recovering for 1 turn)!`
+      );
+      events.push({ type: 'hero_retreated', heroId: unit.heroId, realm: unit.owner });
+      events.push({
+        type: 'hero_retreated',
+        heroId: unit.tandemPartnerHeroId,
+        realm: unit.owner,
+      });
+    } else {
+      state.log.push(`${heroDef.name} retreated to the Citadel (recovering for 1 turn)!`);
+      events.push({ type: 'hero_retreated', heroId: unit.heroId, realm: unit.owner });
+    }
   }
 }
 
@@ -199,17 +215,60 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       const defTerrainStars =
         TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
 
-      const dmg = computeRawDamage({
+      const effectiveAtkHp = attacker.tandemPartnerHeroId
+        ? Math.min(100, Math.ceil(attacker.hp / 2))
+        : attacker.hp;
+      const effectiveDefHp = defender.tandemPartnerHeroId
+        ? Math.min(100, Math.ceil(defender.hp / 2))
+        : defender.hp;
+
+      const defHasRoyalAegis = isProtectedByRoyalAegis(state, defender);
+      const atkHasRoyalAegis = isProtectedByRoyalAegis(state, attacker);
+      const galeBehind = getGaleSwoopTarget(state, attacker, attacker, defender);
+      const galeSwoopActive = Boolean(
+        galeBehind && BASE_DAMAGE[attacker.type][galeBehind.type] > 0
+      );
+
+      let strike1Dmg = computeRawDamage({
         baseDamage: BASE_DAMAGE[attacker.type][defender.type],
-        attackerHp: attacker.hp,
-        defenderHp: defender.hp,
+        attackerHp: effectiveAtkHp,
+        defenderHp: effectiveDefHp,
         attackerOffense: effectiveAtkOff,
         defenderDefense: effectiveDefDef,
         defenderTerrainStars: defTerrainStars,
         luck: luckRoll.value,
       });
+      let strike2Dmg = 0;
 
-      const appliedDmg = Math.min(defender.hp, dmg);
+      // Tandem Ride-Along double attack: Mona fires an arcane follow-up strike!
+      if (attacker.tandemPartnerHeroId && attacker.tandemPartnerUnitType) {
+        const remHp = Math.max(0, defender.hp - strike1Dmg);
+        if (remHp > 0) {
+          const base2 = BASE_DAMAGE[attacker.tandemPartnerUnitType][defender.type];
+          if (base2 > 0) {
+            const luck2 = rollInt(state.rngState, 0, 9);
+            state.rngState = luck2.nextState;
+            strike2Dmg = computeRawDamage({
+              baseDamage: base2,
+              attackerHp: effectiveAtkHp,
+              defenderHp: Math.min(100, remHp),
+              attackerOffense: effectiveAtkOff,
+              defenderDefense: effectiveDefDef,
+              defenderTerrainStars: defTerrainStars,
+              luck: luck2.value,
+            });
+          }
+        }
+      }
+
+      if (defHasRoyalAegis) {
+        strike1Dmg = Math.floor(strike1Dmg * 0.8);
+        strike2Dmg = Math.floor(strike2Dmg * 0.8);
+      }
+
+      const appliedStrike1 = Math.min(defender.hp, strike1Dmg);
+      const appliedStrike2 = Math.min(Math.max(0, defender.hp - appliedStrike1), strike2Dmg);
+      const appliedDmg = appliedStrike1 + appliedStrike2;
       defender.hp -= appliedDmg;
 
       // Valor charge: attacker gains valor for damage dealt; defender gains valor for damage taken
@@ -225,9 +284,13 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         attackerAura: atkMods.inAura,
         defenderAura: defMods.inAura,
         critLabel: crit?.label,
+        tandemPartnerHeroId: appliedStrike2 > 0 ? attacker.tandemPartnerHeroId : undefined,
+        tandemFollowUpDamage: appliedStrike2 > 0 ? appliedStrike2 : undefined,
       });
       state.log.push(
-        `${UNIT_DEFS[attacker.type].name}${crit ? ` [⚡ ${crit.label}]` : ''} dealt ${appliedDmg} dmg to ${UNIT_DEFS[defender.type].name}.`
+        appliedStrike2 > 0 && attacker.tandemPartnerHeroId
+          ? `${HERO_DEFS[attacker.heroId!].name} (${appliedStrike1}) + ${HERO_DEFS[attacker.tandemPartnerHeroId].name} (${appliedStrike2}) dealt ${appliedDmg} Tandem 2× dmg to ${UNIT_DEFS[defender.type].name}!`
+          : `${UNIT_DEFS[attacker.type].name}${crit ? ` [⚡ ${crit.label}]` : ''} dealt ${appliedDmg} dmg to ${UNIT_DEFS[defender.type].name}.`
       );
 
       if (defender.hp <= 0) {
@@ -262,16 +325,50 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
           const atkTerrainStars =
             TERRAIN_DEFS[state.tiles[attacker.y][attacker.x].terrain].defenseStars;
 
-          const cDmg = computeRawDamage({
+          const defCounterHp = defender.tandemPartnerHeroId
+            ? Math.min(100, Math.ceil(defender.hp / 2))
+            : Math.min(100, defender.hp);
+          let cStrike1 = computeRawDamage({
             baseDamage: BASE_DAMAGE[defender.type][attacker.type],
-            attackerHp: defender.hp,
-            defenderHp: attacker.hp,
+            attackerHp: defCounterHp,
+            defenderHp: effectiveAtkHp,
             attackerOffense: effectiveDefOff,
             defenderDefense: effectiveAtkDef,
             defenderTerrainStars: atkTerrainStars,
             luck: counterLuck.value,
           });
-          const appliedCDmg = Math.min(attacker.hp, cDmg);
+          let cStrike2 = 0;
+          // Tandem Ride-Along double counterattack: Mona fires an arcane counter!
+          if (defender.tandemPartnerHeroId && defender.tandemPartnerUnitType) {
+            const remAtkHp = Math.max(0, attacker.hp - cStrike1);
+            if (remAtkHp > 0) {
+              const cBase2 = BASE_DAMAGE[defender.tandemPartnerUnitType][attacker.type];
+              if (cBase2 > 0) {
+                const cLuck2 = rollInt(state.rngState, 0, 9);
+                state.rngState = cLuck2.nextState;
+                cStrike2 = computeRawDamage({
+                  baseDamage: cBase2,
+                  attackerHp: defCounterHp,
+                  defenderHp: Math.min(100, remAtkHp),
+                  attackerOffense: effectiveDefOff,
+                  defenderDefense: effectiveAtkDef,
+                  defenderTerrainStars: atkTerrainStars,
+                  luck: cLuck2.value,
+                });
+              }
+            }
+          }
+          if (atkHasRoyalAegis) {
+            cStrike1 = Math.floor(cStrike1 * 0.8);
+            cStrike2 = Math.floor(cStrike2 * 0.8);
+          }
+          if (galeSwoopActive) {
+            cStrike1 = Math.floor(cStrike1 * 0.5);
+            cStrike2 = Math.floor(cStrike2 * 0.5);
+          }
+          const appliedC1 = Math.min(attacker.hp, cStrike1);
+          const appliedC2 = Math.min(Math.max(0, attacker.hp - appliedC1), cStrike2);
+          const appliedCDmg = appliedC1 + appliedC2;
           attacker.hp -= appliedCDmg;
 
           addValor(state, defender.owner, appliedCDmg * 0.16);
@@ -283,6 +380,8 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
             defenderId: attacker.id,
             damage: appliedCDmg,
             luck: counterLuck.value,
+            tandemPartnerHeroId: appliedC2 > 0 ? defender.tandemPartnerHeroId : undefined,
+            tandemFollowUpDamage: appliedC2 > 0 ? appliedC2 : undefined,
           });
 
           if (attacker.hp <= 0) {
@@ -302,14 +401,69 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         }
       }
 
+      // Patch 7.5.4 — Percy's Gale Swoop Mastery: strike the enemy directly behind the primary target!
+      if (galeSwoopActive && galeBehind && attacker.hp > 0) {
+        const secLuck = rollInt(state.rngState, 0, 9);
+        state.rngState = secLuck.nextState;
+        const secMods = getCombatModifiers(state, galeBehind.owner, galeBehind);
+        const secVet = galeBehind.veteran ? VETERAN_STAT_BONUS : 0;
+        const secStars =
+          TERRAIN_DEFS[state.tiles[galeBehind.y][galeBehind.x].terrain].defenseStars;
+        let secDmg = computeRawDamage({
+          baseDamage: BASE_DAMAGE[attacker.type][galeBehind.type],
+          attackerHp: effectiveAtkHp,
+          defenderHp: galeBehind.tandemPartnerHeroId
+            ? Math.min(100, Math.ceil(galeBehind.hp / 2))
+            : galeBehind.hp,
+          attackerOffense: effectiveAtkOff,
+          defenderDefense: secMods.defense + secVet,
+          defenderTerrainStars: secStars,
+          luck: secLuck.value,
+        });
+        if (isProtectedByRoyalAegis(state, galeBehind)) {
+          secDmg = Math.floor(secDmg * 0.8);
+        }
+        const appliedSec = Math.min(galeBehind.hp, secDmg);
+        galeBehind.hp -= appliedSec;
+        addValor(state, attacker.owner, appliedSec * 0.14);
+        addValor(state, galeBehind.owner, appliedSec * 0.22);
+        events.push({
+          type: 'gale_swoop',
+          attackerId: attacker.id,
+          secondaryDefenderId: galeBehind.id,
+          damage: appliedSec,
+          coord: { x: galeBehind.x, y: galeBehind.y },
+        });
+        state.log.push(
+          `Percy's Gale Swoop swept through ${UNIT_DEFS[galeBehind.type].name} behind for ${appliedSec} dmg (½ counter taken)!`
+        );
+        if (galeBehind.hp <= 0) {
+          handleUnitDestruction(state, galeBehind, events);
+          if (!attacker.veteran && attacker.hp > 0) {
+            attacker.veteran = true;
+            events.push({
+              type: 'unit_promoted',
+              unitId: attacker.id,
+              coord: { x: attacker.x, y: attacker.y },
+            });
+          }
+        }
+      }
+
       if (attacker.hp > 0) {
         const atkPlayer = state.players[attacker.owner];
+        const scoredKo = defender.hp <= 0 || Boolean(galeBehind && galeBehind.hp <= 0);
         const canBreakthrough =
-          defender.hp <= 0 &&
+          scoredKo &&
           attacker.heroId === atkPlayer.heroId &&
           atkPlayer.heroPowerActive &&
           Boolean(HERO_DEFS[atkPlayer.heroId].powerBreakthrough) &&
           !atkPlayer.heroBreakthroughUsed;
+        const canRelentlessCharge =
+          scoredKo &&
+          attacker.heroId === 'tilly' &&
+          Boolean(atkPlayer.unlockedMasteries?.includes('tilly_relentless_charge')) &&
+          !atkPlayer.relentlessChargeUsed;
         if (canBreakthrough) {
           atkPlayer.heroBreakthroughUsed = true;
           attacker.acted = false;
@@ -318,6 +472,19 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
             type: 'hero_breakthrough',
             unitId: attacker.id,
             heroId: atkPlayer.heroId,
+            coord: { x: attacker.x, y: attacker.y },
+          });
+        } else if (canRelentlessCharge) {
+          atkPlayer.relentlessChargeUsed = true;
+          attacker.acted = false;
+          const label = attacker.tandemPartnerHeroId
+            ? `Tilly & ${HERO_DEFS[attacker.tandemPartnerHeroId].name}`
+            : 'Tilly';
+          state.log.push(`${label} triggered ⚡ Relentless Charge and can move & attack again!`);
+          events.push({
+            type: 'relentless_charge',
+            unitId: attacker.id,
+            heroId: 'tilly',
             coord: { x: attacker.x, y: attacker.y },
           });
         } else {
@@ -401,14 +568,15 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       }
       moveUnitInternal(state, healer, action.to, events);
       const target = state.units.find((u) => u.id === action.targetUnitId);
-      if (!target || target.owner !== activeRealm || target.id === healer.id || target.hp >= 100) {
+      const targetMaxHp = target?.tandemPartnerHeroId ? 200 : 100;
+      if (!target || target.owner !== activeRealm || target.id === healer.id || target.hp >= targetMaxHp) {
         throw new Error(`Invalid heal target: ${action.targetUnitId}`);
       }
       if (manhattan(healer, target) !== 1) {
         throw new Error(`Heal target ${target.id} is not adjacent to ${healer.id}`);
       }
       const bonusHeal = state.players[activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
-      const healAmount = Math.min(50 + bonusHeal, 100 - target.hp);
+      const healAmount = Math.min(50 + bonusHeal, targetMaxHp - target.hp);
       target.hp += healAmount;
       healer.acted = true;
       addValor(state, activeRealm, 7);
@@ -499,6 +667,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         if (u.owner === activeRealm) {
           affectedUnitIds.push(u.id);
           const dist = manhattan(hero, u);
+          const uMaxHp = u.tandemPartnerHeroId ? 200 : 100;
           if (heroDef.powerHealAmount > 0 && dist <= heroDef.powerHealRadius) {
             // 2× Sister Resonance: double heal on Lead & any allied Sister within her Command Aura!
             const isResonantSister =
@@ -506,9 +675,9 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
             const healAmt =
               (isResonantSister ? heroDef.powerHealAmount * 2 : heroDef.powerHealAmount) +
               relicBonus;
-            u.hp = Math.min(100, u.hp + healAmt);
+            u.hp = Math.min(uMaxHp, u.hp + healAmt);
           } else if ((heroDef.powerGlobalHealAmount ?? 0) > 0) {
-            u.hp = Math.min(100, u.hp + (heroDef.powerGlobalHealAmount ?? 0) + relicBonus);
+            u.hp = Math.min(uMaxHp, u.hp + (heroDef.powerGlobalHealAmount ?? 0) + relicBonus);
           }
           // Kael Overclock Forge: repair allied constructs & siege engines
           if (
@@ -557,6 +726,109 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         powerName: heroDef.powerName,
         affectedUnitIds,
         damagedEnemyIds: damagedEnemyIds.length > 0 ? damagedEnemyIds : undefined,
+      });
+      break;
+    }
+
+    case 'MOUNT_TANDEM': {
+      const rider = state.units.find((u) => u.id === action.unitId);
+      const carrier = state.units.find((u) => u.id === action.carrierId);
+      if (
+        !rider ||
+        !carrier ||
+        rider.owner !== activeRealm ||
+        carrier.owner !== activeRealm ||
+        rider.acted ||
+        rider.heroId !== 'mona' ||
+        !carrier.heroId ||
+        carrier.tandemPartnerHeroId
+      ) {
+        throw new Error(`Invalid MOUNT_TANDEM: ${action.unitId} -> ${action.carrierId}`);
+      }
+      if (!state.players[activeRealm].unlockedMasteries?.includes('mona_ride_along')) {
+        throw new Error('Mona Arcane Ride-Along mastery is not unlocked');
+      }
+      const reachable = computeReachableTiles(state, rider);
+      if (!reachable.costByKey.has(`${carrier.x},${carrier.y}`)) {
+        throw new Error(`Carrier ${carrier.id} out of reach for Mona`);
+      }
+
+      resetTileCaptureIfNeeded(state, { x: rider.x, y: rider.y });
+      const combinedHp = Math.min(200, carrier.hp + rider.hp);
+      carrier.hp = combinedHp;
+      carrier.tandemPartnerHeroId = rider.heroId;
+      carrier.tandemPartnerUnitType = rider.type;
+      if (rider.veteran) carrier.veteran = true;
+      state.units = state.units.filter((u) => u.id !== rider.id);
+
+      state.log.push(
+        `Mona mounted up with ${HERO_DEFS[carrier.heroId].name} (${combinedHp} HP · Double Strike & Aura Overlap)!`
+      );
+      events.push({
+        type: 'tandem_mounted',
+        riderHeroId: rider.heroId,
+        carrierId: carrier.id,
+        coord: { x: carrier.x, y: carrier.y },
+        combinedHp,
+      });
+      break;
+    }
+
+    case 'DISMOUNT_TANDEM': {
+      const carrier = state.units.find((u) => u.id === action.unitId);
+      if (
+        !carrier ||
+        carrier.owner !== activeRealm ||
+        carrier.acted ||
+        !carrier.tandemPartnerHeroId ||
+        !carrier.tandemPartnerUnitType
+      ) {
+        throw new Error(`Invalid DISMOUNT_TANDEM: ${action.unitId}`);
+      }
+      moveUnitInternal(state, carrier, action.to, events);
+      const dismountTile = state.tiles[action.dismountTo.y]?.[action.dismountTo.x];
+      if (
+        !dismountTile ||
+        manhattan(carrier, action.dismountTo) !== 1 ||
+        TERRAIN_DEFS[dismountTile.terrain].moveCost.foot === null ||
+        getUnitAt(state, action.dismountTo.x, action.dismountTo.y)
+      ) {
+        throw new Error(`Invalid dismount tile (${action.dismountTo.x},${action.dismountTo.y})`);
+      }
+
+      // Split remaining HP equally between both Sisters!
+      const monaHp = Math.max(1, Math.min(100, Math.floor(carrier.hp / 2)));
+      const carrierHp = Math.max(1, Math.min(100, carrier.hp - monaHp));
+      const riderHeroId = carrier.tandemPartnerHeroId;
+      const riderUnitType = carrier.tandemPartnerUnitType;
+
+      carrier.hp = carrierHp;
+      carrier.tandemPartnerHeroId = undefined;
+      carrier.tandemPartnerUnitType = undefined;
+      carrier.acted = true;
+
+      const monaUnit: Unit = {
+        id: `${activeRealm}-hero-mona-${state.nextUnitSeq++}`,
+        type: riderUnitType,
+        owner: activeRealm,
+        x: action.dismountTo.x,
+        y: action.dismountTo.y,
+        hp: monaHp,
+        acted: true,
+        heroId: riderHeroId,
+        veteran: carrier.veteran,
+      };
+      state.units.push(monaUnit);
+
+      state.log.push(
+        `${HERO_DEFS[riderHeroId].name} dismounted from ${HERO_DEFS[carrier.heroId!].name} (${carrierHp} / ${monaHp} HP split).`
+      );
+      events.push({
+        type: 'tandem_dismounted',
+        riderHeroId,
+        carrierId: carrier.id,
+        dismountTo: action.dismountTo,
+        splitHp: monaHp,
       });
       break;
     }
@@ -758,8 +1030,55 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       const nextPlayer = state.players[nextRealm];
       nextPlayer.heroPowerActive = false;
       nextPlayer.heroBreakthroughUsed = false;
+      nextPlayer.relentlessChargeUsed = false;
       if (nextPlayer.heroCooldown > 0) {
         nextPlayer.heroCooldown -= 1;
+      }
+
+      // Automatic 1-turn Hero Respawn: if Lead Hero is off-field and cooldown hit 0,
+      // return them at full HP onto the Citadel (or nearest open passable tile) for free!
+      if (nextPlayer.heroCooldown === 0 && !getRealmHero(state, nextRealm)) {
+        const citadel = getRealmCitadel(state, nextRealm);
+        if (citadel) {
+          const heroDef = HERO_DEFS[nextPlayer.heroId];
+          const moveType = UNIT_DEFS[heroDef.unitType].moveType;
+          let spawnCoord: Coord | null = null;
+          outerSpawn: for (let r = 0; r <= 3; r++) {
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) !== r) continue;
+                const sx = citadel.x + dx;
+                const sy = citadel.y + dy;
+                const t = state.tiles[sy]?.[sx];
+                if (!t) continue;
+                if (TERRAIN_DEFS[t.terrain].moveCost[moveType] === null) continue;
+                if (getUnitAt(state, sx, sy)) continue;
+                spawnCoord = { x: sx, y: sy };
+                break outerSpawn;
+              }
+            }
+          }
+          if (spawnCoord) {
+            const heroUnit: Unit = {
+              id: `${nextRealm}-hero-${state.nextUnitSeq++}`,
+              type: heroDef.unitType,
+              owner: nextRealm,
+              x: spawnCoord.x,
+              y: spawnCoord.y,
+              hp: 100,
+              acted: false,
+              heroId: heroDef.id,
+            };
+            state.units.push(heroUnit);
+            state.log.push(`${heroDef.name} returned to the battlefield!`);
+            events.push({
+              type: 'resummon_hero',
+              unitId: heroUnit.id,
+              heroId: heroDef.id,
+              coord: spawnCoord,
+            });
+          }
+        }
       }
 
       // Collect gold income from owned properties
@@ -787,16 +1106,17 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
           u.acted = false;
           const tile = state.tiles[u.y][u.x];
           const healsDomain = TERRAIN_DEFS[tile.terrain].healsDomain;
-          if (tile.owner === nextRealm && tile.terrain === 'sun_shrine' && u.hp < 100) {
-            u.hp = Math.min(100, u.hp + 20);
+          const maxUnitHp = u.tandemPartnerHeroId ? 200 : 100;
+          if (tile.owner === nextRealm && tile.terrain === 'sun_shrine' && u.hp < maxUnitHp) {
+            u.hp = Math.min(maxUnitHp, u.hp + 20);
             healedUnitIds.push(u.id);
           } else if (
             tile.owner === nextRealm &&
             healsDomain === UNIT_DEFS[u.type].domain &&
-            u.hp < 100
+            u.hp < maxUnitHp
           ) {
             const maxPropertyHeal = nextPlayer.activeRelicId === 'masonry_charter' ? 30 : 20;
-            const healPts = Math.min(maxPropertyHeal, 100 - u.hp);
+            const healPts = Math.min(maxPropertyHeal, maxUnitHp - u.hp);
             const unitCost = UNIT_DEFS[u.type].cost || 4000;
             const repairCost = Math.floor(unitCost * (healPts / 100) * 0.5);
             if (nextPlayer.gold >= repairCost) {
@@ -806,10 +1126,15 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
             }
           }
           // Free turn-start heal from Sunlit Bastion (Wren+Mona) or Crown of Four Mega-Aura!
-          if (u.hp < 100) {
+          if (u.hp < maxUnitHp) {
             const bond = getActiveBondAt(state, nextRealm, u);
             if (bond && bond.turnHeal > 0) {
-              u.hp = Math.min(100, u.hp + bond.turnHeal);
+              u.hp = Math.min(maxUnitHp, u.hp + bond.turnHeal);
+              if (!healedUnitIds.includes(u.id)) healedUnitIds.push(u.id);
+            }
+            // Patch 7.5.4 — Wren's Royal Aegis Mastery: adjacent allies passively heal +2 HP/turn
+            if (isProtectedByRoyalAegis(state, u) && u.hp < maxUnitHp) {
+              u.hp = Math.min(maxUnitHp, u.hp + 20);
               if (!healedUnitIds.includes(u.id)) healedUnitIds.push(u.id);
             }
           }

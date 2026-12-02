@@ -148,18 +148,20 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
       expect(h.auraOffenseBonus + h.auraDefenseBonus).toBe(30);
     }
 
-    // All 5 Act I missions exist and feature all 4 sisters
-    expect(ACT1_STARTER_MISSIONS.length).toBe(5);
-    const featuredSisters = new Set(ACT1_STARTER_MISSIONS.map((m) => m.solariaHero));
+    // All 5 main Act I missions exist and feature all 4 sisters
+    const act1Main = ACT1_STARTER_MISSIONS.filter((m) => !m.isSecret);
+    expect(act1Main.length).toBe(5);
+    const featuredSisters = new Set(act1Main.map((m) => m.solariaHero));
     expect(featuredSisters.has('wren')).toBe(true);
     expect(featuredSisters.has('percy')).toBe(true);
     expect(featuredSisters.has('mona')).toBe(true);
     expect(featuredSisters.has('tilly')).toBe(true);
   });
 
-  it('validates all 25 campaign missions and all 25 unique maps (dimensions, passable spawns, no overlaps)', () => {
-    expect(ALL_CAMPAIGN_MISSIONS.length).toBe(25);
-    expect(MAP_LIST.length).toBe(25);
+  it('validates all campaign & secret missions and unique maps (dimensions, passable spawns, no overlaps)', () => {
+    const mainMissions = ALL_CAMPAIGN_MISSIONS.filter((m) => !m.isSecret);
+    expect(mainMissions.length).toBe(25);
+    expect(MAP_LIST.length).toBe(ALL_CAMPAIGN_MISSIONS.length);
     expect(CAMPAIGN_CHAPTERS.length).toBe(5);
 
     const uniqueMapIds = new Set<string>();
@@ -234,7 +236,7 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
         }
       }
     }
-    expect(uniqueMapIds.size).toBe(25);
+    expect(uniqueMapIds.size).toBe(ALL_CAMPAIGN_MISSIONS.length);
 
     // Smoke-test headless AI turn on both Grand Finale maps
     for (const finaleId of ['obsidian_keep', 'solarias_gates'] as const) {

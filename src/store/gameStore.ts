@@ -72,6 +72,8 @@ import {
   saveCampaignBranch,
   saveEquippedRelic,
   saveQuicksave,
+  unlockSecretMission,
+  unlockSisterMastery,
   type CampaignBranch,
   type CampaignProgress,
   type PlayerProfileId,
@@ -95,8 +97,10 @@ import {
 import type { HeroPowerCutInData } from '@/ui/HeroPowerCutIn';
 import {
   computeReachableTiles,
+  getDismountableTiles,
   getLoadableTransports,
   getMergeableAllies,
+  getMountableTandemSisters,
   getUnloadableTiles,
   getUnitAt,
   reconstructPath,
@@ -162,6 +166,12 @@ export interface CombatClash {
   critLabel?: string;
   attackerVeteran?: boolean;
   defenderVeteran?: boolean;
+  attackerTandemHeroId?: HeroId;
+  attackerTandemUnitType?: UnitTypeId;
+  attackerFollowUpDamage?: number;
+  defenderTandemHeroId?: HeroId;
+  defenderTandemUnitType?: UnitTypeId;
+  counterFollowUpDamage?: number;
 }
 
 export type CutsceneMode = 'player' | 'all' | 'off';
@@ -199,6 +209,7 @@ interface GameStore {
   reachable: ReachableMap | null;
   pendingMoveTo: Coord | null;
   unloadCargoId: string | null;
+  dismountingTandem: boolean;
   hoveredTile: Coord | null;
   recruitBarracks: Coord | null;
   showAuras: boolean;
@@ -256,6 +267,7 @@ interface GameStore {
   confirmAttackUnit: (targetUnitId: string) => void;
   confirmAttackGate: (gateCoord: Coord) => void;
   startUnloadCargo: (cargoUnitId: string) => void;
+  startDismountTandem: () => void;
   recruitUnit: (unitType: UnitTypeId) => void;
   activateHeroPower: () => void;
   resummonHero: () => void;
@@ -297,24 +309,28 @@ function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] 
     if (ev.type === 'attack') {
       const def = stateAfter.units.find((u) => u.id === ev.defenderId);
       if (def) {
+        const s2 = ev.tandemFollowUpDamage ?? 0;
+        const s1 = ev.damage - s2;
         out.push({
           id: fxSeq++,
           x: def.x,
           y: def.y,
-          text: `-${ev.damage}`,
-          color: '#ff5252',
+          text: s2 > 0 ? `-${s1} + ✦-${s2}` : `-${ev.damage}`,
+          color: s2 > 0 ? '#f0abfc' : '#ff5252',
           createdAt: now,
         });
       }
     } else if (ev.type === 'counterattack') {
       const def = stateAfter.units.find((u) => u.id === ev.defenderId);
       if (def) {
+        const s2 = ev.tandemFollowUpDamage ?? 0;
+        const s1 = ev.damage - s2;
         out.push({
           id: fxSeq++,
           x: def.x,
           y: def.y,
-          text: `-${ev.damage}`,
-          color: '#ffab40',
+          text: s2 > 0 ? `-${s1} + ✦-${s2}` : `-${ev.damage}`,
+          color: s2 > 0 ? '#e879f9' : '#ffab40',
           createdAt: now,
         });
       }
@@ -372,6 +388,24 @@ function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] 
         color: '#fde047',
         createdAt: now,
       });
+    } else if (ev.type === 'relentless_charge') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: '⚡ RELENTLESS CHARGE!',
+        color: '#fef08a',
+        createdAt: now,
+      });
+    } else if (ev.type === 'gale_swoop') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: `✦ GALE SWOOP! -${ev.damage}`,
+        color: '#38bdf8',
+        createdAt: now,
+      });
     } else if (ev.type === 'unit_promoted') {
       out.push({
         id: fxSeq++,
@@ -379,6 +413,24 @@ function eventsToFx(stateAfter: GameState, events: ActionEvent[]): FloatingFx[] 
         y: ev.coord.y,
         text: '★ VETERAN!',
         color: '#fef08a',
+        createdAt: now,
+      });
+    } else if (ev.type === 'tandem_mounted') {
+      out.push({
+        id: fxSeq++,
+        x: ev.coord.x,
+        y: ev.coord.y,
+        text: `✦ TANDEM! (${ev.combinedHp} HP)`,
+        color: '#e879f9',
+        createdAt: now,
+      });
+    } else if (ev.type === 'tandem_dismounted') {
+      out.push({
+        id: fxSeq++,
+        x: ev.dismountTo.x,
+        y: ev.dismountTo.y,
+        text: `⬇ SPLIT (${Math.ceil(ev.splitHp / 10)} HP)`,
+        color: '#bae6fd',
         createdAt: now,
       });
     } else if (ev.type === 'unit_healed') {
@@ -490,9 +542,13 @@ function buildCombatClashAndSfx(
           if (enemy) spawnCombatSparks({ x: enemy.x, y: enemy.y }, sparkKind);
         }
       }
-    } else if (ev.type === 'hero_breakthrough') {
+    } else if (ev.type === 'hero_breakthrough' || ev.type === 'relentless_charge') {
       playHeroPowerSfx(true);
       spawnHeroPowerBurst([ev.coord], ev.heroId);
+    } else if (ev.type === 'gale_swoop') {
+      playCritSfx();
+      spawnCombatSparks(ev.coord, 'arcane');
+      triggerScreenShake(3.4, 0.2);
     } else if (ev.type === 'unit_promoted') {
       playHealSfx();
       spawnGoldBurst(ev.coord);
@@ -511,6 +567,11 @@ function buildCombatClashAndSfx(
     } else if (ev.type === 'unit_loaded') {
       playTransportSfx(false);
     } else if (ev.type === 'unit_unloaded') {
+      playTransportSfx(true);
+    } else if (ev.type === 'tandem_mounted') {
+      playHeroPowerSfx(true);
+      spawnHeroPowerBurst([ev.coord], 'mona');
+    } else if (ev.type === 'tandem_dismounted') {
       playTransportSfx(true);
     } else if (ev.type === 'unit_destroyed') {
       spawnExplosion(ev.coord);
@@ -534,6 +595,11 @@ function buildCombatClashAndSfx(
       const hasCounter = Boolean(counterEv && counterEv.type === 'counterattack');
       const counterDamage =
         counterEv && counterEv.type === 'counterattack' ? counterEv.damage : 0;
+      const atkFollowUp = atkEv.tandemFollowUpDamage ?? 0;
+      const counterFollowUp =
+        counterEv && counterEv.type === 'counterattack'
+          ? counterEv.tandemFollowUpDamage ?? 0
+          : 0;
       const defenderKo = !defAfter;
       const attackerKo = !atkAfter;
 
@@ -554,27 +620,70 @@ function buildCombatClashAndSfx(
             ? 'arcane'
             : 'steel';
       spawnCombatSparks(defenderCoord, sparkKind);
-      if (defenderKo) playKoSfx(0.24);
+
+      // Staggered 2nd strike VFX/SFX for Tandem Ride-Along (Mona arcane follow-up!)
+      if (atkFollowUp > 0 && atkBefore.tandemPartnerUnitType) {
+        const partnerType = atkBefore.tandemPartnerUnitType;
+        playAttackSfx(partnerType, false, 0.42);
+        if (typeof window !== 'undefined') {
+          window.setTimeout(() => {
+            spawnAttackProjectile(attackerCoord, defenderCoord, partnerType);
+            spawnCombatSparks(defenderCoord, 'arcane');
+            triggerScreenShake(3.2, 0.18);
+          }, 400);
+        }
+      }
+
+      if (defenderKo) playKoSfx(atkFollowUp > 0 ? 0.56 : 0.24);
       if (hasCounter) {
-        playAttackSfx(defBefore.type, true, 0.52);
+        const counterDelay = atkFollowUp > 0 ? 0.78 : 0.52;
+        playAttackSfx(defBefore.type, true, counterDelay);
         if (typeof window !== 'undefined') {
           window.setTimeout(() => {
             spawnAttackProjectile(defenderCoord, attackerCoord, defBefore.type);
             spawnCombatSparks(attackerCoord, 'steel');
-          }, 540);
+          }, Math.round(counterDelay * 1000) + 20);
         }
-        if (attackerKo) playKoSfx(0.74);
+        if (counterFollowUp > 0 && defBefore.tandemPartnerUnitType) {
+          const cPartnerType = defBefore.tandemPartnerUnitType;
+          playAttackSfx(cPartnerType, true, counterDelay + 0.34);
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => {
+              spawnAttackProjectile(defenderCoord, attackerCoord, cPartnerType);
+              spawnCombatSparks(attackerCoord, 'arcane');
+            }, Math.round((counterDelay + 0.34) * 1000) + 20);
+          }
+        }
+        if (attackerKo) playKoSfx(counterDelay + (counterFollowUp > 0 ? 0.5 : 0.22));
       }
+
+      const hasTandemDouble = atkFollowUp > 0 || counterFollowUp > 0;
+      const atkDisplayName =
+        atkBefore.heroId && atkBefore.tandemPartnerHeroId
+          ? `${HERO_DEFS[atkBefore.heroId].name} & ${HERO_DEFS[atkBefore.tandemPartnerHeroId].name}`
+          : atkBefore.heroId
+            ? HERO_DEFS[atkBefore.heroId].name
+            : UNIT_DEFS[atkBefore.type].name;
+      const defDisplayName =
+        defBefore.heroId && defBefore.tandemPartnerHeroId
+          ? `${HERO_DEFS[defBefore.heroId].name} & ${HERO_DEFS[defBefore.tandemPartnerHeroId].name}`
+          : defBefore.heroId
+            ? HERO_DEFS[defBefore.heroId].name
+            : UNIT_DEFS[defBefore.type].name;
 
       return {
         id: clashSeq++,
         createdAt: now,
-        durationMs: hasCounter ? 1200 : 820,
+        durationMs: hasCounter
+          ? hasTandemDouble
+            ? 1580
+            : 1200
+          : hasTandemDouble
+            ? 1220
+            : 820,
         mapId,
         attackerId: atkBefore.id,
-        attackerName: atkBefore.heroId
-          ? HERO_DEFS[atkBefore.heroId].name
-          : UNIT_DEFS[atkBefore.type].name,
+        attackerName: atkDisplayName,
         attackerType: atkBefore.type,
         attackerHeroId: atkBefore.heroId,
         attackerTerrain: prevState.tiles[attackerCoord.y]?.[attackerCoord.x]?.terrain,
@@ -584,9 +693,7 @@ function buildCombatClashAndSfx(
         attackerHpAfter: atkAfter ? atkAfter.hp : 0,
         attackerAura: atkEv.attackerAura,
         defenderId: defBefore.id,
-        defenderName: defBefore.heroId
-          ? HERO_DEFS[defBefore.heroId].name
-          : UNIT_DEFS[defBefore.type].name,
+        defenderName: defDisplayName,
         defenderType: defBefore.type,
         defenderHeroId: defBefore.heroId,
         defenderTerrain: prevState.tiles[defBefore.y]?.[defBefore.x]?.terrain,
@@ -605,6 +712,12 @@ function buildCombatClashAndSfx(
         critLabel: atkEv.critLabel,
         attackerVeteran: Boolean(atkBefore.veteran),
         defenderVeteran: Boolean(defBefore.veteran),
+        attackerTandemHeroId: atkBefore.tandemPartnerHeroId,
+        attackerTandemUnitType: atkBefore.tandemPartnerUnitType,
+        attackerFollowUpDamage: atkFollowUp > 0 ? atkFollowUp : undefined,
+        defenderTandemHeroId: defBefore.tandemPartnerHeroId,
+        defenderTandemUnitType: defBefore.tandemPartnerUnitType,
+        counterFollowUpDamage: counterFollowUp > 0 ? counterFollowUp : undefined,
       };
     }
   }
@@ -701,6 +814,14 @@ export const useGameStore = create<GameStore>((set, get) => {
       nextState = trig.state;
       nextFired = trig.firedTriggerIds;
       newDialogue.push(...trig.dialogue);
+      if (trig.unlockedSecretIds.length > 0) {
+        const pid = get().activeProfileId;
+        for (const sid of trig.unlockedSecretIds) {
+          void unlockSecretMission(pid, sid).then((progress) =>
+            set({ campaignProgress: progress })
+          );
+        }
+      }
 
       // Phase 2.5 — Mid-Battle Boss Clash & Gate Breach Banter (deduplicated via firedTriggerIds)
       for (const ev of res.events) {
@@ -795,8 +916,12 @@ export const useGameStore = create<GameStore>((set, get) => {
           g.totalScore,
           g.turnsTaken
         ).then(async (progress) => {
+          let finalProgress = progress;
+          if (activeMission.unlocksMastery) {
+            finalProgress = await unlockSisterMastery(pid, activeMission.unlocksMastery);
+          }
           const summaries = await loadAllProfileSummaries();
-          set({ campaignProgress: progress, profileSummaries: summaries });
+          set({ campaignProgress: finalProgress, profileSummaries: summaries });
         });
       }
       const pid = get().activeProfileId;
@@ -936,6 +1061,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       reachable: null,
       pendingMoveTo: null,
       unloadCargoId: null,
+      dismountingTandem: false,
       recruitBarracks: null,
       fxList: [...keptFx, ...newFx],
       activeClash: clash ?? s.activeClash,
@@ -1116,6 +1242,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     reachable: null,
     pendingMoveTo: null,
     unloadCargoId: null,
+    dismountingTandem: false,
     hoveredTile: null,
     recruitBarracks: null,
     showAuras: true,
@@ -1236,10 +1363,23 @@ export const useGameStore = create<GameStore>((set, get) => {
         chosenHero,
         mission.ironholdHero
       );
-      // Apply equipped Royal Armory Tactical Relic (if any)
-      const equippedRelic = get().campaignProgress.equippedRelicId ?? undefined;
+      // Apply equipped Royal Armory Tactical Relic & unlocked Sister Masteries (forward + retroactive!)
+      const progress = get().campaignProgress;
+      const equippedRelic = progress.equippedRelicId ?? undefined;
       if (equippedRelic) {
         applyRelicStartOfBattle(nextGame, 'solaria', equippedRelic);
+      }
+      const activeMasteries = Array.from(
+        new Set([
+          ...(progress.unlockedMasteries ?? []),
+          ...(mission.unlocksMastery ? [mission.unlocksMastery] : []),
+        ])
+      );
+      if (activeMasteries.length > 0) {
+        nextGame.players.solaria.unlockedMasteries = activeMasteries;
+        if (activeMasteries.includes('royal_citadel_blessing')) {
+          nextGame.players.solaria.valor = Math.min(100, nextGame.players.solaria.valor + 15);
+        }
       }
       // Missions 15A/15B & Epilogue V deploy ALL FOUR SISTERS together; Missions 5-14 & Epilogue I-IV deploy Lead + Partner!
       const partners: HeroId[] =
@@ -1555,6 +1695,25 @@ export const useGameStore = create<GameStore>((set, get) => {
       const clickedUnit = getUnitAt(game, coord.x, coord.y);
       const clickedTile = game.tiles[coord.y][coord.x];
 
+      // 0a. If choosing a Tandem Dismount tile for Mona
+      if (st.dismountingTandem && selectedUnitId && pendingMoveTo) {
+        const carrier = game.units.find((u) => u.id === selectedUnitId);
+        if (carrier && carrier.tandemPartnerHeroId) {
+          const validTiles = getDismountableTiles(game, carrier, pendingMoveTo);
+          if (validTiles.some((t) => t.x === coord.x && t.y === coord.y)) {
+            dispatch({
+              type: 'DISMOUNT_TANDEM',
+              unitId: carrier.id,
+              to: pendingMoveTo,
+              dismountTo: coord,
+            });
+            return;
+          }
+        }
+        set({ dismountingTandem: false });
+        return;
+      }
+
       // 0. If choosing an unload destination tile for a cargo unit
       if (selectedUnitId && pendingMoveTo && unloadCargoId) {
         const transport = game.units.find((u) => u.id === selectedUnitId);
@@ -1652,6 +1811,18 @@ export const useGameStore = create<GameStore>((set, get) => {
               return;
             }
           }
+          // Direct Tandem Mount: Mona mounts onto an allied Sister (Wren, Percy, Tilly)
+          if (clickedUnit && clickedUnit.owner === unit.owner && unit.heroId === 'mona') {
+            const mountables = getMountableTandemSisters(game, unit, reachable);
+            if (mountables.some((s) => s.id === clickedUnit.id)) {
+              dispatch({
+                type: 'MOUNT_TANDEM',
+                unitId: unit.id,
+                carrierId: clickedUnit.id,
+              });
+              return;
+            }
+          }
           // Direct gate attack if gate is already in range from current position
           if (clickedTile.terrain === 'gate' && clickedTile.owner !== unit.owner) {
             const directGates = getAttackableEnemyGates(game, unit, unit);
@@ -1724,13 +1895,17 @@ export const useGameStore = create<GameStore>((set, get) => {
             );
 
             const heals = getHealableAllies(game, unit, coord);
+            const hasTandemDismount =
+              Boolean(unit.tandemPartnerHeroId) &&
+              getDismountableTiles(game, unit, coord).length > 0;
             // If no actions are available at destination, wait immediately for snappy feel
             if (
               enemies.length === 0 &&
               gates.length === 0 &&
               heals.length === 0 &&
               !canCap &&
-              !hasUnload
+              !hasUnload &&
+              !hasTandemDismount
             ) {
               dispatch({ type: 'MOVE_AND_WAIT', unitId: unit.id, to: coord });
             } else {
@@ -1952,6 +2127,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     startUnloadCargo: (cargoUnitId) => set({ unloadCargoId: cargoUnitId }),
+
+    startDismountTandem: () => set((s) => ({ dismountingTandem: !s.dismountingTandem })),
 
     recruitUnit: (unitType) => {
       const st = get();

@@ -16,6 +16,13 @@ import { createIronValleyState } from '@/data/maps/ironValley';
 import { createShatteredArchipelagoState } from '@/data/maps/shatteredArchipelago';
 import { createSolariasDawnState } from '@/data/maps/solariasDawn';
 import { createSunspirePassState } from '@/data/maps/sunspirePass';
+import {
+  createBeaconSpireState,
+  createGlacierBasinState,
+  createHighWatchRuinState,
+  createRiverWallDockyardState,
+} from '@/data/maps/secretMaps';
+import { createTimberKeepTrailState } from '@/data/maps/timberKeepTrail';
 import { createTwinCitadelsState } from '@/data/maps/twinCitadels';
 import {
   createArcaneCrucibleState,
@@ -37,6 +44,7 @@ export type MapId =
   | 'twin_citadels'
   | 'iron_valley'
   | 'solarias_dawn'
+  | 'timber_keep_trail'
   // Branch A — Vanguard (10)
   | 'cinder_coast'
   | 'shattered_archipelago'
@@ -58,7 +66,12 @@ export type MapId =
   | 'tide_of_iron'
   | 'broken_siege'
   | 'march_of_tyrant'
-  | 'solarias_gates';
+  | 'solarias_gates'
+  // Secret Theater Maps (Acts II & III)
+  | 'beacon_spire'
+  | 'high_watch_ruin'
+  | 'glacier_basin'
+  | 'river_wall_dockyard';
 
 export interface MapEntry {
   id: MapId;
@@ -145,6 +158,17 @@ export const MAP_REGISTRY: Record<MapId, MapEntry> = {
     defaultEnemyHero: 'garrick',
     description: 'Liberate the ancient walled Solarian capital across twin bridges and gates.',
     create: (seed, cpu = true, sol, irn) => withHeroes(createSolariasDawnState(seed, cpu), sol, irn),
+  },
+  timber_keep_trail: {
+    id: 'timber_keep_trail',
+    name: 'The Timber-Keep Trail',
+    sizeLabel: '18×12',
+    tags: ['Act I Secret', 'River & Woods', 'Tandem Mastery'],
+    defaultHero: 'mona',
+    defaultEnemyHero: 'garrick',
+    description: 'Hidden eastern river-bend keep where Mona masters Arcane Ride-Along with a partner Sister.',
+    create: (seed, cpu = true, sol, irn) =>
+      createTimberKeepTrailState(seed, cpu, sol ?? 'mona', irn ?? 'garrick'),
   },
 
   // --- BRANCH A: VANGUARD ---
@@ -350,6 +374,50 @@ export const MAP_REGISTRY: Record<MapId, MapEntry> = {
     defaultEnemyHero: 'malakor',
     description: 'Grand Bulwark Finale: shatter Malakor’s Grand Invasion at Solaria’s Gates!',
     create: createSolariasGatesState,
+  },
+  beacon_spire: {
+    id: 'beacon_spire',
+    name: 'The Beacon Spire',
+    sizeLabel: '18×12',
+    tags: ['Act II-A Secret', 'Gale Swoop'],
+    defaultHero: 'percy',
+    defaultEnemyHero: 'vespera',
+    description:
+      'Storm the lighthouse island causeway and unleash Percy’s Gale Swoop through lined-up columns.',
+    create: createBeaconSpireState,
+  },
+  high_watch_ruin: {
+    id: 'high_watch_ruin',
+    name: 'The High Watch Ruin',
+    sizeLabel: '12×18',
+    tags: ['Act II-B Secret', 'Vertical Pass', 'Royal Aegis'],
+    defaultHero: 'wren',
+    defaultEnemyHero: 'kael',
+    description:
+      'Hold the cliffside watchtower pass with Wren’s Royal Aegis (-20% dmg & +2 HP/turn on adjacent allies).',
+    create: createHighWatchRuinState,
+  },
+  glacier_basin: {
+    id: 'glacier_basin',
+    name: 'The Glacier Basin',
+    sizeLabel: '18×12',
+    tags: ['Act III-A Secret', 'Relentless Charge'],
+    defaultHero: 'tilly',
+    defaultEnemyHero: 'malakor',
+    description:
+      'Sweep across the frozen alpine basin using Tilly’s Relentless Charge to chain KOs in a single turn.',
+    create: createGlacierBasinState,
+  },
+  river_wall_dockyard: {
+    id: 'river_wall_dockyard',
+    name: 'The River-Bend Hamlet',
+    sizeLabel: '18×12',
+    tags: ['Act III-B Secret', 'Citadel Blessing'],
+    defaultHero: 'wren',
+    defaultEnemyHero: 'malakor',
+    description:
+      'Defend the sunlit upper-river hamlet & pine-woods crossing powered by the Royal Citadel Blessing (+15 Valor & +10% Pair Bonds).',
+    create: createRiverWallDockyardState,
   },
 };
 

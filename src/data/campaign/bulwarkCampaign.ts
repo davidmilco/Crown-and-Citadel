@@ -117,13 +117,14 @@ export const BULWARK_MISSIONS: MissionDef[] = [
       summary: 'Catch Artificer Kael’s false-flag raiding column and defeat Kael!',
     },
     parTurns: 13,
+    clueTile: { x: 14, y: 4 },
     introDialogue: [
       {
         speaker: 'Mona',
         portraitId: 'mona',
         side: 'left',
         expression: 'determined',
-        text: 'Kael disguised his raiders in Solarian colors to burn neutral border towns and blame us! Cut him off at the bridges!',
+        text: 'Kael disguised his raiders in Solarian colors to burn neutral border towns and blame us! And look at his Outrider Courier near the central bridge — intercept him by Turn 5 to seize his sealed mountain-watch orders!',
       },
       {
         speaker: 'Artificer Kael',
@@ -142,7 +143,35 @@ export const BULWARK_MISSIONS: MissionDef[] = [
         text: 'Caught red-handed! Every border town now knows Malakor’s regime is the one burning villages.',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'm8b_secret_courier',
+        once: true,
+        condition: { type: 'unit_destroyed', unitId: 'irn-courier', maxTurn: 5 },
+        effects: [
+          { type: 'unlock_secret', missionId: 'act2b_secret' },
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Mona',
+                portraitId: 'mona',
+                side: 'left',
+                expression: 'smug',
+                text: 'Intercepted! His orders reveal Kael is fortifying the High Watch Ruin on the northwest cliffs!',
+              },
+              {
+                speaker: 'Wren',
+                portraitId: 'wren',
+                side: 'left',
+                expression: 'determined',
+                text: 'If Ironhold holds that cliff pass, they can flank the entire borderland. Once this bridge is secure, I’ll lead the shield-wall up to the High Watch Ruin!',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'act2b_m9',
@@ -308,13 +337,14 @@ export const BULWARK_MISSIONS: MissionDef[] = [
       summary: 'Hold Solaria’s coastal sea-wall for 9 turns against Vespera’s all-out armada!',
     },
     parTurns: 9,
+    clueTile: { x: 10, y: 11 },
     introDialogue: [
       {
         speaker: 'Tilly',
         portraitId: 'tilly',
         side: 'left',
         expression: 'determined',
-        text: 'Malakor’s treasury is running dry, so he’s throwing Vespera’s entire armada at our coast at once! Hold the sea-wall!',
+        text: 'Malakor’s treasury is running dry, so he’s throwing Vespera’s entire armada at our coast at once! Hold the sea-wall — and if any unit can reach the glowing Sun-Vault Pier to the south, we can recover the old Royal Citadel seal!',
       },
       {
         speaker: 'Admiral Vespera',
@@ -333,7 +363,35 @@ export const BULWARK_MISSIONS: MissionDef[] = [
         text: 'The armada is out of steam and retreating! Malakor’s war chest is empty!',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'm12b_secret_pier',
+        once: true,
+        condition: { type: 'unit_reached', realm: 'solaria', coord: { x: 10, y: 11 } },
+        effects: [
+          { type: 'unlock_secret', missionId: 'act3b_secret' },
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Solaria Scout',
+                portraitId: 'scout',
+                side: 'left',
+                expression: 'surprised',
+                text: 'We secured the Sun-Vault Pier! The royal ledger inside shows Malakor’s northern detachment is secretly staging at the River-Bend Hamlet above the walls!',
+              },
+              {
+                speaker: 'Wren',
+                portraitId: 'wren',
+                side: 'left',
+                expression: 'determined',
+                text: 'Excellent work! As soon as we weather this storm, we’ll march to the River-Bend Hamlet and awaken the Royal Citadel Blessing!',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'act3b_m13',
@@ -498,6 +556,104 @@ export const BULWARK_MISSIONS: MissionDef[] = [
         side: 'left',
         expression: 'neutral',
         text: 'It is over. Without conquering a single foreign town, Solaria stood firm — and the free provinces of both realms are finally at peace.',
+      },
+    ],
+    triggers: [],
+  },
+  // ── Act II-B Secret Mission — Wren's Royal Aegis ──
+  {
+    id: 'act2b_secret',
+    act: 2,
+    branch: 'bulwark',
+    number: 99,
+    isSecret: true,
+    unlocksMastery: 'wren_royal_aegis',
+    masteryCoachTip:
+      '★ ROYAL AEGIS: Allies standing directly adjacent to Wren take −20% damage from all attacks and passively heal +2 HP at the start of every Solaria turn!',
+    title: 'The High Watch Ruin',
+    subtitle: '★ Secret Mission (Act II-B) — Unlocks Wren’s Royal Aegis',
+    mapId: 'high_watch_ruin',
+    realmMapPos: { x: 11, y: 15 },
+    solariaHero: 'wren',
+    ironholdHero: 'kael',
+    difficulty: 'captain',
+    objective: {
+      type: 'capture_or_rout',
+      summary: 'Break Kael’s mountain-pass siege with Wren’s Royal Aegis shield-wall!',
+    },
+    parTurns: 12,
+    introDialogue: [
+      {
+        speaker: 'Wren',
+        portraitId: 'wren',
+        side: 'left',
+        expression: 'determined',
+        text: 'Keep tight formation beside me! My Royal Aegis cuts incoming blows by 20% for every ally standing adjacent to me and mends +2 HP every turn — let Kael’s War Golems break against our shields!',
+      },
+      {
+        speaker: 'Artificer Kael',
+        portraitId: 'kael',
+        side: 'right',
+        expression: 'smug',
+        text: 'A stubborn shield-wall in a narrow mountain pass? My siege engines will test that resolve!',
+      },
+    ],
+    victoryDialogue: [
+      {
+        speaker: 'Wren',
+        portraitId: 'wren',
+        side: 'left',
+        expression: 'smiling',
+        text: 'The High Watch Ruin stands with Solaria! Royal Aegis is permanently unlocked for Wren across all missions!',
+      },
+    ],
+    triggers: [],
+  },
+  // ── Act III-B Secret Mission — Royal Citadel Blessing ──
+  {
+    id: 'act3b_secret',
+    act: 3,
+    branch: 'bulwark',
+    number: 99,
+    isSecret: true,
+    unlocksMastery: 'royal_citadel_blessing',
+    masteryCoachTip:
+      '★ ROYAL CITADEL BLESSING: All 4 Sisters start every battle with +15 Valor, and every overlapping Sisterhood Pair Bond grants an extra +10% Atk & +10% Def!',
+    title: 'The River-Bend Hamlet',
+    subtitle: '★ Secret Mission (Act III-B) — Unlocks Royal Citadel Blessing',
+    mapId: 'river_wall_dockyard',
+    realmMapPos: { x: 63, y: 37 },
+    solariaHero: 'wren',
+    ironholdHero: 'malakor',
+    difficulty: 'tactician',
+    objective: {
+      type: 'capture_or_rout',
+      summary: 'Liberate the River-Bend Hamlet powered by the Royal Citadel Blessing!',
+    },
+    parTurns: 12,
+    introDialogue: [
+      {
+        speaker: 'Wren',
+        portraitId: 'wren',
+        side: 'left',
+        expression: 'determined',
+        text: 'With the Royal Citadel Blessing awakened, our banners start every battle charged with +15 Valor — and whenever two Sisters overlap their auras, our Pair Bond hits 10% harder and holds 10% firmer!',
+      },
+      {
+        speaker: 'High Regent Malakor',
+        portraitId: 'malakor',
+        side: 'right',
+        expression: 'surprised',
+        text: 'They found our upper-river flanking camp?! Hold the pine-woods bridges before those sisters turn the tide!',
+      },
+    ],
+    victoryDialogue: [
+      {
+        speaker: 'Wren',
+        portraitId: 'wren',
+        side: 'left',
+        expression: 'smiling',
+        text: 'The River-Bend Hamlet is safe and the Royal Citadel Blessing shines over all Four Banners — permanently active in every campaign battle!',
       },
     ],
     triggers: [],

@@ -5,6 +5,7 @@ import type {
   GameState,
   HeroId,
   RealmId,
+  SisterMasteryId,
   Unit,
   UnitTypeId,
 } from '@/engine/types';
@@ -32,14 +33,17 @@ export type TriggerCondition =
   | { type: 'turn_start'; turn: number; realm: RealmId }
   | { type: 'gate_breached' }
   | { type: 'property_captured'; realm: RealmId; coord?: Coord }
-  | { type: 'hero_defeated'; realm: RealmId };
+  | { type: 'hero_defeated'; realm: RealmId }
+  | { type: 'unit_destroyed'; unitId: string; maxTurn?: number }
+  | { type: 'unit_reached'; realm: RealmId; coord: Coord };
 
 export type TriggerEffect =
   | { type: 'dialogue'; lines: DialogueLine[] }
   | {
       type: 'spawn_units';
       units: Array<{ type: UnitTypeId; owner: RealmId; x: number; y: number }>;
-    };
+    }
+  | { type: 'unlock_secret'; missionId: string };
 
 export interface MissionTrigger {
   id: string;
@@ -75,6 +79,14 @@ export interface MissionDef {
   victoryDialogue: DialogueLine[];
   triggers: MissionTrigger[];
   requiresMissionId?: string;
+  /** Marks a hidden Act Secret Mission unlocked via an in-battle secret clue */
+  isSecret?: boolean;
+  /** Permanent Sister Mastery unlocked upon clearing this Secret Mission (and active during it!) */
+  unlocksMastery?: SisterMasteryId;
+  /** Short in-battle coach banner explaining the Mastery introduced in this Secret Mission */
+  masteryCoachTip?: string;
+  /** Optional glowing Clue Tile coordinate highlighted on the battlefield to telegraph a secret */
+  clueTile?: Coord;
 }
 
 export type MissionRank = 'S' | 'A' | 'B' | 'C';
@@ -107,10 +119,12 @@ export function evaluateMissionTriggers(
   state: GameState;
   dialogue: DialogueLine[];
   firedTriggerIds: string[];
+  unlockedSecretIds: string[];
 } {
   let nextState = state;
   const firedSet = new Set(firedTriggerIds);
   const queuedDialogue: DialogueLine[] = [];
+  const unlockedSecretIds: string[] = [];
 
   for (const trigger of mission.triggers) {
     if (trigger.once && firedSet.has(trigger.id)) continue;
@@ -132,6 +146,18 @@ export function evaluateMissionTriggers(
       );
     } else if (c.type === 'hero_defeated') {
       matched = events.some((e) => e.type === 'hero_retreated' && e.realm === c.realm);
+    } else if (c.type === 'unit_destroyed') {
+      matched =
+        (c.maxTurn === undefined || nextState.turn <= c.maxTurn) &&
+        events.some((e) => e.type === 'unit_destroyed' && e.unitId === c.unitId);
+    } else if (c.type === 'unit_reached') {
+      matched = events.some((e) => {
+        if (e.type !== 'move' || e.path.length === 0) return false;
+        const dest = e.path[e.path.length - 1];
+        if (dest.x !== c.coord.x || dest.y !== c.coord.y) return false;
+        const unit = nextState.units.find((u) => u.id === e.unitId);
+        return Boolean(unit && unit.owner === c.realm);
+      });
     }
 
     if (!matched) continue;
@@ -140,6 +166,8 @@ export function evaluateMissionTriggers(
     for (const eff of trigger.effects) {
       if (eff.type === 'dialogue') {
         queuedDialogue.push(...eff.lines);
+      } else if (eff.type === 'unlock_secret') {
+        unlockedSecretIds.push(eff.missionId);
       } else if (eff.type === 'spawn_units') {
         const clonedUnits: Unit[] = nextState.units.map((u) => ({
           ...u,
@@ -249,6 +277,7 @@ export function evaluateMissionTriggers(
     state: nextState,
     dialogue: queuedDialogue,
     firedTriggerIds: Array.from(firedSet),
+    unlockedSecretIds,
   };
 }
 

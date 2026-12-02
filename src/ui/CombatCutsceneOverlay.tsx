@@ -293,30 +293,53 @@ export function CombatCutsceneOverlay({
   onDismiss,
 }: CombatCutsceneOverlayProps) {
   const [impacted, setImpacted] = useState(false);
+  const [secondImpact, setSecondImpact] = useState(false);
+
+  const hasAtkFollowUp = Boolean(
+    clash.attackerTandemHeroId && (clash.attackerFollowUpDamage ?? 0) > 0
+  );
+  const hasCounterFollowUp = Boolean(
+    clash.defenderTandemHeroId && (clash.counterFollowUpDamage ?? 0) > 0
+  );
 
   useEffect(() => {
     setImpacted(false);
-    const t = window.setTimeout(() => setImpacted(true), 240);
-    return () => window.clearTimeout(t);
+    setSecondImpact(false);
+    const t1 = window.setTimeout(() => setImpacted(true), 240);
+    const t2 = window.setTimeout(() => setSecondImpact(true), 640);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [clash.id]);
 
   // Solaria is always shown on the LEFT pane, Ironhold on the RIGHT pane
   const solariaIsAttacker = clash.attackerOwner === 'solaria';
   const fxKind = getAttackFxKind(clash.attackerType);
 
+  const atkStrike2 = clash.attackerFollowUpDamage ?? 0;
+  const atkStrike1 = clash.damageDealt - atkStrike2;
+  const counterStrike2 = clash.counterFollowUpDamage ?? 0;
+  const counterStrike1 = clash.counterDamage - counterStrike2;
+
   const leftSide = solariaIsAttacker
     ? {
         name: clash.attackerName,
         type: clash.attackerType,
         heroId: clash.attackerHeroId,
+        tandemHeroId: clash.attackerTandemHeroId,
+        tandemUnitType: clash.attackerTandemUnitType,
         terrain: clash.attackerTerrain,
         owner: 'solaria' as RealmId,
         isGate: false,
         hpBefore: clash.attackerHpBefore,
         hpAfter: clash.attackerHpAfter,
+        maxHp: clash.attackerTandemHeroId ? 200 : 100,
         aura: clash.attackerAura,
         veteran: Boolean(clash.attackerVeteran),
         isAttacker: true,
+        damageTaken1: clash.hasCounter ? counterStrike1 : 0,
+        damageTaken2: clash.hasCounter ? counterStrike2 : 0,
         damageTaken: clash.hasCounter ? clash.counterDamage : 0,
         ko: clash.attackerKo,
         breached: false,
@@ -325,14 +348,19 @@ export function CombatCutsceneOverlay({
         name: clash.defenderName,
         type: clash.defenderType,
         heroId: clash.defenderHeroId,
+        tandemHeroId: clash.defenderTandemHeroId,
+        tandemUnitType: clash.defenderTandemUnitType,
         terrain: clash.defenderTerrain,
         owner: 'solaria' as RealmId,
         isGate: clash.isGate,
         hpBefore: clash.defenderHpBefore,
         hpAfter: clash.defenderHpAfter,
+        maxHp: clash.defenderTandemHeroId ? 200 : 100,
         aura: clash.defenderAura,
         veteran: Boolean(clash.defenderVeteran),
         isAttacker: false,
+        damageTaken1: atkStrike1,
+        damageTaken2: atkStrike2,
         damageTaken: clash.damageDealt,
         ko: clash.defenderKo,
         breached: clash.gateBreached,
@@ -343,14 +371,19 @@ export function CombatCutsceneOverlay({
         name: clash.defenderName,
         type: clash.defenderType,
         heroId: clash.defenderHeroId,
+        tandemHeroId: clash.defenderTandemHeroId,
+        tandemUnitType: clash.defenderTandemUnitType,
         terrain: clash.defenderTerrain,
         owner: 'ironhold' as RealmId,
         isGate: clash.isGate,
         hpBefore: clash.defenderHpBefore,
         hpAfter: clash.defenderHpAfter,
+        maxHp: clash.defenderTandemHeroId ? 200 : 100,
         aura: clash.defenderAura,
         veteran: Boolean(clash.defenderVeteran),
         isAttacker: false,
+        damageTaken1: atkStrike1,
+        damageTaken2: atkStrike2,
         damageTaken: clash.damageDealt,
         ko: clash.defenderKo,
         breached: clash.gateBreached,
@@ -359,21 +392,35 @@ export function CombatCutsceneOverlay({
         name: clash.attackerName,
         type: clash.attackerType,
         heroId: clash.attackerHeroId,
+        tandemHeroId: clash.attackerTandemHeroId,
+        tandemUnitType: clash.attackerTandemUnitType,
         terrain: clash.attackerTerrain,
         owner: 'ironhold' as RealmId,
         isGate: false,
         hpBefore: clash.attackerHpBefore,
         hpAfter: clash.attackerHpAfter,
+        maxHp: clash.attackerTandemHeroId ? 200 : 100,
         aura: clash.attackerAura,
         veteran: Boolean(clash.attackerVeteran),
         isAttacker: true,
+        damageTaken1: clash.hasCounter ? counterStrike1 : 0,
+        damageTaken2: clash.hasCounter ? counterStrike2 : 0,
         damageTaken: clash.hasCounter ? clash.counterDamage : 0,
         ko: clash.attackerKo,
         breached: false,
       };
 
-  const leftHp = impacted ? leftSide.hpAfter : leftSide.hpBefore;
-  const rightHp = impacted ? rightSide.hpAfter : rightSide.hpBefore;
+  // Step HP smoothly across Beat 1 (Carrier strike) and Beat 2 (Mona follow-up)
+  const computeDisplayHp = (side: typeof leftSide) => {
+    if (!impacted) return side.hpBefore;
+    if (side.damageTaken2 > 0 && !secondImpact) {
+      return Math.max(0, side.hpBefore - side.damageTaken1);
+    }
+    return side.hpAfter;
+  };
+  const leftHp = computeDisplayHp(leftSide);
+  const rightHp = computeDisplayHp(rightSide);
+  const finalImpact = (hasAtkFollowUp || hasCounterFollowUp) ? secondImpact : impacted;
 
   return (
     <div
@@ -383,7 +430,8 @@ export function CombatCutsceneOverlay({
     >
       <div
         className={`cutscene-box ${
-          impacted && (clash.critLabel || clash.defenderKo || clash.gateBreached)
+          (impacted && (clash.critLabel || clash.defenderKo || clash.gateBreached)) ||
+          (secondImpact && (hasAtkFollowUp || hasCounterFollowUp))
             ? 'impact-heavy'
             : ''
         }`}
@@ -393,25 +441,40 @@ export function CombatCutsceneOverlay({
             ⚡ {clash.critLabel.toUpperCase()} CRIT! (+15%)
           </div>
         )}
+        {secondImpact && (hasAtkFollowUp || hasCounterFollowUp) && (
+          <div className={`cutscene-tandem-banner ${clash.critLabel ? 'below-crit' : ''}`}>
+            ✦ MONA FOLLOW-UP! (2× TANDEM STRIKE)
+          </div>
+        )}
         <div
           className={`cutscene-volley ${solariaIsAttacker ? 'dir-right' : 'dir-left'} fx-${fxKind}`}
           aria-hidden="true"
         />
+        {secondImpact && hasAtkFollowUp && (
+          <div
+            className={`cutscene-volley ${solariaIsAttacker ? 'dir-right' : 'dir-left'} fx-arcane`}
+            aria-hidden="true"
+          />
+        )}
         {/* LEFT PANE: SOLARIA */}
         <div className={`cutscene-pane solaria ${leftSide.isAttacker ? 'attacker' : 'defender'}`}>
           <div className="cutscene-hud">
             <div className="cutscene-unit-name">
               <span>☀ {leftSide.name}</span>
+              {leftSide.tandemHeroId && <span className="cutscene-tandem-tag">✦2×</span>}
               {leftSide.veteran && <span className="cutscene-vet">★ Vet</span>}
               {leftSide.aura && <span className="cutscene-aura">★ Aura</span>}
             </div>
             <div className="cutscene-hp-bar">
               <div
                 className="cutscene-hp-fill solaria"
-                style={{ width: `${Math.max(0, Math.min(100, leftHp))}%` }}
+                style={{ width: `${Math.max(0, Math.min(100, (leftHp / leftSide.maxHp) * 100))}%` }}
               />
             </div>
-            <div className="cutscene-hp-num">{Math.max(0, leftHp)} HP</div>
+            <div className="cutscene-hp-num">
+              {Math.max(0, leftHp)}
+              {leftSide.maxHp > 100 ? ` / ${leftSide.maxHp}` : ''} HP
+            </div>
           </div>
 
           <div className="cutscene-stage">
@@ -433,6 +496,19 @@ export function CombatCutsceneOverlay({
                 />
               </div>
             )}
+            {leftSide.tandemHeroId && (
+              <div
+                className={`cutscene-hero-medallion solaria tandem-partner ${
+                  secondImpact ? 'partner-active' : ''
+                }`}
+              >
+                <CharacterPortrait
+                  id={leftSide.tandemHeroId}
+                  expression="determined"
+                  className="cutscene-hero-portrait"
+                />
+              </div>
+            )}
             <div
               className={`cutscene-actor ${
                 leftSide.isAttacker
@@ -440,7 +516,7 @@ export function CombatCutsceneOverlay({
                   : impacted
                     ? 'hit-shake'
                     : ''
-              } ${impacted && (leftSide.ko || leftSide.breached) ? 'actor-ko' : ''}`}
+              } ${finalImpact && (leftSide.ko || leftSide.breached) ? 'actor-ko' : ''}`}
             >
               <CutsceneSprite
                 type={leftSide.type}
@@ -449,14 +525,40 @@ export function CombatCutsceneOverlay({
                 isGate={leftSide.isGate}
               />
             </div>
+            {leftSide.tandemHeroId && leftSide.tandemUnitType && (
+              <div
+                className={`cutscene-actor tandem-rider ${
+                  leftSide.isAttacker && secondImpact
+                    ? 'lunge-right rider-cast'
+                    : !leftSide.isAttacker && secondImpact && hasCounterFollowUp
+                      ? 'lunge-right rider-cast'
+                      : ''
+                } ${finalImpact && leftSide.ko ? 'actor-ko' : ''}`}
+              >
+                <CutsceneSprite
+                  type={leftSide.tandemUnitType}
+                  owner={leftSide.owner}
+                  heroId={leftSide.tandemHeroId}
+                  isGate={false}
+                />
+              </div>
+            )}
             {impacted && !leftSide.isAttacker && (
               <div className={`cutscene-fx fx-${fxKind}`} aria-hidden="true" />
             )}
-            {impacted && leftSide.damageTaken > 0 && (
-              <div className="cutscene-dmg">-{leftSide.damageTaken}</div>
+            {secondImpact && leftSide.damageTaken2 > 0 && (
+              <div className="cutscene-fx fx-arcane" aria-hidden="true" />
             )}
-            {impacted && leftSide.ko && <div className="cutscene-stamp">KO!</div>}
-            {impacted && leftSide.breached && (
+            {impacted && leftSide.damageTaken1 > 0 && (
+              <div className="cutscene-dmg">
+                -{leftSide.damageTaken1}
+                {secondImpact && leftSide.damageTaken2 > 0 && (
+                  <span className="cutscene-dmg-followup"> + ✦-{leftSide.damageTaken2}</span>
+                )}
+              </div>
+            )}
+            {finalImpact && leftSide.ko && <div className="cutscene-stamp">KO!</div>}
+            {finalImpact && leftSide.breached && (
               <div className="cutscene-stamp">BREACHED!</div>
             )}
           </div>
@@ -469,16 +571,20 @@ export function CombatCutsceneOverlay({
           <div className="cutscene-hud">
             <div className="cutscene-unit-name">
               <span>⚔ {rightSide.name}</span>
+              {rightSide.tandemHeroId && <span className="cutscene-tandem-tag">✦2×</span>}
               {rightSide.veteran && <span className="cutscene-vet">★ Vet</span>}
               {rightSide.aura && <span className="cutscene-aura">★ Aura</span>}
             </div>
             <div className="cutscene-hp-bar">
               <div
                 className="cutscene-hp-fill ironhold"
-                style={{ width: `${Math.max(0, Math.min(100, rightHp))}%` }}
+                style={{ width: `${Math.max(0, Math.min(100, (rightHp / rightSide.maxHp) * 100))}%` }}
               />
             </div>
-            <div className="cutscene-hp-num">{Math.max(0, rightHp)} HP</div>
+            <div className="cutscene-hp-num">
+              {Math.max(0, rightHp)}
+              {rightSide.maxHp > 100 ? ` / ${rightSide.maxHp}` : ''} HP
+            </div>
           </div>
 
           <div className="cutscene-stage">
@@ -507,7 +613,7 @@ export function CombatCutsceneOverlay({
                   : impacted
                     ? 'hit-shake'
                     : ''
-              } ${impacted && (rightSide.ko || rightSide.breached) ? 'actor-ko' : ''}`}
+              } ${finalImpact && (rightSide.ko || rightSide.breached) ? 'actor-ko' : ''}`}
             >
               <CutsceneSprite
                 type={rightSide.type}
@@ -519,11 +625,19 @@ export function CombatCutsceneOverlay({
             {impacted && !rightSide.isAttacker && (
               <div className={`cutscene-fx fx-${fxKind}`} aria-hidden="true" />
             )}
-            {impacted && rightSide.damageTaken > 0 && (
-              <div className="cutscene-dmg">-{rightSide.damageTaken}</div>
+            {secondImpact && rightSide.damageTaken2 > 0 && (
+              <div className="cutscene-fx fx-arcane" aria-hidden="true" />
             )}
-            {impacted && rightSide.ko && <div className="cutscene-stamp">KO!</div>}
-            {impacted && rightSide.breached && (
+            {impacted && rightSide.damageTaken1 > 0 && (
+              <div className="cutscene-dmg">
+                -{rightSide.damageTaken1}
+                {secondImpact && rightSide.damageTaken2 > 0 && (
+                  <span className="cutscene-dmg-followup"> + ✦-{rightSide.damageTaken2}</span>
+                )}
+              </div>
+            )}
+            {finalImpact && rightSide.ko && <div className="cutscene-stamp">KO!</div>}
+            {finalImpact && rightSide.breached && (
               <div className="cutscene-stamp">BREACHED!</div>
             )}
           </div>

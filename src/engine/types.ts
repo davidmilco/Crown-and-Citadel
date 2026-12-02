@@ -89,15 +89,25 @@ export interface Unit {
   owner: RealmId;
   x: number;
   y: number;
-  /** Internal HP from 1 to 100. Displayed HP is Math.ceil(hp / 10). */
+  /** Internal HP from 1 to 100 (or up to 200 when carrying a Tandem Sister). Displayed HP is Math.ceil(hp / 10). */
   hp: number;
   acted: boolean;
   /** In-battle Veterancy earned on scoring a KO (+10% Atk / +10% Def for rest of battle) */
   veteran?: boolean;
   heroId?: HeroId;
+  /** Sister currently riding tandem (e.g. Mona's Arcane Ride-Along: 200 HP, double strike/counter, aura overlap) */
+  tandemPartnerHeroId?: HeroId;
+  tandemPartnerUnitType?: UnitTypeId;
   /** Units currently carried inside a transport (War Wagon, Pegasus Skiff, Longship) */
   cargo?: Unit[];
 }
+
+export type SisterMasteryId =
+  | 'mona_ride_along'
+  | 'percy_gale_swoop'
+  | 'wren_royal_aegis'
+  | 'tilly_relentless_charge'
+  | 'royal_citadel_blessing';
 
 export type RelicId =
   | 'sunlit_pennant'
@@ -120,10 +130,14 @@ export interface PlayerState {
   heroPowerActive: boolean;
   /** Whether a Breakthrough Hero Power (e.g. Tilly) has already granted its bonus action this turn */
   heroBreakthroughUsed?: boolean;
+  /** Whether Tilly's Relentless Charge Mastery has already granted its once-per-turn KO refresh */
+  relentlessChargeUsed?: boolean;
   /** Turns remaining before a fallen hero can be re-summoned at the Citadel */
   heroCooldown: number;
   /** Optional equipped Royal Armory Tactical Relic for this battle */
   activeRelicId?: RelicId;
+  /** Permanent Sister Masteries unlocked via Secret Missions (active forward & retroactively) */
+  unlockedMasteries?: SisterMasteryId[];
 }
 
 export type StartingGoldPreset = 'standard' | 'rich' | 'blitz';
@@ -162,6 +176,8 @@ export type GameAction =
   | { type: 'MOVE_AND_CAPTURE'; unitId: string; to: Coord }
   | { type: 'MOVE_AND_HEAL'; unitId: string; to: Coord; targetUnitId: string }
   | { type: 'LOAD_INTO_TRANSPORT'; unitId: string; transportId: string }
+  | { type: 'MOUNT_TANDEM'; unitId: string; carrierId: string }
+  | { type: 'DISMOUNT_TANDEM'; unitId: string; to: Coord; dismountTo: Coord }
   | {
       type: 'MOVE_AND_UNLOAD';
       unitId: string;
@@ -186,6 +202,8 @@ export type ActionEvent =
       attackerAura: boolean;
       defenderAura: boolean;
       critLabel?: string;
+      tandemPartnerHeroId?: HeroId;
+      tandemFollowUpDamage?: number;
     }
   | {
       type: 'counterattack';
@@ -193,6 +211,8 @@ export type ActionEvent =
       defenderId: string;
       damage: number;
       luck: number;
+      tandemPartnerHeroId?: HeroId;
+      tandemFollowUpDamage?: number;
     }
   | { type: 'gate_attack'; attackerId: string; gateCoord: Coord; damage: number; remainingHp: number }
   | { type: 'gate_breached'; gateCoord: Coord }
@@ -204,6 +224,20 @@ export type ActionEvent =
   | { type: 'unit_healed'; healerId: string; targetId: string; amount: number; coord: Coord }
   | { type: 'unit_loaded'; unitId: string; transportId: string; coord: Coord }
   | { type: 'unit_unloaded'; transportId: string; cargoUnitId: string; to: Coord }
+  | {
+      type: 'tandem_mounted';
+      riderHeroId: HeroId;
+      carrierId: string;
+      coord: Coord;
+      combinedHp: number;
+    }
+  | {
+      type: 'tandem_dismounted';
+      riderHeroId: HeroId;
+      carrierId: string;
+      dismountTo: Coord;
+      splitHp: number;
+    }
   | {
       type: 'unit_merged';
       moverId: string;
@@ -221,6 +255,14 @@ export type ActionEvent =
       damagedEnemyIds?: string[];
     }
   | { type: 'hero_breakthrough'; unitId: string; heroId: HeroId; coord: Coord }
+  | { type: 'relentless_charge'; unitId: string; heroId: HeroId; coord: Coord }
+  | {
+      type: 'gale_swoop';
+      attackerId: string;
+      secondaryDefenderId: string;
+      damage: number;
+      coord: Coord;
+    }
   | { type: 'unit_promoted'; unitId: string; coord: Coord }
   | { type: 'recruit'; unitId: string; unitType: UnitTypeId; coord: Coord; cost: number }
   | { type: 'resummon_hero'; unitId: string; heroId: HeroId; coord: Coord }
@@ -246,4 +288,7 @@ export interface CombatPreview {
   critBonus?: number;
   attackerVeteran?: boolean;
   defenderVeteran?: boolean;
+  galeSwoopActive?: boolean;
+  galeSwoopSecondaryDamage?: number;
+  royalAegisActive?: boolean;
 }

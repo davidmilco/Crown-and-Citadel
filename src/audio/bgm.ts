@@ -69,6 +69,7 @@ const MAP_DEFAULT_TRACK: Record<MapId, BgmTrack> = {
   twin_citadels: 'battle_solaria',
   iron_valley: 'battle_solaria',
   solarias_dawn: 'battle_solaria',
+  timber_keep_trail: 'battle_solaria',
   // Act II-A Vanguard -> Blackmoor Tides
   cinder_coast: 'battle_archipelago',
   shattered_archipelago: 'battle_archipelago',
@@ -93,6 +94,11 @@ const MAP_DEFAULT_TRACK: Record<MapId, BgmTrack> = {
   broken_siege: 'battle_obsidian',
   march_of_tyrant: 'battle_obsidian',
   solarias_gates: 'battle_obsidian',
+  // Secret Theater Maps (Acts II & III)
+  beacon_spire: 'battle_archipelago',
+  high_watch_ruin: 'battle_cinder',
+  glacier_basin: 'battle_alpine',
+  river_wall_dockyard: 'battle_obsidian',
 };
 
 export function getDefaultBattleTrackForMap(mapId: MapId): BgmTrack {

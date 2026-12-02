@@ -348,7 +348,11 @@ export function RealmMapScreen({
   const effectiveDifficulty = difficultyOverride ?? selectedMission.difficulty;
 
   function isUnlocked(mission: MissionDef): boolean {
-    if ((devMode && unlockAll) || !mission.requiresMissionId) return true;
+    if (devMode && unlockAll) return true;
+    if (mission.isSecret) {
+      return Boolean(devMode || progress.unlockedSecrets?.includes(mission.id));
+    }
+    if (!mission.requiresMissionId) return true;
     return Boolean(progress.completed[mission.requiresMissionId]);
   }
 
@@ -371,6 +375,7 @@ export function RealmMapScreen({
     : selectedMission.solariaHero;
 
   const hasPartnerPicker =
+    Boolean(selectedMission.isSecret) ||
     (selectedMission.number >= 5 && selectedMission.number < 15) ||
     (selectedMission.number >= 16 && selectedMission.number <= 19);
   const partnerChoices = SOLARIA_HEROES.filter((h) => h !== selectedMission.solariaHero);
@@ -836,7 +841,7 @@ export function RealmMapScreen({
                     <>
                       <RealmMapArt
                         chapterId={chapter.id}
-                        missions={visibleMissions}
+                        missions={visibleMissions.filter((m) => !m.isSecret)}
                         revealingMissionId={revealingMissionId}
                       />
 
@@ -850,7 +855,7 @@ export function RealmMapScreen({
                             key={m.id}
                             className={`mission-node ${isSelected ? 'selected' : ''} unlocked ${
                               mRec ? 'cleared' : ''
-                            } ${isNextStory ? 'next-story' : ''} ${
+                            } ${m.isSecret ? 'secret-node' : ''} ${isNextStory ? 'next-story' : ''} ${
                               isJustRevealed ? 'just-revealed' : ''
                             }`}
                             style={{ left: `${m.realmMapPos.x}%`, top: `${m.realmMapPos.y}%` }}
@@ -870,7 +875,7 @@ export function RealmMapScreen({
                             </span>
                             <span className="node-title parchment-scroll">
                               <span className="node-title-text">
-                                {m.number}. {m.title}
+                                {m.isSecret ? (mRec ? '★' : '?') : `${m.number}.`} {m.title}
                               </span>
                               {mRec && (
                                 <span
@@ -897,7 +902,9 @@ export function RealmMapScreen({
                   <div className="briefing-head compact">
                     <span className="wr-tag">{selectedMission.subtitle}</span>
                     <h2>
-                      Mission {selectedMission.number}: {selectedMission.title}
+                      {selectedMission.isSecret
+                        ? `★ Secret Mission: ${selectedMission.title}`
+                        : `Mission ${selectedMission.number}: ${selectedMission.title}`}
                     </h2>
                   </div>
 
@@ -1063,7 +1070,9 @@ export function RealmMapScreen({
                   <div>
                     <span className="wr-tag">{selectedMission.subtitle}</span>
                     <h2>
-                      Mission {selectedMission.number}: {selectedMission.title}
+                      {selectedMission.isSecret
+                        ? `★ Secret Mission: ${selectedMission.title}`
+                        : `Mission ${selectedMission.number}: ${selectedMission.title}`}
                     </h2>
                   </div>
                   <button

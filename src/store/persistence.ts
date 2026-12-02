@@ -1,7 +1,7 @@
 import type { AiDifficulty } from '@/ai/profiles';
 import type { MapId } from '@/data/maps';
 import type { MissionRank, MissionStats, PortraitId } from '@/engine/campaign';
-import type { GameState, HeroId, RelicId } from '@/engine/types';
+import type { GameState, HeroId, RelicId, SisterMasteryId } from '@/engine/types';
 
 export type PlayerProfileId = 'wren' | 'percy' | 'mona' | 'tilly' | 'guest';
 
@@ -61,6 +61,10 @@ export interface CampaignProgress {
   equippedRelicId?: RelicId | null;
   /** War Academy Tactical Puzzle Trial IDs solved by this profile */
   solvedPuzzles?: string[];
+  /** Secret Mission IDs discovered via hidden in-battle triggers */
+  unlockedSecrets?: string[];
+  /** Permanent Sister Mastery abilities unlocked by clearing Secret Missions */
+  unlockedMasteries?: SisterMasteryId[];
 }
 
 export interface QuicksaveData {
@@ -276,6 +280,30 @@ export async function recordPuzzleSolved(
   const set = new Set(progress.solvedPuzzles ?? []);
   set.add(puzzleId);
   progress.solvedPuzzles = Array.from(set);
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function unlockSecretMission(
+  profileId: PlayerProfileId,
+  secretMissionId: string
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const set = new Set(progress.unlockedSecrets ?? []);
+  set.add(secretMissionId);
+  progress.unlockedSecrets = Array.from(set);
+  await idbSet(progressKey(profileId), progress);
+  return progress;
+}
+
+export async function unlockSisterMastery(
+  profileId: PlayerProfileId,
+  masteryId: SisterMasteryId
+): Promise<CampaignProgress> {
+  const progress = await loadCampaignProgress(profileId);
+  const set = new Set(progress.unlockedMasteries ?? []);
+  set.add(masteryId);
+  progress.unlockedMasteries = Array.from(set);
   await idbSet(progressKey(profileId), progress);
   return progress;
 }

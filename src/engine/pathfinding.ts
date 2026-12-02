@@ -188,6 +188,56 @@ export function getMergeableAllies(
   );
 }
 
+/**
+ * Returns allied mounted Sisters (Wren, Percy, Tilly) that Mona can mount onto
+ * when the `mona_ride_along` Secret Mastery is unlocked.
+ */
+export function getMountableTandemSisters(
+  state: GameState,
+  unit: Unit,
+  reachable: ReachableMap
+): Unit[] {
+  if (unit.heroId !== 'mona') return [];
+  const masteries = state.players[unit.owner].unlockedMasteries;
+  if (!masteries?.includes('mona_ride_along')) return [];
+  const validCarriers = new Set(['wren', 'percy', 'tilly']);
+  return state.units.filter((other) => {
+    if (
+      other.owner !== unit.owner ||
+      other.id === unit.id ||
+      !other.heroId ||
+      !validCarriers.has(other.heroId) ||
+      other.tandemPartnerHeroId
+    ) {
+      return false;
+    }
+    return reachable.costByKey.has(coordKey(other));
+  });
+}
+
+/**
+ * Returns adjacent passable tiles where a Tandem carrier can dismount Mona.
+ */
+export function getDismountableTiles(
+  state: GameState,
+  carrier: Unit,
+  fromCoord: Coord
+): Coord[] {
+  if (!carrier.tandemPartnerHeroId) return [];
+  const out: Coord[] = [];
+  for (const dir of DIRS) {
+    const nx = fromCoord.x + dir.x;
+    const ny = fromCoord.y + dir.y;
+    if (!inBounds(state, nx, ny)) continue;
+    const tile = state.tiles[ny][nx];
+    if (TERRAIN_DEFS[tile.terrain].moveCost.foot === null) continue;
+    const occ = getUnitAt(state, nx, ny);
+    if (occ && occ.id !== carrier.id) continue;
+    out.push({ x: nx, y: ny });
+  }
+  return out;
+}
+
 export function getUnloadableTiles(
   state: GameState,
   transport: Unit,

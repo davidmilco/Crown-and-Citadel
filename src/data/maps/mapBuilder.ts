@@ -40,6 +40,7 @@ const FULL_LEGEND: Record<
 };
 
 export interface UnitPlacement {
+  id?: string;
   type: UnitTypeId;
   owner: RealmId;
   x: number;
@@ -158,9 +159,11 @@ export function buildGridMapState(
     const resolvedType = resolvedHero ? HERO_DEFS[resolvedHero].unitType : u.type;
     const isTransport = UNIT_DEFS[resolvedType].transportCapacity > 0;
     return {
-      id: resolvedHero
-        ? `${u.owner === 'solaria' ? 'sol' : 'irn'}-hero`
-        : `${u.owner === 'solaria' ? 'sol' : 'irn'}-${resolvedType}-${seq++}`,
+      id:
+        u.id ??
+        (resolvedHero
+          ? `${u.owner === 'solaria' ? 'sol' : 'irn'}-hero`
+          : `${u.owner === 'solaria' ? 'sol' : 'irn'}-${resolvedType}-${seq++}`),
       type: resolvedType,
       owner: u.owner,
       x: u.x,

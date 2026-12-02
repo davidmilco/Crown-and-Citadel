@@ -1,7 +1,12 @@
 import { HERO_DEFS } from '@/data/heroes';
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { BASE_DAMAGE, UNIT_DEFS } from '@/data/units';
-import { getCombatModifiers, manhattan } from '@/engine/heroes';
+import {
+  getCombatModifiers,
+  getGaleSwoopTarget,
+  isProtectedByRoyalAegis,
+  manhattan,
+} from '@/engine/heroes';
 import { isUnitVisibleToRealm } from '@/engine/visibility';
 import type { CombatPreview, Coord, GameState, Unit } from '@/engine/types';
 
@@ -81,7 +86,7 @@ export function getHealableAllies(
     (other) =>
       other.owner === unit.owner &&
       other.id !== unit.id &&
-      other.hp < 100 &&
+      other.hp < (other.tandemPartnerHeroId ? 200 : 100) &&
       manhattan(fromCoord, other) === 1
   );
 }
@@ -216,33 +221,78 @@ export function computeCombatPreview(
   const effectiveDefDef = defMods.defense + defVet;
   const defTerrainStars = TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
 
-  const minDmg = computeRawDamage({
-    baseDamage: base,
-    attackerHp: attacker.hp,
-    defenderHp: defender.hp,
-    attackerOffense: effectiveAtkOff,
-    defenderDefense: effectiveDefDef,
-    defenderTerrainStars: defTerrainStars,
-    luck: 0,
-  });
-  const maxDmg = computeRawDamage({
-    baseDamage: base,
-    attackerHp: attacker.hp,
-    defenderHp: defender.hp,
-    attackerOffense: effectiveAtkOff,
-    defenderDefense: effectiveDefDef,
-    defenderTerrainStars: defTerrainStars,
-    luck: 9,
-  });
-  const expectedDmg = computeRawDamage({
-    baseDamage: base,
-    attackerHp: attacker.hp,
-    defenderHp: defender.hp,
-    attackerOffense: effectiveAtkOff,
-    defenderDefense: effectiveDefDef,
-    defenderTerrainStars: defTerrainStars,
-    luck: 4,
-  });
+  const effectiveAtkHp = attacker.tandemPartnerHeroId
+    ? Math.min(100, Math.ceil(attacker.hp / 2))
+    : attacker.hp;
+  const effectiveDefHp = defender.tandemPartnerHeroId
+    ? Math.min(100, Math.ceil(defender.hp / 2))
+    : defender.hp;
+
+  const defHasRoyalAegis = isProtectedByRoyalAegis(state, defender);
+  const atkHasRoyalAegis = isProtectedByRoyalAegis(state, attacker);
+  const galeBehind = getGaleSwoopTarget(state, attacker, attackerFrom, defender);
+  const galeSwoopActive = Boolean(
+    galeBehind && BASE_DAMAGE[attacker.type][galeBehind.type] > 0
+  );
+
+  const computeStrike = (luck: number) => {
+    let total = computeRawDamage({
+      baseDamage: base,
+      attackerHp: effectiveAtkHp,
+      defenderHp: effectiveDefHp,
+      attackerOffense: effectiveAtkOff,
+      defenderDefense: effectiveDefDef,
+      defenderTerrainStars: defTerrainStars,
+      luck,
+    });
+    if (attacker.tandemPartnerHeroId && attacker.tandemPartnerUnitType) {
+      const remDefHp = Math.max(0, defender.hp - total);
+      if (remDefHp > 0) {
+        const base2 = BASE_DAMAGE[attacker.tandemPartnerUnitType][defender.type];
+        if (base2 > 0) {
+          total += computeRawDamage({
+            baseDamage: base2,
+            attackerHp: effectiveAtkHp,
+            defenderHp: Math.min(100, remDefHp),
+            attackerOffense: effectiveAtkOff,
+            defenderDefense: effectiveDefDef,
+            defenderTerrainStars: defTerrainStars,
+            luck,
+          });
+        }
+      }
+    }
+    if (defHasRoyalAegis) {
+      total = Math.floor(total * 0.8);
+    }
+    return total;
+  };
+
+  let galeSwoopSecondaryDamage: number | undefined;
+  if (galeSwoopActive && galeBehind) {
+    const secMods = getCombatModifiers(state, galeBehind.owner, galeBehind);
+    const secVet = galeBehind.veteran ? VETERAN_STAT_BONUS : 0;
+    const secStars = TERRAIN_DEFS[state.tiles[galeBehind.y][galeBehind.x].terrain].defenseStars;
+    let secDmg = computeRawDamage({
+      baseDamage: BASE_DAMAGE[attacker.type][galeBehind.type],
+      attackerHp: effectiveAtkHp,
+      defenderHp: galeBehind.tandemPartnerHeroId
+        ? Math.min(100, Math.ceil(galeBehind.hp / 2))
+        : galeBehind.hp,
+      attackerOffense: effectiveAtkOff,
+      defenderDefense: secMods.defense + secVet,
+      defenderTerrainStars: secStars,
+      luck: 4,
+    });
+    if (isProtectedByRoyalAegis(state, galeBehind)) {
+      secDmg = Math.floor(secDmg * 0.8);
+    }
+    galeSwoopSecondaryDamage = Math.min(galeBehind.hp, secDmg);
+  }
+
+  const minDmg = computeStrike(0);
+  const maxDmg = computeStrike(9);
+  const expectedDmg = computeStrike(4);
 
   const dist = manhattan(attackerFrom, defender);
   const isDirectAttack = atkDef.minRange === 1 && atkDef.maxRange === 1 && dist === 1;
@@ -260,33 +310,48 @@ export function computeCombatPreview(
     const counterBase = BASE_DAMAGE[defender.type][attacker.type];
     const atkTerrainStars = TERRAIN_DEFS[state.tiles[attackerFrom.y][attackerFrom.x].terrain].defenseStars;
 
-    counterMin = computeRawDamage({
-      baseDamage: counterBase,
-      attackerHp: Math.max(1, defender.hp - maxDmg),
-      defenderHp: attacker.hp,
-      attackerOffense: effectiveDefOff,
-      defenderDefense: effectiveAtkDef,
-      defenderTerrainStars: atkTerrainStars,
-      luck: 0,
-    });
-    counterMax = computeRawDamage({
-      baseDamage: counterBase,
-      attackerHp: Math.max(1, defender.hp - minDmg),
-      defenderHp: attacker.hp,
-      attackerOffense: effectiveDefOff,
-      defenderDefense: effectiveAtkDef,
-      defenderTerrainStars: atkTerrainStars,
-      luck: 9,
-    });
-    counterExpected = computeRawDamage({
-      baseDamage: counterBase,
-      attackerHp: expectedSurvivingHp,
-      defenderHp: attacker.hp,
-      attackerOffense: effectiveDefOff,
-      defenderDefense: effectiveAtkDef,
-      defenderTerrainStars: atkTerrainStars,
-      luck: 4,
-    });
+    const computeCounter = (survHp: number, luck: number) => {
+      const defCounterHp = defender.tandemPartnerHeroId
+        ? Math.min(100, Math.ceil(survHp / 2))
+        : Math.min(100, survHp);
+      let total = computeRawDamage({
+        baseDamage: counterBase,
+        attackerHp: defCounterHp,
+        defenderHp: effectiveAtkHp,
+        attackerOffense: effectiveDefOff,
+        defenderDefense: effectiveAtkDef,
+        defenderTerrainStars: atkTerrainStars,
+        luck,
+      });
+      if (defender.tandemPartnerHeroId && defender.tandemPartnerUnitType) {
+        const remAtkHp = Math.max(0, attacker.hp - total);
+        if (remAtkHp > 0) {
+          const cBase2 = BASE_DAMAGE[defender.tandemPartnerUnitType][attacker.type];
+          if (cBase2 > 0) {
+            total += computeRawDamage({
+              baseDamage: cBase2,
+              attackerHp: defCounterHp,
+              defenderHp: Math.min(100, remAtkHp),
+              attackerOffense: effectiveDefOff,
+              defenderDefense: effectiveAtkDef,
+              defenderTerrainStars: atkTerrainStars,
+              luck,
+            });
+          }
+        }
+      }
+      if (atkHasRoyalAegis) {
+        total = Math.floor(total * 0.8);
+      }
+      if (galeSwoopActive) {
+        total = Math.floor(total * 0.5);
+      }
+      return total;
+    };
+
+    counterMin = computeCounter(Math.max(1, defender.hp - maxDmg), 0);
+    counterMax = computeCounter(Math.max(1, defender.hp - minDmg), 9);
+    counterExpected = computeCounter(expectedSurvivingHp, 4);
   }
 
   return {
@@ -303,5 +368,8 @@ export function computeCombatPreview(
     critBonus: crit?.bonus,
     attackerVeteran: Boolean(attacker.veteran),
     defenderVeteran: Boolean(defender.veteran),
+    galeSwoopActive,
+    galeSwoopSecondaryDamage,
+    royalAegisActive: defHasRoyalAegis,
   };
 }

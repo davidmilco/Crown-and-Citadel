@@ -29,14 +29,17 @@ import {
 } from '@/engine/combat';
 import {
   canActivateHeroPower,
-  canResummonHero,
   getActiveBondAt,
   getCombatModifiers,
   getCoveringHeroes,
   getShrineBonuses,
   hasSisterResonance,
 } from '@/engine/heroes';
-import { getUnloadableTiles, getUnitAt } from '@/engine/pathfinding';
+import {
+  getDismountableTiles,
+  getUnloadableTiles,
+  getUnitAt,
+} from '@/engine/pathfinding';
 import {
   centerCameraOnTile,
   clampCamera,
@@ -146,6 +149,7 @@ export function App() {
     inspectedEnemyId,
     pendingMoveTo,
     unloadCargoId,
+    dismountingTandem,
     hoveredTile,
     recruitBarracks,
     showAuras,
@@ -192,9 +196,9 @@ export function App() {
     confirmAttackUnit,
     confirmAttackGate,
     startUnloadCargo,
+    startDismountTandem,
     recruitUnit,
     activateHeroPower,
-    resummonHero,
     endTurn,
     toggleAuras,
     toggleDangerZone,
@@ -405,6 +409,10 @@ export function App() {
             reachable: store.reachable,
             pendingMoveTo: store.pendingMoveTo,
             unloadCargoId: store.unloadCargoId,
+            dismountingTandem: store.dismountingTandem,
+            clueTile: store.activeMissionId
+              ? getMissionById(store.activeMissionId)?.clueTile ?? null
+              : null,
             hoveredTile: store.hoveredTile,
             showAuras: store.showAuras,
             showDangerZone: store.showDangerZone,
@@ -879,11 +887,6 @@ export function App() {
     dialogueQueue.length === 0 &&
     activeIsHuman &&
     canActivateHeroPower(game, game.activeRealm);
-  const canResummon =
-    !cpuBusy &&
-    dialogueQueue.length === 0 &&
-    activeIsHuman &&
-    canResummonHero(game, game.activeRealm);
 
   const selectedUnit = selectedUnitId
     ? game.units.find((u) => u.id === selectedUnitId) ?? null
@@ -1037,11 +1040,6 @@ export function App() {
             ★ <span className="desktop-only">{activeHeroDef.powerName}</span> ({activePlayer.valor}%)
             {hasSisterResonance(game, game.activeRealm) ? ' 2×' : ''}
           </button>
-          {canResummon && (
-            <button className="btn gold" onClick={resummonHero}>
-              Summon {activeHeroDef.name}
-            </button>
-          )}
           {undoSnapshot && (
             <button
               className="btn undo-ready"
@@ -1341,6 +1339,15 @@ export function App() {
             );
           })()}
 
+          {activeMission?.masteryCoachTip && dialogueQueue.length === 0 && !game.winner && (
+            <div className="puzzle-coach-bar">
+              <div className="puzzle-coach-main">
+                <span className="puzzle-tag">★ Secret Mastery</span>
+                <span>{activeMission.masteryCoachTip}</span>
+              </div>
+            </div>
+          )}
+
           {activePuzzleId && !game.winner && (() => {
             const puz = getPuzzleById(activePuzzleId);
             if (!puz) return null;
@@ -1454,7 +1461,7 @@ export function App() {
               })}
               {stagedHealables.map((ally) => {
                 const bonus = game.players[game.activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
-                const afterHp = Math.min(100, ally.hp + 50 + bonus);
+                const afterHp = Math.min(ally.tandemPartnerHeroId ? 200 : 100, ally.hp + 50 + bonus);
                 return (
                   <button
                     key={ally.id}
@@ -1474,6 +1481,15 @@ export function App() {
                   ⬇ {UNIT_DEFS[cargo.type].name}
                 </button>
               ))}
+              {selectedUnit.tandemPartnerHeroId &&
+                getDismountableTiles(game, selectedUnit, pendingMoveTo).length > 0 && (
+                  <button
+                    className={`btn gold ${dismountingTandem ? 'ready' : ''}`}
+                    onClick={startDismountTandem}
+                  >
+                    ⬇ Dismount {HERO_DEFS[selectedUnit.tandemPartnerHeroId].name} (Split HP)
+                  </button>
+                )}
               <button className="btn primary" onClick={confirmWait}>
                 ✓ Wait
               </button>
@@ -1853,7 +1869,7 @@ export function App() {
                 )}
                 {stagedHealables.map((ally) => {
                   const bonus = game.players[game.activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
-                  const afterHp = Math.min(100, ally.hp + 50 + bonus);
+                  const afterHp = Math.min(ally.tandemPartnerHeroId ? 200 : 100, ally.hp + 50 + bonus);
                   return (
                     <button
                       key={ally.id}
@@ -1917,7 +1933,16 @@ export function App() {
                     {unloadCargoId === cargo.id ? ' (Click green tile)' : ''}
                   </button>
                 ))}
-                <button className="btn primary" onClick={confirmWait}>
+                {selectedUnit.tandemPartnerHeroId &&
+                getDismountableTiles(game, selectedUnit, pendingMoveTo).length > 0 && (
+                  <button
+                    className={`btn gold ${dismountingTandem ? 'ready' : ''}`}
+                    onClick={startDismountTandem}
+                  >
+                    ⬇ Dismount {HERO_DEFS[selectedUnit.tandemPartnerHeroId].name} (Split HP)
+                  </button>
+                )}
+              <button className="btn primary" onClick={confirmWait}>
                   ✓ Wait Here
                 </button>
                 <button className="btn ghost" onClick={cancelSelection}>
@@ -1960,6 +1985,14 @@ export function App() {
                         <span className="crit-pill">
                           ⚡ {combatPreview.critLabel} +{combatPreview.critBonus}%
                         </span>
+                      )}
+                      {combatPreview.galeSwoopActive && (
+                        <span className="crit-pill">
+                          ✦ Gale Swoop (+{combatPreview.galeSwoopSecondaryDamage ?? 0} behind, ½ counter!)
+                        </span>
+                      )}
+                      {combatPreview.royalAegisActive && (
+                        <span className="vet-pill">🛡 Royal Aegis −20%</span>
                       )}
                       {combatPreview.attackerVeteran && (
                         <span className="vet-pill">★ Vet</span>
@@ -2040,8 +2073,15 @@ export function App() {
                           </span>
                         )}
                       </strong>
-                      <span>HP {displayedHp(inspectUnit.hp)}/10 ({inspectUnit.hp})</span>
+                      <span>
+                        HP {displayedHp(inspectUnit.hp)}/{inspectUnit.tandemPartnerHeroId ? 20 : 10} ({inspectUnit.hp})
+                      </span>
                     </div>
+                    {inspectUnit.tandemPartnerHeroId && (
+                      <p className="gate-hp" style={{ color: '#e879f9' }}>
+                        ✦ Riding with <strong>{HERO_DEFS[inspectUnit.tandemPartnerHeroId].name}</strong> (200 HP · Double Attack &amp; Counter · 100% Aura Overlap)
+                      </p>
+                    )}
                     <p className="muted small">{UNIT_DEFS[inspectUnit.type].description}</p>
                     {inspectUnit.cargo && inspectUnit.cargo.length > 0 && (
                       <p className="gate-hp">

@@ -260,6 +260,7 @@ export const ACT1_STARTER_MISSIONS: MissionDef[] = [
     ironholdHero: 'garrick',
     difficulty: 'captain',
     requiresMissionId: 'act1_m3',
+    clueTile: { x: 20, y: 16 },
     objective: {
       type: 'capture_or_rout',
       summary: 'Sweep across Iron Valley’s four bridges and breach Garrick’s northeastern fortress.',
@@ -298,6 +299,40 @@ export const ACT1_STARTER_MISSIONS: MissionDef[] = [
       },
     ],
     triggers: [
+      {
+        id: 'm4_secret_hoofprints',
+        once: true,
+        condition: { type: 'property_captured', realm: 'solaria', coord: { x: 20, y: 16 } },
+        effects: [
+          { type: 'unlock_secret', missionId: 'act1_secret' },
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Border Scout',
+                portraitId: 'scout',
+                side: 'left',
+                expression: 'surprised',
+                text: 'Wait—look at the mud behind this village! Heavy iron-shod hoofprints heading east into the river-bend woods!',
+              },
+              {
+                speaker: 'Mona',
+                portraitId: 'mona',
+                side: 'left',
+                expression: 'determined',
+                text: 'Those aren’t regular supply wagons… there’s a hidden timber-keep downriver! Once Iron Valley is ours, we should follow that trail!',
+              },
+              {
+                speaker: 'Tilly',
+                portraitId: 'tilly',
+                side: 'left',
+                expression: 'smiling',
+                text: 'Secret trail unlocked! And if we’re racing down a forest road, you’re riding with one of us, Mona—no way we’re letting you walk!',
+              },
+            ],
+          },
+        ],
+      },
       {
         id: 'm4_gate_breach',
         once: true,
@@ -410,6 +445,68 @@ export const ACT1_STARTER_MISSIONS: MissionDef[] = [
         ],
       },
     ],
+  },
+  {
+    id: 'act1_secret',
+    act: 1,
+    number: 5,
+    title: 'The Timber-Keep Trail',
+    subtitle: '★ Act I Secret — Mona’s Arcane Ride-Along',
+    mapId: 'timber_keep_trail',
+    realmMapPos: { x: 83, y: 59 },
+    solariaHero: 'mona',
+    ironholdHero: 'garrick',
+    difficulty: 'captain',
+    requiresMissionId: 'act1_m4',
+    isSecret: true,
+    unlocksMastery: 'mona_ride_along',
+    masteryCoachTip:
+      '✦ MONA ARCANE RIDE-ALONG: Select Mona, then click your partner Sister to mount up! Creates a 200-HP mega-unit with Double Attack, Double Counter & 100% Aura Overlap. Click ⬇ Dismount to split remaining HP equally.',
+    objective: {
+      type: 'capture_or_rout',
+      summary: 'Follow the hoofprints to the Eastern River-Bend Keep and rout the hidden Ironhold garrison!',
+    },
+    parTurns: 11,
+    introDialogue: [
+      {
+        speaker: 'Mona',
+        portraitId: 'mona',
+        side: 'left',
+        expression: 'determined',
+        text: 'There it is—the hidden Timber-Keep tucked behind the eastern river bend! They’ve been staging ambushes from here!',
+      },
+      {
+        speaker: 'Wren',
+        portraitId: 'wren',
+        side: 'left',
+        expression: 'smiling',
+        text: 'The river road is long, Mona—hop up behind one of us! With your staff and our speed, we’ll strike twice as hard and our auras will overlap completely!',
+      },
+      {
+        speaker: 'Mona',
+        portraitId: 'mona',
+        side: 'left',
+        expression: 'smiling',
+        text: 'Arcane Ride-Along ready! Remember: if we dismount, our remaining health splits evenly—and if we fall together, we both retreat!',
+      },
+    ],
+    victoryDialogue: [
+      {
+        speaker: 'Mona',
+        portraitId: 'mona',
+        side: 'left',
+        expression: 'smiling',
+        text: 'The hidden Timber-Keep is cleared! And riding tandem worked even better than my calculations predicted!',
+      },
+      {
+        speaker: 'Tilly',
+        portraitId: 'tilly',
+        side: 'left',
+        expression: 'smiling',
+        text: '★ Mastery Unlocked: Mona can now mount up with Wren, Percy, or Tilly in ANY battle—past or future!',
+      },
+    ],
+    triggers: [],
   },
 ];
 

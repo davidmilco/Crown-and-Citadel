@@ -203,17 +203,16 @@ describe('Pure Rules Engine — Unit Tests', () => {
     fallenState.players.solaria.gold = 5000;
     expect(canResummonHero(fallenState, 'solaria')).toBe(false);
 
-    // End Solaria turn, End Ironhold turn -> Solaria turn starts, cooldown ticks to 0
+    // End Solaria turn, End Ironhold turn -> Solaria turn starts, cooldown ticks to 0 and Hero auto-respawns!
     const t1 = executeAction(fallenState, { type: 'END_TURN' }).state;
-    const t2 = executeAction(t1, { type: 'END_TURN' }).state;
-    expect(t2.players.solaria.heroCooldown).toBe(0);
-    expect(canResummonHero(t2, 'solaria')).toBe(true);
-
-    const resummon = executeAction(t2, { type: 'RESUMMON_HERO' });
-    const returnedHero = resummon.state.units.find((u) => u.heroId === 'wren');
+    const t2Res = executeAction(t1, { type: 'END_TURN' });
+    expect(t2Res.state.players.solaria.heroCooldown).toBe(0);
+    expect(t2Res.events.some((e) => e.type === 'resummon_hero' && e.heroId === 'wren')).toBe(true);
+    const returnedHero = t2Res.state.units.find((u) => u.heroId === 'wren');
     expect(returnedHero).toBeDefined();
     expect(returnedHero!.x).toBe(0);
     expect(returnedHero!.y).toBe(3); // Solaria Citadel
+    expect(returnedHero!.acted).toBe(false);
   });
 
   it('resets partial capture progress if the capturing unit moves off the tile', () => {

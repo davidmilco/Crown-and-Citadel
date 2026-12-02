@@ -231,7 +231,7 @@ export function TitleScreen({
         >
           📜 Credits
         </button>
-        <span className="title-version-stamp">v7.0</span>
+        <span className="title-version-stamp">v7.5</span>
       </div>
 
       {creditsOpen && (

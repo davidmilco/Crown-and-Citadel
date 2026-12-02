@@ -14,8 +14,10 @@ import { BASE_DAMAGE } from '@/data/units';
 import {
   computeDangerZone,
   computeUnitThreatZones,
+  getDismountableTiles,
   getLoadableTransports,
   getMergeableAllies,
+  getMountableTandemSisters,
   getUnloadableTiles,
   reconstructPath,
   type ReachableMap,
@@ -302,6 +304,8 @@ export interface RenderContextState {
   reachable: ReachableMap | null;
   pendingMoveTo: Coord | null;
   unloadCargoId: string | null;
+  dismountingTandem?: boolean;
+  clueTile?: Coord | null;
   hoveredTile: Coord | null;
   showAuras: boolean;
   showDangerZone?: boolean;
@@ -328,6 +332,8 @@ export function renderBattleCanvas(
     reachable,
     pendingMoveTo,
     unloadCargoId,
+    dismountingTandem = false,
+    clueTile = null,
     hoveredTile,
     showAuras,
     showDangerZone = false,
@@ -589,6 +595,17 @@ export function renderBattleCanvas(
       ctx.strokeRect(ally.x * TILE_SIZE + 3, ally.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
     }
 
+    // Highlight allied Sisters that Mona can mount onto (Arcane Ride-Along)
+    const tandemCarriers = getMountableTandemSisters(game, selectedUnit, reachable);
+    for (const sis of tandemCarriers) {
+      const pulse = 0.36 + Math.sin(timeMs / 180) * 0.14;
+      ctx.fillStyle = `rgba(192, 132, 252, ${pulse})`;
+      ctx.fillRect(sis.x * TILE_SIZE + 2, sis.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(sis.x * TILE_SIZE + 3, sis.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+    }
+
     // Highlight direct targets already in range
     const directEnemies = getAttackableEnemyUnits(game, selectedUnit, selectedUnit);
     for (const e of directEnemies) {
@@ -643,6 +660,16 @@ export function renderBattleCanvas(
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(ally.x * TILE_SIZE + 3, ally.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+    }
+    if (dismountingTandem && selectedUnit.tandemPartnerHeroId) {
+      const dismountTiles = getDismountableTiles(game, selectedUnit, pendingMoveTo);
+      for (const dt of dismountTiles) {
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.42)';
+        ctx.fillRect(dt.x * TILE_SIZE + 2, dt.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(dt.x * TILE_SIZE + 3, dt.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      }
     }
     if (unloadCargoId) {
       const cargo = selectedUnit.cargo?.find((c) => c.id === unloadCargoId);
@@ -778,6 +805,31 @@ export function renderBattleCanvas(
         ctx.fillText(`⚑${tile.capturePoints}`, bx + 13, by + 6.5);
         ctx.restore();
       }
+    }
+  }
+
+  // 6c2. Shimmering Golden Clue Marker for Secret Mission trigger tiles (fair & visible!)
+  if (clueTile) {
+    const ct = game.tiles[clueTile.y]?.[clueTile.x];
+    if (ct && ct.owner !== 'solaria') {
+      const cx = clueTile.x * TILE_SIZE + TILE_SIZE / 2;
+      const cy = clueTile.y * TILE_SIZE + 10;
+      const glow = 0.65 + Math.sin(timeMs / 240) * 0.35;
+      ctx.save();
+      ctx.globalAlpha = glow;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✦', cx, cy + 0.5);
+      ctx.restore();
     }
   }
 
@@ -3935,8 +3987,18 @@ function drawUnit(
       ctx.fillText(auraCount >= 3 ? '♛' : auraCount === 2 ? '✦' : '★', px + 8.5, py + 11.5);
     }
 
-    // Veteran promotion chevron badge (top-right, golden star)
-    if (unit.veteran) {
+    // Tandem Ride-Along dual-Sister badge (top-right, radiant violet-gold) or Veteran badge
+    if (unit.tandemPartnerHeroId) {
+      ctx.fillStyle = '#581c87';
+      ctx.fillRect(px + TILE_SIZE - 20, py + 2, 18, 12);
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + TILE_SIZE - 19.5, py + 2.5, 17, 11);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('✦2', px + TILE_SIZE - 11, py + 11);
+    } else if (unit.veteran) {
       ctx.fillStyle = '#78350f';
       ctx.fillRect(px + TILE_SIZE - 14, py + 2, 12, 12);
       ctx.strokeStyle = '#facc15';

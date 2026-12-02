@@ -115,6 +115,7 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
       summary: 'Shatter all 3 Foundry Gates (or capture Kael’s Citadel) to shut down the Golem Foundry!',
     },
     parTurns: 15,
+    clueTile: { x: 10, y: 7 },
     introDialogue: [
       {
         speaker: 'Artificer Kael',
@@ -128,7 +129,7 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
         portraitId: 'mona',
         side: 'left',
         expression: 'determined',
-        text: 'Your Golems are heavy, Kael — which means they’re slow. Trebuchets, shatter those gates!',
+        text: 'Your Golems are heavy, Kael — which means they’re slow. Trebuchets, shatter those gates! Wait — there’s a fast Ironhold Outrider Courier on the center road carrying sealed Lighthouse charts! Intercept him by Turn 5 if we want to uncover their secret island spire!',
       },
     ],
     victoryDialogue: [
@@ -155,6 +156,33 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
                 side: 'right',
                 expression: 'surprised',
                 text: 'My outer bulkhead?! Reroute power to the War Golems!',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'm8a_secret_courier',
+        once: true,
+        condition: { type: 'unit_destroyed', unitId: 'irn-courier', maxTurn: 5 },
+        effects: [
+          { type: 'unlock_secret', missionId: 'act2a_secret' },
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Mona',
+                portraitId: 'mona',
+                side: 'left',
+                expression: 'smug',
+                text: 'Got him! These dispatch charts point straight to Vespera’s hidden Beacon Spire in the center of the Archipelago!',
+              },
+              {
+                speaker: 'Percy',
+                portraitId: 'percy',
+                side: 'left',
+                expression: 'smiling',
+                text: 'A lighthouse causeway? Once we clear this foundry, let me take the sky-wing out there — I’ve been practicing a sweeping dive-attack!',
               },
             ],
           },
@@ -325,6 +353,7 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
       summary: 'Defeat Garrick’s valley garrison cleanly to win his trust.',
     },
     parTurns: 15,
+    clueTile: { x: 10, y: 12 },
     introDialogue: [
       {
         speaker: 'Warden Garrick',
@@ -338,7 +367,7 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
         portraitId: 'wren',
         side: 'left',
         expression: 'determined',
-        text: 'Then we meet as equals, Garrick. When this battle ends, help us end Malakor’s tyranny for good!',
+        text: 'Then we meet as equals, Garrick. Scouts also spotted a glowing Ancient Sun-Cairn in the southwest mountain village — if any unit reaches it, we may uncover a hidden alpine pass!',
       },
     ],
     victoryDialogue: [
@@ -350,7 +379,35 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
         text: 'I yield, Wren. Take these charts — they mark the hidden approaches to Sky-Spire Bastion and the Obsidian Keep.',
       },
     ],
-    triggers: [],
+    triggers: [
+      {
+        id: 'm12a_secret_cairn',
+        once: true,
+        condition: { type: 'unit_reached', realm: 'solaria', coord: { x: 10, y: 12 } },
+        effects: [
+          { type: 'unlock_secret', missionId: 'act3a_secret' },
+          {
+            type: 'dialogue',
+            lines: [
+              {
+                speaker: 'Solaria Scout',
+                portraitId: 'scout',
+                side: 'left',
+                expression: 'surprised',
+                text: 'Your Highness! Beneath the glowing Sun-Cairn we found an ancient Solarian cavalry marker pointing west to the Glacier Basin!',
+              },
+              {
+                speaker: 'Tilly',
+                portraitId: 'tilly',
+                side: 'left',
+                expression: 'smug',
+                text: 'An Ironhold glacier staging camp? After we finish here, let me lead a lightning sweep through that basin!',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'act3a_m13',
@@ -513,6 +570,104 @@ export const VANGUARD_MISSIONS: MissionDef[] = [
         side: 'left',
         expression: 'neutral',
         text: 'The Iron Crown is broken — and we will never place another tyrant upon it. Today begins the Free Council of the Four Banners!',
+      },
+    ],
+    triggers: [],
+  },
+  // ── Act II-A Secret Mission — Percy's Gale Swoop ──
+  {
+    id: 'act2a_secret',
+    act: 2,
+    branch: 'vanguard',
+    number: 99,
+    isSecret: true,
+    unlocksMastery: 'percy_gale_swoop',
+    masteryCoachTip:
+      '★ GALE SWOOP: Attack an enemy with another enemy directly behind them in a straight line — Percy strikes BOTH targets and takes only ½ counterattack damage!',
+    title: 'The Beacon Spire',
+    subtitle: '★ Secret Mission (Act II-A) — Unlocks Percy’s Gale Swoop',
+    mapId: 'beacon_spire',
+    realmMapPos: { x: 52, y: 49 },
+    solariaHero: 'percy',
+    ironholdHero: 'vespera',
+    difficulty: 'captain',
+    objective: {
+      type: 'capture_or_rout',
+      summary: 'Storm Vespera’s Lighthouse Island causeway and test Percy’s Gale Swoop!',
+    },
+    parTurns: 12,
+    introDialogue: [
+      {
+        speaker: 'Percy',
+        portraitId: 'percy',
+        side: 'left',
+        expression: 'smug',
+        text: 'Look at Vespera’s garrison lined up two-deep across that lighthouse bridge! Perfect for my new Gale Swoop — I’ll dive straight through the front rank into the unit behind them, rolling out before they can land a full counter!',
+      },
+      {
+        speaker: 'Admiral Vespera',
+        portraitId: 'vespera',
+        side: 'right',
+        expression: 'surprised',
+        text: 'How did Solaria find the Beacon Spire?! Hold the causeway — do not let that gryphon break our line!',
+      },
+    ],
+    victoryDialogue: [
+      {
+        speaker: 'Percy',
+        portraitId: 'percy',
+        side: 'left',
+        expression: 'smiling',
+        text: 'The Beacon Spire is ours! Gale Swoop is permanently unlocked for every battle ahead — and any older mission we revisit!',
+      },
+    ],
+    triggers: [],
+  },
+  // ── Act III-A Secret Mission — Tilly's Relentless Charge ──
+  {
+    id: 'act3a_secret',
+    act: 3,
+    branch: 'vanguard',
+    number: 99,
+    isSecret: true,
+    unlocksMastery: 'tilly_relentless_charge',
+    masteryCoachTip:
+      '★ RELENTLESS CHARGE: Once per turn when Tilly KOs an enemy (even while carrying her twin Mona!), she refreshes her FULL movement & attack for a second strike!',
+    title: 'The Glacier Basin',
+    subtitle: '★ Secret Mission (Act III-A) — Unlocks Tilly’s Relentless Charge',
+    mapId: 'glacier_basin',
+    realmMapPos: { x: 15, y: 31 },
+    solariaHero: 'tilly',
+    ironholdHero: 'malakor',
+    difficulty: 'tactician',
+    objective: {
+      type: 'capture_or_rout',
+      summary: 'Sweep Ironhold’s alpine staging camp using Tilly’s Relentless Charge!',
+    },
+    parTurns: 12,
+    introDialogue: [
+      {
+        speaker: 'Tilly',
+        portraitId: 'tilly',
+        side: 'left',
+        expression: 'smug',
+        text: 'Malakor’s scouts are spread thin across the snow! With my Relentless Charge, every time I drop an enemy I can immediately surge forward for a second full move and attack — even if Mona’s riding tandem with me!',
+      },
+      {
+        speaker: 'High Regent Malakor',
+        portraitId: 'malakor',
+        side: 'right',
+        expression: 'determined',
+        text: 'An unannounced raid in the Glacier Basin? Form ranks — stop that charger before she chains through the whole valley!',
+      },
+    ],
+    victoryDialogue: [
+      {
+        speaker: 'Tilly',
+        portraitId: 'tilly',
+        side: 'left',
+        expression: 'smiling',
+        text: 'Not a single outpost left standing! Relentless Charge is permanently unlocked for Tilly across the entire campaign!',
       },
     ],
     triggers: [],

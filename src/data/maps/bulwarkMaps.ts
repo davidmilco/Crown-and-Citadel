@@ -115,7 +115,7 @@ const SABOTEUR_BRIDGE_BP: GridMapBlueprint = {
     { type: 'hero_warlord', owner: 'ironhold', x: 21, y: 5, heroId: 'kael' },
     { type: 'war_golem', owner: 'ironhold', x: 17, y: 2 },
     { type: 'knights', owner: 'ironhold', x: 17, y: 8 },
-    { type: 'outriders', owner: 'ironhold', x: 14, y: 4 },
+    { id: 'irn-courier', type: 'outriders', owner: 'ironhold', x: 14, y: 4 },
     { type: 'ballista', owner: 'ironhold', x: 22, y: 2 },
     { type: 'swordsmen', owner: 'ironhold', x: 21, y: 7 },
   ],

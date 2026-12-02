@@ -12,9 +12,17 @@ export function manhattan(a: Coord, b: Coord): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
 
-/** Returns all living Field Heroes belonging to `realm`. */
+/** Returns all living Field Heroes belonging to `realm` (including Tandem-mounted Sisters!). */
 export function getRealmHeroes(state: GameState, realm: RealmId): Unit[] {
-  return state.units.filter((u) => u.owner === realm && u.heroId !== undefined);
+  const out: Unit[] = [];
+  for (const u of state.units) {
+    if (u.owner !== realm || u.heroId === undefined) continue;
+    out.push(u);
+    if (u.tandemPartnerHeroId) {
+      out.push({ ...u, id: `${u.id}:tandem`, heroId: u.tandemPartnerHeroId });
+    }
+  }
+  return out;
 }
 
 /** Returns the realm's Lead Field Hero (or first living Hero if Lead retreated). */
@@ -107,6 +115,48 @@ export function getCommandAuraTiles(state: GameState, realm: RealmId): Coord[] {
 }
 
 /**
+ * Patch 7.5.4 — Wren's Royal Aegis Mastery:
+ * Returns true if `unit` is an allied unit standing orthogonally adjacent (distance 1) to Wren
+ * while `wren_royal_aegis` is unlocked (takes -20% damage & heals +2 HP/turn).
+ */
+export function isProtectedByRoyalAegis(state: GameState, unit: Unit): boolean {
+  const player = state.players[unit.owner];
+  if (!player.unlockedMasteries?.includes('wren_royal_aegis')) return false;
+  const wren = getRealmHeroes(state, unit.owner).find((h) => h.heroId === 'wren');
+  if (!wren) return false;
+  if (wren.id === unit.id) return false;
+  return manhattan(wren, unit) === 1;
+}
+
+/**
+ * Patch 7.5.4 — Percy's Gale Swoop Mastery:
+ * When Percy attacks an adjacent enemy and another enemy stands directly behind them in a straight
+ * line, returns that secondary enemy unit (Percy hits both & takes only 1/2 counter damage!).
+ */
+export function getGaleSwoopTarget(
+  state: GameState,
+  attacker: Unit,
+  fromCoord: Coord,
+  primaryDefender: Unit
+): Unit | null {
+  if (attacker.heroId !== 'percy') return null;
+  if (!state.players[attacker.owner].unlockedMasteries?.includes('percy_gale_swoop')) {
+    return null;
+  }
+  if (manhattan(fromCoord, primaryDefender) !== 1) return null;
+  const dx = primaryDefender.x - fromCoord.x;
+  const dy = primaryDefender.y - fromCoord.y;
+  const bx = primaryDefender.x + dx;
+  const by = primaryDefender.y + dy;
+  if (bx < 0 || by < 0 || bx >= state.width || by >= state.height) return null;
+  const behind = state.units.find(
+    (u) => u.x === bx && u.y === by && u.owner !== attacker.owner
+  );
+  if (!behind) return null;
+  return behind;
+}
+
+/**
  * Computes army-wide Shrine bonuses currently held by `realm`.
  */
 export function getShrineBonuses(
@@ -177,8 +227,11 @@ export function getCombatModifiers(
     if (covering.length >= 2) {
       const bond = getSisterBondDef(covering.map((h) => h.heroId!));
       if (bond) {
-        offense += bond.offenseBonus;
-        defense += bond.defenseBonus;
+        const blessingBonus = player.unlockedMasteries?.includes('royal_citadel_blessing')
+          ? 10
+          : 0;
+        offense += bond.offenseBonus + blessingBonus;
+        defense += bond.defenseBonus + blessingBonus;
         bondName = bond.name;
       }
     }

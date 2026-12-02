@@ -13,7 +13,6 @@ import {
 } from '@/engine/combat';
 import {
   canActivateHeroPower,
-  canResummonHero,
   getRealmHero,
   isInCommandAura,
   manhattan,
@@ -347,12 +346,7 @@ export function chooseActionForDifficulty(
     return { type: 'ACTIVATE_HERO_POWER' };
   }
 
-  // 2. Re-summon fallen Hero if ready
-  if (canResummonHero(state, realm)) {
-    return { type: 'RESUMMON_HERO' };
-  }
-
-  // 3. Pick next unacted unit and score all legal actions
+  // 2. Pick next unacted unit and score all legal actions (fallen Heroes auto-respawn at turn start)
   const unacted = state.units.filter((u) => u.owner === realm && !u.acted);
   if (unacted.length > 0) {
     const influence = buildInfluenceMaps(state, realm);

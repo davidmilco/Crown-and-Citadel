@@ -82,6 +82,7 @@ const GOLEM_FOUNDRY_BP: GridMapBlueprint = {
     { type: 'battle_mage', owner: 'solaria', x: 4, y: 12 },
     { type: 'hero_warlord', owner: 'ironhold', x: 15, y: 2, heroId: 'kael' },
     { type: 'war_golem', owner: 'ironhold', x: 11, y: 7 },
+    { id: 'irn-courier', type: 'outriders', owner: 'ironhold', x: 10, y: 7 },
     { type: 'knights', owner: 'ironhold', x: 12, y: 2 },
     { type: 'swordsmen', owner: 'ironhold', x: 12, y: 12 },
     { type: 'ballista', owner: 'ironhold', x: 15, y: 5 },
