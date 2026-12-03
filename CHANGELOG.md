@@ -1,5 +1,11 @@
 # Changelog — Crown & Citadel
 
+## v7.7.0 — Multi-Language Localization (English, Spanish & Brazilian Portuguese)
+- **7.7.1 Core i18n Engine & Live Switcher:** Zero-dependency, type-safe `src/i18n/` localization system with `localStorage` persistence, automatic browser-locale detection (`es*` → Español, `pt*` → Português BR), and an instant live **`🌐 EN | ES | PT`** pill switcher on the Title Screen, Realm Map, and Battle Menu.
+- **7.7.2 Full Gameplay UI & Tactical Data:** Complete Neutral Latin American Spanish (`es`) and Brazilian Portuguese (`pt-BR`) translations for core screens, Recruitment Modal, Combat Forecast, Victory/Defeat modals, all 16 Army Units + 4 Hero chassis, 19 Terrains, 8 Hero Titles, 5 Sister Masteries, Difficulties, Weather, and Positional Crits.
+- **7.7.3 All 35 Campaign/Secret Missions & 6 Puzzles:** Localized mission titles, subtitles, objectives, Mastery Coach tips, and War Academy puzzle titles/tags/hints across Act I, Vanguard, Bulwark, Secrets, and Epilogue.
+- **7.7.4 Complete 376-Line Narrative Script:** Live dialogue & speaker localization across all 35 mission intros/victories/triggers, 3-part Interactive Tutorial, 31 World & Theater March Interludes, 18 Campfire Support conversations, and 16/16 Hero Clash Banter — verified by automated 100% EN/ES/PT-BR parity tests in `tests/i18n.test.ts`.
+
 ## v7.6.0 — HD-2D Sprite Craft & Interactive Sprite Lab
 - **Finalized HD-2D Sprite Polish (3-Round Iterative Craft):** Upgraded all 8 Heroes and 16 Army Units with 8-direction faction-tinted Sel-Out ink contours + sunlit upper-left rim-light, terrain-tinted 2-ring grounded contact shadows, signature animated Hero regalia (sunburst crest, sky-wind ribbons, orbiting arcane motes, twin lance pennants, boss embers), rich faction contrast & saturation color pop, and `3×` supersampled top-down HD-2D rendering.
 - **Cutscene-Only Pixel-Snap:** Split-screen Combat Cutscenes and Recruit icons render with crisp quantized pixel-snap edges while preserving smooth `3×` HD-2D curves on the top-down battlefield.

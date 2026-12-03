@@ -3,6 +3,8 @@ import { HERO_DEFS } from '@/data/heroes';
 import type { InterludePerspective } from '@/data/campaign/interludes';
 import type { DialogueLine } from '@/engine/campaign';
 import type { HeroId } from '@/engine/types';
+import { getLocalizedHeroTitle, useI18n } from '@/i18n';
+import { localizeSpeakerName, translateDialogueText } from '@/i18n/dialogue';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface DialogueOverlayProps {
@@ -22,24 +24,26 @@ export function DialogueOverlay({
   perspective,
   narration,
 }: DialogueOverlayProps) {
+  const { lang } = useI18n();
   const [index, setIndex] = useState(0);
   const [charCount, setCharCount] = useState(0);
 
   const current = lines[index];
-  const isDoneTyping = !current || charCount >= current.text.length;
+  const displayText = current ? translateDialogueText(current.text, lang) : '';
+  const isDoneTyping = !current || charCount >= displayText.length;
 
   // Typewriter effect
   useEffect(() => {
     setCharCount(0);
-  }, [index, lines]);
+  }, [index, lines, lang]);
 
   useEffect(() => {
-    if (!current || charCount >= current.text.length) return;
+    if (!current || charCount >= displayText.length) return;
     const id = window.setTimeout(() => {
-      setCharCount((c) => Math.min(current.text.length, c + 2));
+      setCharCount((c) => Math.min(displayText.length, c + 2));
     }, 18);
     return () => window.clearTimeout(id);
-  }, [charCount, current]);
+  }, [charCount, current, displayText]);
 
   function advance() {
     if (!current) {
@@ -47,7 +51,7 @@ export function DialogueOverlay({
       return;
     }
     if (!isDoneTyping) {
-      setCharCount(current.text.length);
+      setCharCount(displayText.length);
       return;
     }
     if (index + 1 < lines.length) {
@@ -123,8 +127,14 @@ export function DialogueOverlay({
         <div className="dialogue-content">
           <div className="dialogue-header sf-header">
             <div className={`sf-nameplate ${isIronhold ? 'ironhold' : 'solaria'}`}>
-              <span className="sf-speaker-name">{current.speaker}</span>
-              {heroMeta && <span className="sf-speaker-title">{heroMeta.title}</span>}
+              <span className="sf-speaker-name">
+                {localizeSpeakerName(current.speaker, lang)}
+              </span>
+              {heroMeta && (
+                <span className="sf-speaker-title">
+                  {getLocalizedHeroTitle(current.portraitId as HeroId, lang)}
+                </span>
+              )}
             </div>
             <button
               className="btn-xs"
@@ -133,13 +143,18 @@ export function DialogueOverlay({
                 onComplete();
               }}
             >
-              Skip ⏭
+              {lang === 'es' ? 'Omitir ⏭' : lang === 'pt' ? 'Pular ⏭' : 'Skip ⏭'}
             </button>
           </div>
-          <p className="dialogue-text sf-text">{current.text.slice(0, charCount)}</p>
+          <p className="dialogue-text sf-text">{displayText.slice(0, charCount)}</p>
           <div className="dialogue-footer">
             <span className="muted small">
-              {index + 1} / {lines.length} • Click or press Space
+              {index + 1} / {lines.length} •{' '}
+              {lang === 'es'
+                ? 'Haz clic o pulsa Espacio'
+                : lang === 'pt'
+                  ? 'Clique ou pressione Espaço'
+                  : 'Click or press Space'}
             </span>
             <span className="dialogue-arrow">{isDoneTyping ? '▼' : '…'}</span>
           </div>

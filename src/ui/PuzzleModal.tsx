@@ -1,4 +1,5 @@
 import { PUZZLE_TRIALS } from '@/data/puzzles';
+import { getLocalizedPuzzle, useI18n } from '@/i18n';
 
 interface PuzzleModalProps {
   solvedPuzzles: string[];
@@ -11,6 +12,7 @@ export function PuzzleModal({
   onStartPuzzle,
   onClose,
 }: PuzzleModalProps) {
+  const { lang, t } = useI18n();
   const solvedSet = new Set(solvedPuzzles);
 
   return (
@@ -18,18 +20,19 @@ export function PuzzleModal({
       <div className="war-room-modal puzzle-modal" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
           <div>
-            <h2 className="wr-title">🧩 War Academy — Tactical Puzzle Trials</h2>
+            <h2 className="wr-title">🧩 {t('puzzles.title')}</h2>
             <p className="muted small">
-              {solvedSet.size} / {PUZZLE_TRIALS.length} Trials Solved · Bite-sized 1-turn puzzles proving mastery of Crits, Hero Powers, Resonance &amp; Fog of War.
+              {solvedSet.size} / {PUZZLE_TRIALS.length}
             </p>
           </div>
           <button className="btn ghost" onClick={onClose}>
-            ✕ Close
+            ✕ {t('common.close')}
           </button>
         </div>
 
         <div className="puzzle-list">
-          {PUZZLE_TRIALS.map((p) => {
+          {PUZZLE_TRIALS.map((rawP) => {
+            const p = getLocalizedPuzzle(rawP, lang);
             const solved = solvedSet.has(p.id);
             return (
               <div key={p.id} className={`puzzle-card ${solved ? 'solved' : ''}`}>
@@ -37,7 +40,7 @@ export function PuzzleModal({
                   <div className="puzzle-card-head">
                     <strong>{p.title}</strong>
                     <span className="puzzle-tag">{p.conceptTag}</span>
-                    {solved && <span className="puzzle-solved-badge">★ Solved</span>}
+                    {solved && <span className="puzzle-solved-badge">★</span>}
                   </div>
                   <p className="muted small">{p.subtitle}</p>
                 </div>
@@ -48,7 +51,7 @@ export function PuzzleModal({
                     onStartPuzzle(p.id);
                   }}
                 >
-                  {solved ? '↻ Replay' : '⚔ Play'}
+                  {solved ? `↻ ${t('victory.replay')}` : `⚔ ${t('common.deploy')}`}
                 </button>
               </div>
             );

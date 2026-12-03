@@ -29,6 +29,12 @@ import {
   type ProfileSummary,
   type QuicksaveData,
 } from '@/store/persistence';
+import {
+  getLocalizedDifficultyName,
+  getLocalizedMission,
+  useI18n,
+} from '@/i18n';
+import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
 import { CampfireModal } from '@/ui/CampfireModal';
 import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
@@ -219,6 +225,7 @@ export function RealmMapScreen({
   onToggleBgm,
   onReturnToTitle,
 }: RealmMapScreenProps) {
+  const { lang, t } = useI18n();
   const [viewMode, setViewMode] = useState<'world' | 'theater'>(
     () => returnTarget?.viewMode ?? 'world'
   );
@@ -524,28 +531,29 @@ export function RealmMapScreen({
           <button
             className="btn ghost"
             onClick={onStartTutorial}
-            title="Play the 3-part guided Courtyard War-Games tutorial"
+            title={t('title.tutorial')}
           >
-            🎓 Tutorial
+            🎓 {t('title.tutorial')}
           </button>
           <button className="btn gold" onClick={onOpenWarRoom}>
-            ⚔ War Room
+            ⚔ {t('realm.warRoom')}
           </button>
           <button
             className="btn ghost"
             onClick={onOpenPuzzles}
-            title="Play 1-turn War Academy Tactical Puzzle Trials"
+            title={t('puzzles.title')}
           >
-            🧩 Puzzles ({(progress.solvedPuzzles ?? []).length}/6)
+            🧩 {t('realm.warAcademy')} ({(progress.solvedPuzzles ?? []).length}/6)
           </button>
-          <button className="btn ghost" onClick={onOpenCodex} title="Open Unit, Hero, Terrain & Chronicle Codex">
-            📖 Codex
+          <button className="btn ghost" onClick={onOpenCodex} title={t('codex.title')}>
+            📖 {t('realm.codex')}
           </button>
+          <LanguageSwitcher compact />
           <button
             className="btn ghost"
             onClick={onToggleBgm}
-            title={bgmOn ? 'Mute background music' : 'Enable background music'}
-            aria-label={bgmOn ? 'Mute background music' : 'Enable background music'}
+            title={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
+            aria-label={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
           >
             {bgmOn ? '🔊' : '🔇'}
           </button>
@@ -553,9 +561,9 @@ export function RealmMapScreen({
             <button
               className="btn ghost"
               onClick={onReturnToTitle}
-              title="Return to Title Screen"
+              title={t('realm.backToTitle')}
             >
-              ⌂ Title
+              ⌂ {t('realm.backToTitle')}
             </button>
           )}
           {(devMode || unlockAll) && (
@@ -875,7 +883,8 @@ export function RealmMapScreen({
                             </span>
                             <span className="node-title parchment-scroll">
                               <span className="node-title-text">
-                                {m.isSecret ? (mRec ? '★' : '?') : `${m.number}.`} {m.title}
+                                {m.isSecret ? (mRec ? '★' : '?') : `${m.number}.`}{' '}
+                                {getLocalizedMission(m, lang).title}
                               </span>
                               {mRec && (
                                 <span
@@ -900,11 +909,11 @@ export function RealmMapScreen({
               <aside className="panel briefing-card compact-briefing">
                 <div className="briefing-scroll-body">
                   <div className="briefing-head compact">
-                    <span className="wr-tag">{selectedMission.subtitle}</span>
+                    <span className="wr-tag">{getLocalizedMission(selectedMission, lang).subtitle}</span>
                     <h2>
                       {selectedMission.isSecret
-                        ? `★ Secret Mission: ${selectedMission.title}`
-                        : `Mission ${selectedMission.number}: ${selectedMission.title}`}
+                        ? `★ ${t('realm.secretMission')}: ${getLocalizedMission(selectedMission, lang).title}`
+                        : `${t('realm.missionPrefix', { num: selectedMission.number })}: ${getLocalizedMission(selectedMission, lang).title}`}
                     </h2>
                   </div>
 
@@ -942,11 +951,12 @@ export function RealmMapScreen({
                   </div>
 
                   <p className="briefing-obj-inline">
-                    <strong>Objective:</strong> {selectedMission.objective.summary}
+                    <strong>{t('common.objective')}:</strong>{' '}
+                    {getLocalizedMission(selectedMission, lang).objective.summary}
                   </p>
 
                   <div className="briefing-compact-row">
-                    <span className="muted small">Difficulty</span>
+                    <span className="muted small">{t('common.difficulty')}</span>
                     <div className="segmented-pills">
                       {AI_DIFFICULTY_LIST.map((p) => (
                         <button
@@ -955,7 +965,7 @@ export function RealmMapScreen({
                           onClick={() => setDifficultyOverride(p.id)}
                           title={p.description}
                         >
-                          {p.name}
+                          {getLocalizedDifficultyName(p.id, lang)}
                         </button>
                       ))}
                     </div>
@@ -1045,8 +1055,8 @@ export function RealmMapScreen({
                     onClick={deploySelectedMission}
                   >
                     {unlocked
-                      ? `⚔ Deploy — ${selectedMission.title}`
-                      : '🔒 Clear Previous Mission'}
+                      ? `⚔ ${t('realm.deployBtn', { title: getLocalizedMission(selectedMission, lang).title })}`
+                      : `🔒 ${t('realm.lockedBtn')}`}
                   </button>
                 </div>
               </aside>
@@ -1071,8 +1081,8 @@ export function RealmMapScreen({
                     <span className="wr-tag">{selectedMission.subtitle}</span>
                     <h2>
                       {selectedMission.isSecret
-                        ? `★ Secret Mission: ${selectedMission.title}`
-                        : `Mission ${selectedMission.number}: ${selectedMission.title}`}
+                        ? `★ ${t('realm.secretMission')}: ${selectedMission.title}`
+                        : `${t('realm.missionPrefix', { num: selectedMission.number })}: ${selectedMission.title}`}
                     </h2>
                   </div>
                   <button

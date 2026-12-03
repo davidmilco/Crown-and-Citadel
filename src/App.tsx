@@ -57,6 +57,13 @@ import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
 import { PuzzleModal } from '@/ui/PuzzleModal';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
+import {
+  getLocalizedMission,
+  getLocalizedPuzzle,
+  getLocalizedTerrainName,
+  useI18n,
+} from '@/i18n';
+import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
 import { RecruitModal } from '@/ui/RecruitModal';
 import { SpriteLabBar } from '@/ui/SpriteLabBar';
 import { TitleScreen } from '@/ui/TitleScreen';
@@ -117,6 +124,7 @@ export function App() {
   const [puzzlesOpen, setPuzzlesOpen] = useState(false);
   const [puzzleHintOpen, setPuzzleHintOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
+  const { lang, t } = useI18n();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
@@ -1148,12 +1156,15 @@ export function App() {
               }
             }}
           >
-            End Turn
+            {t('common.endTurn')}
           </button>
         </div>
 
         {mobileMenuOpen && (
           <div className="mobile-menu-popover">
+            <div style={{ padding: '2px 4px 6px' }}>
+              <LanguageSwitcher compact />
+            </div>
             <button
               className={`btn ghost ${showDangerZone ? 'danger-active' : ''}`}
               onClick={toggleDangerZone}
@@ -1367,15 +1378,16 @@ export function App() {
           {activeMission?.masteryCoachTip && dialogueQueue.length === 0 && !game.winner && (
             <div className="puzzle-coach-bar">
               <div className="puzzle-coach-main">
-                <span className="puzzle-tag">★ Secret Mastery</span>
-                <span>{activeMission.masteryCoachTip}</span>
+                <span className="puzzle-tag">★ {t('battle.secretMastery')}</span>
+                <span>{getLocalizedMission(activeMission, lang).masteryCoachTip}</span>
               </div>
             </div>
           )}
 
           {activePuzzleId && !game.winner && (() => {
-            const puz = getPuzzleById(activePuzzleId);
-            if (!puz) return null;
+            const rawPuz = getPuzzleById(activePuzzleId);
+            if (!rawPuz) return null;
+            const puz = getLocalizedPuzzle(rawPuz, lang);
             return (
               <div className="puzzle-coach-bar">
                 <div className="puzzle-coach-main">
@@ -1524,9 +1536,7 @@ export function App() {
             </div>
           )}
 
-          <div className="canvas-hint">
-            Drag / WASD to pan • Wheel to zoom • Right-Click (or Esc) to cancel/undo • Long-press on touch to inspect enemy range
-          </div>
+          <div className="canvas-hint">{t('battle.canvasHint')}</div>
 
           {turnBanner && dialogueQueue.length === 0 && !game.winner && (
             <div key={turnBanner.id} className={`turn-ribbon ${turnBanner.realm}`}>
@@ -1557,7 +1567,7 @@ export function App() {
 
           {recruitBarracks && recruitTile && recruitDomain && dialogueQueue.length === 0 && !game.winner && (
             <RecruitModal
-              buildingName={TERRAIN_DEFS[recruitTile.terrain].name}
+              buildingName={getLocalizedTerrainName(recruitTile.terrain, lang)}
               gold={activePlayer.gold}
               owner={game.activeRealm}
               options={recruitOptions}
@@ -2001,7 +2011,7 @@ export function App() {
                 </div>
                 <div className="preview-grid">
                   <div>
-                    <span className="muted">Your Attack</span>
+                    <span className="muted">{t('forecast.yourAttack')}</span>
                     <div className="preview-dmg-row">
                       <strong className="dmg-out">
                         {combatPreview.attackerDamageExpected} dmg
@@ -2013,20 +2023,28 @@ export function App() {
                       )}
                       {combatPreview.galeSwoopActive && (
                         <span className="crit-pill">
-                          ✦ Gale Swoop (+{combatPreview.galeSwoopSecondaryDamage ?? 0} behind, ½ counter!)
+                          ✦{' '}
+                          {t('forecast.galeSwoop', {
+                            dmg: combatPreview.galeSwoopSecondaryDamage ?? 0,
+                          })}
                         </span>
                       )}
                       {combatPreview.royalAegisActive && (
-                        <span className="vet-pill">🛡 Royal Aegis −20%</span>
+                        <span className="vet-pill">🛡 {t('forecast.royalAegis')}</span>
                       )}
                       {combatPreview.attackerVeteran && (
                         <span className="vet-pill">★ Vet</span>
                       )}
-                      {guaranteedKo && <span className="ko-pill">☠ KO!</span>}
-                      {likelyKo && <span className="ko-pill likely">☠ Likely KO</span>}
+                      {guaranteedKo && <span className="ko-pill">☠ {t('forecast.ko')}</span>}
+                      {likelyKo && <span className="ko-pill likely">☠ {t('forecast.likelyKo')}</span>}
                     </div>
                     <small>
-                      Range {combatPreview.attackerDamageMin}–{combatPreview.attackerDamageMax} · Target HP {displayedHp(hoveredUnit.hp)}→{displayedHp(expectedDefAfter)}
+                      {t('forecast.range', {
+                        min: combatPreview.attackerDamageMin,
+                        max: combatPreview.attackerDamageMax,
+                        before: displayedHp(hoveredUnit.hp),
+                        after: displayedHp(expectedDefAfter),
+                      })}
                       {combatPreview.attackerInAura && previewFrom
                         ? (() => {
                             const mod = getCombatModifiers(game, selectedUnit.owner, previewFrom);

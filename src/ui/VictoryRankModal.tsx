@@ -1,5 +1,6 @@
 import type { MissionGrade } from '@/engine/campaign';
 import type { RealmId } from '@/engine/types';
+import { useI18n } from '@/i18n';
 
 interface VictoryRankModalProps {
   winner: RealmId;
@@ -34,6 +35,7 @@ export function VictoryRankModal({
   onReturnToMap,
   onReplay,
 }: VictoryRankModalProps) {
+  const { t } = useI18n();
   const isVictory = winner === 'solaria';
 
   return (
@@ -42,7 +44,7 @@ export function VictoryRankModal({
         <div className={`outcome-crest ${isVictory ? 'victory' : 'defeat'}`} aria-hidden="true">
           {isVictory ? '👑' : '⚔'}
         </div>
-        <h2>{isVictory ? 'Victory!' : 'Defeat'}</h2>
+        <h2>{isVictory ? t('common.victory') : t('common.defeat')}</h2>
         {missionTitle && <p className="muted small outcome-mission">{missionTitle}</p>}
         {winReason && <p className="outcome-reason">{winReason}</p>}
 

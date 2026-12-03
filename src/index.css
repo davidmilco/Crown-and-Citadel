@@ -5465,3 +5465,47 @@ body {
 .sprite-lab-check input {
   accent-color: #facc15;
 }
+
+/* Patch 7.7: Live EN / ES / PT Language Switcher */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(6px);
+}
+
+.lang-switcher.compact {
+  padding: 2px 5px;
+}
+
+.lang-globe {
+  font-size: 0.78rem;
+  margin-right: 2px;
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lang-btn:hover {
+  color: #fef08a;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lang-btn.active {
+  background: linear-gradient(135deg, #facc15, #eab308);
+  color: #0f172a;
+}

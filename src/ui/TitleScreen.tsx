@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
+import { useI18n } from '@/i18n';
 import { updateAndRenderBiomeAtmosphere } from '@/renderer/particles';
+import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
 import {
   PLAYER_PROFILES,
   type CampaignProgress,
@@ -118,6 +120,7 @@ export function TitleScreen({
   onOpenCodex,
   onOpenSpriteLab,
 }: TitleScreenProps) {
+  const { t } = useI18n();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [devMode, setDevMode] = useState(false);
@@ -188,11 +191,13 @@ export function TitleScreen({
           )}
         </div>
 
+        <LanguageSwitcher />
+
         <button
           className="title-chrome-pill icon-only"
           onClick={onToggleBgm}
-          title={bgmOn ? 'Mute Music' : 'Enable Music'}
-          aria-label={bgmOn ? 'Mute Music' : 'Enable Music'}
+          title={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
+          aria-label={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
         >
           {bgmOn ? '🔊' : '🔇'}
         </button>
@@ -213,25 +218,27 @@ export function TitleScreen({
               className="title-menu-btn continue"
               onClick={onResumeQuicksave}
             >
-              <span className="menu-btn-main">▶ Continue Battle</span>
-              <span className="menu-btn-meta">Turn {quicksave.game.turn}</span>
+              <span className="menu-btn-main">▶ {t('title.continue')}</span>
+              <span className="menu-btn-meta">
+                {t('title.turn', { turn: quicksave.game.turn })}
+              </span>
             </button>
           )}
           <button className="title-menu-btn primary" onClick={onEnterCampaign}>
-            <span className="menu-btn-main">⚔ Campaign</span>
+            <span className="menu-btn-main">⚔ {t('title.campaign')}</span>
             <span className="menu-btn-meta">
-              {clearedCount > 0 ? `${clearedCount} / ${TOTAL_STORY_MISSIONS}` : 'Start'}
+              {clearedCount > 0 ? `${clearedCount} / ${TOTAL_STORY_MISSIONS}` : t('title.start')}
             </span>
           </button>
           <button className="title-menu-btn" onClick={onOpenWarRoom}>
-            <span className="menu-btn-main">🏰 War Room</span>
-            <span className="menu-btn-meta">Skirmish • 2P</span>
+            <span className="menu-btn-main">🏰 {t('title.warRoom')}</span>
+            <span className="menu-btn-meta">{t('title.warRoomMeta')}</span>
           </button>
           <button className="title-menu-btn" onClick={onStartTutorial}>
-            <span className="menu-btn-main">🎓 Tutorial</span>
+            <span className="menu-btn-main">🎓 {t('title.tutorial')}</span>
           </button>
           <button className="title-menu-btn" onClick={onOpenCodex}>
-            <span className="menu-btn-main">📖 Codex</span>
+            <span className="menu-btn-main">📖 {t('title.codex')}</span>
           </button>
         </nav>
       </main>
@@ -244,17 +251,17 @@ export function TitleScreen({
             onClick={onOpenSpriteLab}
             title="Open the interactive Sprite Polish Lab (Dev Mode)"
           >
-            🎨 Sprite Lab
+            🎨 {t('title.spriteLab')}
           </button>
         )}
         <button
           className="title-credits-btn"
           onClick={() => setCreditsOpen(true)}
-          title="View Credits & Attributions"
+          title={t('title.credits')}
         >
-          📜 Credits
+          📜 {t('title.credits')}
         </button>
-        <span className="title-version-stamp">v7.6</span>
+        <span className="title-version-stamp">v7.7</span>
       </div>
 
       {creditsOpen && (
@@ -264,12 +271,10 @@ export function TitleScreen({
             if (e.target === e.currentTarget) setCreditsOpen(false);
           }}
         >
-          <div className="confirm-modal controls-modal" role="dialog" aria-label="Credits">
-            <h3>👑 Crown &amp; Citadel — Credits</h3>
+          <div className="confirm-modal controls-modal" role="dialog" aria-label={t('title.credits')}>
+            <h3>👑 {t('title.creditsTitle')}</h3>
             <p className="muted small" style={{ marginBottom: 10 }}>
-              A Medieval High-Fantasy tactical war simulator inspired by <em>Advance Wars</em>,{' '}
-              <em>Wargroove</em>, and <em>Shining Force</em>. Dedicated to the Four Sisters:
-              Wren, Percy, Mona, and Tilly.
+              {t('title.creditsBody')}
             </p>
             <div className="controls-crits">
               <h4>Design, Engine &amp; Pixel Craft</h4>

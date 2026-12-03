@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { UNIT_DEFS } from '@/data/units';
+import { getLocalizedUnitName, useI18n } from '@/i18n';
 import type { RealmId, UnitTypeId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 
@@ -41,6 +42,7 @@ export function RecruitModal({
   onRecruit,
   onClose,
 }: RecruitModalProps) {
+  const { lang, t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -58,21 +60,23 @@ export function RecruitModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="recruit-modal" role="dialog" aria-label={`Recruit at ${buildingName}`}>
+      <div className="recruit-modal" role="dialog" aria-label={`${t('recruit.title')} — ${buildingName}`}>
         <div className="recruit-modal-head">
           <div>
-            <h2>Recruit at {buildingName}</h2>
+            <h2>
+              {t('recruit.title')} — {buildingName}
+            </h2>
             <p className="muted small">
-              Select a unit to deploy immediately on this tile (acts next turn).
+              {t('recruit.treasury', { gold: gold.toLocaleString() })}
             </p>
           </div>
           <div className="recruit-head-right">
             <div className="recruit-gold-pill">
-              <span className="muted small">Treasury</span>
+              <span className="muted small">{t('common.gold')}</span>
               <strong>{gold.toLocaleString()}G</strong>
             </div>
             <button className="btn ghost" onClick={onClose} title="Close (Esc)">
-              ✕ Close
+              ✕ {t('common.close')}
             </button>
           </div>
         </div>
@@ -102,7 +106,7 @@ export function RecruitModal({
                     <UnitSpriteThumb type={uType} owner={owner} />
                   </div>
                   <div className="recruit-card-title">
-                    <strong>{def.name}</strong>
+                    <strong>{getLocalizedUnitName(uType, lang)}</strong>
                     <div className="recruit-badges">
                       <span>Move {def.move}</span>
                       <span>{rangeText}</span>
