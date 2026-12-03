@@ -5509,3 +5509,380 @@ body {
   background: linear-gradient(135deg, #facc15, #eab308);
   color: #0f172a;
 }
+
+/* ============================================================
+   Patch 7.8: Unified Settings Modal, Hub Popover & Zero-Scroll Fit
+   ============================================================ */
+
+.settings-modal {
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+  box-shadow: 0 24px 64px rgba(2, 6, 23, 0.85);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-section-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.settings-label-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.settings-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.settings-slider {
+  width: 140px;
+  accent-color: #facc15;
+  cursor: pointer;
+}
+
+.settings-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.settings-quick-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.settings-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #f8fafc;
+}
+
+.settings-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.title-chrome-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Confirm Modals (Leave Battle / End Turn) — Zero Overflow in EN/ES/PT */
+.confirm-modal {
+  width: min(490px, 94vw);
+  box-sizing: border-box;
+}
+
+.confirm-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .confirm-actions .btn {
+    width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
+
+/* Realm Map Hub Popover */
+.hub-popover-wrap {
+  position: relative;
+}
+
+.hub-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 215px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.82);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-popover .btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* Zero-Scroll Codex & Chronicle Sub-Tabs */
+.codex-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.55);
+  flex-shrink: 0;
+}
+
+.codex-subtab {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.codex-subtab:hover {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+
+.codex-subtab.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+}
+
+.codex-progress-pill {
+  margin-left: auto;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fde047;
+  background: rgba(30, 58, 138, 0.45);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.codex-compact-grid {
+  gap: 8px;
+}
+
+.codex-compact-grid .codex-card {
+  padding: 8px 10px;
+}
+
+.codex-compact-grid .recruit-desc {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  margin: 4px 0 0;
+}
+
+/* Compact 3-column Campfire & 4-column Trophy Grids (Zero-Scroll on Desktop/Tablet) */
+@media (min-width: 960px) {
+  .campfire-modal {
+    width: min(1040px, 95vw);
+  }
+  .campfire-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .campfire-card {
+    padding: 10px;
+    gap: 8px;
+  }
+  .trophy-modal {
+    width: min(920px, 95vw);
+  }
+  .trophy-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* Zero-Scroll Realm Map Shell & Anti-Clip Responsive Headers */
+.realm-shell {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.realm-shell .top-bar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.realm-shell .top-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.chapter-tabs {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* Clamp Mission Parchment Pin Widths for Longer ES/PT Titles */
+.mission-node-label,
+.node-label {
+  max-width: clamp(120px, 24vw, 240px);
+  font-size: clamp(0.68rem, 1.15vw, 0.84rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .realm-shell .top-bar {
+    padding: 8px 10px;
+  }
+  .realm-shell .top-actions .btn {
+    padding: 6px 9px;
+    font-size: 0.78rem;
+  }
+  .hub-popover {
+    right: auto;
+    left: 0;
+  }
+  .codex-progress-pill {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .cutscene-box {
+    width: 96vw;
+    padding: 10px;
+  }
+  .cutscene-tandem-banner {
+    font-size: 0.7rem;
+    padding: 3px 10px;
+  }
+  .cutscene-dmg {
+    font-size: 1.05rem;
+  }
+  .dialogue-box {
+    padding: 12px 14px;
+  }
+  .dialogue-text {
+    font-size: 0.9rem;
+    line-height: 1.42;
+  }
+  .settings-modal {
+    padding: 14px;
+  }
+  .settings-slider {
+    width: 110px;
+  }
+}
+
+/* Compact World Map Banner & Region Pins on Mobile / Landscape Tablets */
+@media (max-width: 1024px), (max-height: 620px) {
+  .world-atlas-banner {
+    top: 6px;
+    padding: 4px 14px;
+    border-width: 1.5px;
+    max-width: 88%;
+  }
+  .world-atlas-banner h2 {
+    font-size: 0.84rem;
+    white-space: nowrap;
+  }
+  .world-atlas-banner p {
+    display: none;
+  }
+  .world-region-pin {
+    gap: 6px;
+    padding: 4px 8px;
+    border-width: 1.5px;
+    border-radius: 7px;
+  }
+  .region-pin-crest {
+    width: 24px;
+    height: 24px;
+    font-size: 0.72rem;
+    border-width: 1.5px;
+  }
+  .region-pin-act {
+    font-size: 0.54rem;
+    letter-spacing: 0.05em;
+  }
+  .region-pin-name {
+    font-size: 0.74rem;
+  }
+  .region-pin-meta {
+    font-size: 0.58rem;
+  }
+}
+
+@media (max-width: 680px), (max-height: 440px) {
+  .world-atlas-banner {
+    top: 4px;
+    padding: 3px 10px;
+  }
+  .world-atlas-banner h2 {
+    font-size: 0.72rem;
+  }
+  .world-region-pin {
+    gap: 5px;
+    padding: 3px 7px;
+  }
+  .region-pin-crest {
+    width: 20px;
+    height: 20px;
+    font-size: 0.64rem;
+  }
+  .region-pin-act {
+    font-size: 0.48rem;
+  }
+  .region-pin-name {
+    font-size: 0.66rem;
+  }
+  .region-pin-meta {
+    font-size: 0.52rem;
+  }
+}

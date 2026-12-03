@@ -23,6 +23,11 @@
 ### Phase 8.4 — Unlockable Army Banners & Royal Cosmetics
 - Reward Campaign S-Ranks, Puzzle Mastery, and Citadel Defense milestones with selectable **Royal Banner Palettes** (Classic Solaria Cobalt, Golden Dawn, Crimson Guard, Twilight Arcane) that tint your army's trim and map flags.
 
+### Phase 8.5 — True Offline PWA & Service Worker Caching
+- Register a lightweight Service Worker (`public/sw.js` + registration in `src/main.tsx`) compatible with GitHub Pages (`base: './'`) so installed mobile/tablet/desktop builds launch and play 100% offline (Airplane Mode):
+  - Precache the core app shell, portraits, and map artwork with stale-while-revalidate updates when back online.
+  - Runtime-cache orchestral music tracks as they play (or optional "Download All Audio for Offline" toggle in `⚙ Settings`).
+
 ---
 
 ## Phase Status Tracker
@@ -33,3 +38,4 @@
 | **8.2** | Citadel Defense (Endless Wave Survival Mode & High Scores) | 🔄 Planned |
 | **8.3** | War Chronicle & Commander Stats Dashboard | 🔄 Planned |
 | **8.4** | Unlockable Army Banners & Royal Cosmetics | 🔄 Planned |
+| **8.5** | True Offline PWA & Service Worker Caching (Airplane Mode Play) | 🔄 Planned |

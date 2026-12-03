@@ -3,6 +3,7 @@ import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import { useI18n } from '@/i18n';
 import { updateAndRenderBiomeAtmosphere } from '@/renderer/particles';
 import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
+import { SettingsModal } from '@/ui/SettingsModal';
 import {
   PLAYER_PROFILES,
   type CampaignProgress,
@@ -123,6 +124,7 @@ export function TitleScreen({
   const { t } = useI18n();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [devMode, setDevMode] = useState(false);
 
   useEffect(() => {
@@ -191,16 +193,17 @@ export function TitleScreen({
           )}
         </div>
 
-        <LanguageSwitcher />
-
-        <button
-          className="title-chrome-pill icon-only"
-          onClick={onToggleBgm}
-          title={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
-          aria-label={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
-        >
-          {bgmOn ? '🔊' : '🔇'}
-        </button>
+        <div className="title-chrome-right">
+          <LanguageSwitcher compact />
+          <button
+            className="title-chrome-pill icon-only"
+            onClick={() => setSettingsOpen(true)}
+            title={t('settings.title')}
+            aria-label={t('settings.title')}
+          >
+            ⚙
+          </button>
+        </div>
       </div>
 
       {/* Upper-Sky Title & Horizontal Menu Bar */}
@@ -261,8 +264,16 @@ export function TitleScreen({
         >
           📜 {t('title.credits')}
         </button>
-        <span className="title-version-stamp">v7.7</span>
+        <span className="title-version-stamp">v7.8</span>
       </div>
+
+      {settingsOpen && (
+        <SettingsModal
+          bgmOn={bgmOn}
+          onToggleBgm={onToggleBgm}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {creditsOpen && (
         <div

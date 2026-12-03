@@ -63,8 +63,8 @@ import {
   getLocalizedTerrainName,
   useI18n,
 } from '@/i18n';
-import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
 import { RecruitModal } from '@/ui/RecruitModal';
+import { SettingsModal } from '@/ui/SettingsModal';
 import { SpriteLabBar } from '@/ui/SpriteLabBar';
 import { TitleScreen } from '@/ui/TitleScreen';
 import { TutorialCoachBar } from '@/ui/TutorialCoachBar';
@@ -126,7 +126,7 @@ export function App() {
   const [codexOpen, setCodexOpen] = useState(false);
   const { lang, t } = useI18n();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -968,9 +968,9 @@ export function App() {
                 setConfirmLeaveOpen(true);
               }
             }}
-            title="Return to Realm Map"
+            title={t('battle.realmMap')}
           >
-            ← <span className="desktop-only">Realm Map</span>
+            ← <span className="desktop-only">{t('battle.realmMap')}</span>
           </button>
           <div className="brand">
             <h1>
@@ -988,7 +988,9 @@ export function App() {
 
         <div className="turn-badge">
           <span className={`realm-dot ${game.activeRealm}`} />
-          <strong>Turn {game.turn}</strong>
+          <strong>
+            {t('common.turn')} {game.turn}
+          </strong>
           <span className="desktop-only">•</span>
           <span className="desktop-only">{game.players[game.activeRealm].name}</span>
           {activeMission && (() => {
@@ -1036,7 +1038,7 @@ export function App() {
               onClick={selectNextReadyUnit}
               title="Jump to next ready unit (Tab)"
             >
-              ➤ <span className="desktop-only">Next</span> ({readyUnitCount})
+              ➤ <span className="desktop-only">{t('battle.nextUnit')}</span> ({readyUnitCount})
             </button>
           )}
           <button
@@ -1059,75 +1061,28 @@ export function App() {
               onClick={undoLastMove}
               title="Undo last non-combat move (Ctrl+Z)"
             >
-              ↩ <span className="desktop-only">Undo Move</span>
+              ↩ <span className="desktop-only">{t('battle.undoMove')}</span>
             </button>
           )}
           <button
             className={`btn ghost desktop-only ${showDangerZone ? 'danger-active' : ''}`}
             onClick={toggleDangerZone}
-            title="Highlight every tile enemy units can attack next turn"
+            title={t('battle.dangerZone')}
           >
-            ⚠ Danger
+            ⚠ {t('battle.danger')}
           </button>
-          <button className="btn ghost desktop-only" onClick={toggleAuras}>
-            Auras: {showAuras ? 'ON' : 'OFF'}
-          </button>
-          <button className="btn ghost desktop-only" onClick={() => setCodexOpen(true)} title="Open Unit, Hero & Terrain Codex">
-            📖 Codex
-          </button>
-          <button className="btn ghost desktop-only" onClick={toggleSfx}>
-            SFX: {sfxOn ? 'ON' : 'OFF'}
-          </button>
-          <button
-            className="btn ghost desktop-only"
-            onClick={toggleBgm}
-            title={`Toggle background music (Now playing: ${TRACK_TITLES[currentBattleTrack]})`}
-          >
-            🎵 {bgmOn ? TRACK_TITLES[currentBattleTrack] : 'Muted'}
-          </button>
-          {bgmOn && (
-            <button
-              className="btn ghost desktop-only"
-              onClick={cycleBattleSong}
-              title="Switch to next battle song"
-            >
-              ⏭
-            </button>
-          )}
-          <button
-            className="btn ghost desktop-only"
-            onClick={cycleCutsceneMode}
-            title="Toggle split-screen combat cutscenes (Player / All / Off)"
-          >
-            🎬 {cutsceneMode === 'player' ? 'Cutscenes: You' : cutsceneMode === 'all' ? 'Cutscenes: All' : 'Cutscenes: Off'}
-          </button>
-          {(replayingEnemyTurn ||
-            (lastEnemyTurnReplay && lastEnemyTurnReplay.actions.length > 0)) && (
-            <button
-              className={`btn ghost desktop-only ${replayingEnemyTurn ? 'danger-active' : ''}`}
-              disabled={cpuBusy || Boolean(game.winner)}
-              onClick={replayingEnemyTurn ? stopEnemyReplay : replayEnemyTurn}
-              title={
-                replayingEnemyTurn
-                  ? 'Stop enemy turn replay'
-                  : 'Re-watch the enemy CPU’s last turn at 2× speed'
-              }
-            >
-              {replayingEnemyTurn ? '⏹ Stop Replay' : '↺ Replay'}
-            </button>
-          )}
           <button
             className="btn ghost desktop-only"
             disabled={cpuBusy || Boolean(game.winner)}
             onClick={() => void quicksaveBattle()}
             title="Save mid-battle progress locally in IndexedDB"
           >
-            💾 {toastMessage ?? 'Save'}
+            💾 {toastMessage ?? t('battle.save')}
           </button>
           <button
             className={`btn ghost mobile-only ${mobileDrawerOpen ? 'dev-active' : ''}`}
             onClick={() => {
-              setMobileMenuOpen(false);
+              setSettingsOpen(false);
               setMobileDrawerOpen((v) => !v);
             }}
             title="Toggle Minimap & Tile Info"
@@ -1135,12 +1090,13 @@ export function App() {
             🗺
           </button>
           <button
-            className={`btn ghost mobile-only ${mobileMenuOpen ? 'dev-active' : ''}`}
+            className={`btn ghost ${settingsOpen ? 'dev-active' : ''}`}
             onClick={() => {
               setMobileDrawerOpen(false);
-              setMobileMenuOpen((v) => !v);
+              setSettingsOpen((v) => !v);
             }}
-            title="Battle Options"
+            title={t('settings.title')}
+            aria-label={t('settings.title')}
           >
             ⚙
           </button>
@@ -1148,7 +1104,7 @@ export function App() {
             className={`btn primary ${activeTutStep?.action.type === 'end_turn' ? 'tutorial-pulse' : ''}`}
             disabled={cpuBusy || dialogueQueue.length > 0 || Boolean(game.winner)}
             onClick={() => {
-              setMobileMenuOpen(false);
+              setSettingsOpen(false);
               if (activeTutorial) {
                 endTurn();
               } else {
@@ -1159,117 +1115,6 @@ export function App() {
             {t('common.endTurn')}
           </button>
         </div>
-
-        {mobileMenuOpen && (
-          <div className="mobile-menu-popover">
-            <div style={{ padding: '2px 4px 6px' }}>
-              <LanguageSwitcher compact />
-            </div>
-            <button
-              className={`btn ghost ${showDangerZone ? 'danger-active' : ''}`}
-              onClick={toggleDangerZone}
-            >
-              ⚠ Danger: {showDangerZone ? 'ON' : 'OFF'}
-            </button>
-            <button className="btn ghost" onClick={toggleAuras}>
-              ★ Auras: {showAuras ? 'ON' : 'OFF'}
-            </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setCodexOpen(true);
-              }}
-            >
-              📖 Codex
-            </button>
-            <button className="btn ghost" onClick={toggleSfx}>
-              🔊 SFX: {sfxOn ? 'ON' : 'OFF'}
-            </button>
-            <button className="btn ghost" onClick={toggleBgm}>
-              🎵 {bgmOn ? TRACK_TITLES[currentBattleTrack] : 'Muted'}
-            </button>
-            <label
-              className="btn ghost"
-              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'default' }}
-            >
-              <span>🔊 {bgmVolPct}%</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={bgmVolPct}
-                onChange={(e) => {
-                  const pct = Number(e.target.value);
-                  setBgmVolPct(pct);
-                  setBgmVolume(pct / 100);
-                }}
-                aria-label="Music Volume"
-                style={{ width: 78 }}
-              />
-            </label>
-            <button className="btn ghost" onClick={cycleBattleSong}>
-              ⏭ Next Song
-            </button>
-            <button className="btn ghost" onClick={cycleCutsceneMode}>
-              🎬 Cutscenes: {cutsceneMode}
-            </button>
-            <button
-              className="btn ghost"
-              onClick={toggleEnemyTurnSpeed}
-              title="Toggle CPU enemy turn animation speed (1× readable / 2× fast)"
-            >
-              ⏩ CPU Speed: {enemyTurnSpeed}×
-            </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setControlsOpen(true);
-              }}
-            >
-              ❓ Controls &amp; Crits
-            </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                fitToScreen();
-                setMobileMenuOpen(false);
-              }}
-            >
-              🔍 Fit Map
-            </button>
-            <button
-              className="btn ghost"
-              disabled={cpuBusy || Boolean(game.winner)}
-              onClick={() => {
-                void quicksaveBattle();
-                setMobileMenuOpen(false);
-              }}
-            >
-              💾 {toastMessage ?? 'Quicksave'}
-            </button>
-            <button
-              className="btn ghost"
-              disabled={cpuBusy}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                resetBattle();
-              }}
-            >
-              ↻ Restart Battle
-            </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                returnToTitle();
-              }}
-            >
-              ⌂ Title Screen
-            </button>
-          </div>
-        )}
       </header>
 
       <main className="battle-layout">
@@ -1648,6 +1493,38 @@ export function App() {
             </div>
           )}
 
+          {settingsOpen && (
+            <SettingsModal
+              bgmOn={bgmOn}
+              onToggleBgm={toggleBgm}
+              currentTrackTitle={TRACK_TITLES[currentBattleTrack]}
+              onNextTrack={cycleBattleSong}
+              bgmVolPct={bgmVolPct}
+              onChangeBgmVolPct={(pct) => {
+                setBgmVolPct(pct);
+                setBgmVolume(pct / 100);
+              }}
+              sfxOn={sfxOn}
+              onToggleSfx={toggleSfx}
+              cutsceneMode={cutsceneMode}
+              onCycleCutsceneMode={cycleCutsceneMode}
+              showAuras={showAuras}
+              onToggleAuras={toggleAuras}
+              enemyTurnSpeed={enemyTurnSpeed}
+              onToggleEnemyTurnSpeed={toggleEnemyTurnSpeed}
+              canReplayEnemy={Boolean(
+                replayingEnemyTurn ||
+                  (lastEnemyTurnReplay && lastEnemyTurnReplay.actions.length > 0)
+              )}
+              replayingEnemy={replayingEnemyTurn}
+              replayDisabled={cpuBusy || Boolean(game.winner)}
+              onToggleReplayEnemy={replayingEnemyTurn ? stopEnemyReplay : replayEnemyTurn}
+              onOpenCodex={() => setCodexOpen(true)}
+              onOpenControls={() => setControlsOpen(true)}
+              onClose={() => setSettingsOpen(false)}
+            />
+          )}
+
           {confirmLeaveOpen && !game.winner && (
             <div
               className="modal-backdrop"
@@ -1655,11 +1532,11 @@ export function App() {
                 if (e.target === e.currentTarget) setConfirmLeaveOpen(false);
               }}
             >
-              <div className="confirm-modal" role="dialog" aria-label="Confirm Leave Battle">
-                <h3>Leave Battle?</h3>
+              <div className="confirm-modal" role="dialog" aria-label={t('battle.leaveConfirmTitle')}>
+                <h3>{t('battle.leaveConfirmTitle')}</h3>
                 <div className="confirm-hints">
                   <p className="confirm-warn">
-                    ⚠ You are currently on <strong>Turn {game.turn}</strong>. Unsaved battle progress will be lost unless you save first.
+                    ⚠ {t('battle.leaveWarn', { turn: game.turn })}
                   </p>
                 </div>
                 <div className="confirm-actions">
@@ -1667,7 +1544,7 @@ export function App() {
                     className="btn ghost"
                     onClick={() => setConfirmLeaveOpen(false)}
                   >
-                    Stay in Battle
+                    {t('common.stayInBattle')}
                   </button>
                   {!activeTutorial && (
                     <button
@@ -1678,7 +1555,7 @@ export function App() {
                         returnToRealmMap();
                       }}
                     >
-                      💾 Save &amp; Leave
+                      💾 {t('common.saveAndLeave')}
                     </button>
                   )}
                   <button
@@ -1688,7 +1565,7 @@ export function App() {
                       resetBattle();
                     }}
                   >
-                    ↻ Restart
+                    ↻ {t('common.restart')}
                   </button>
                   <button
                     className="btn danger"
@@ -1697,7 +1574,7 @@ export function App() {
                       returnToRealmMap();
                     }}
                   >
-                    Leave
+                    {t('common.leave')}
                   </button>
                 </div>
               </div>
@@ -1711,8 +1588,8 @@ export function App() {
                 if (e.target === e.currentTarget) setConfirmEndTurnOpen(false);
               }}
             >
-              <div className="confirm-modal" role="dialog" aria-label="Confirm End Turn">
-                <h3>End Turn {game.turn}?</h3>
+              <div className="confirm-modal" role="dialog" aria-label={t('battle.endTurnConfirmTitle')}>
+                <h3>{t('battle.endTurnTitle', { turn: game.turn })}</h3>
                 {(() => {
                   const unacted = game.units.filter(
                     (u) => u.owner === game.activeRealm && !u.acted
@@ -1721,14 +1598,14 @@ export function App() {
                     <div className="confirm-hints">
                       {unacted > 0 ? (
                         <p className="confirm-warn">
-                          ⚠ You still have <strong>{unacted}</strong> {unacted === 1 ? 'unit' : 'units'} that can act this turn.
+                          ⚠ {t('battle.endTurnConfirmBody', { count: unacted })}
                         </p>
                       ) : (
-                        <p className="confirm-ok">✓ All your units have acted this turn.</p>
+                        <p className="confirm-ok">✓ {t('battle.endTurnAllActed')}</p>
                       )}
                       {canPopPower && (
                         <p className="confirm-warn">
-                          ★ <strong>{activeHeroDef.powerName}</strong> is charged and ready!
+                          ★ {t('battle.heroPowerCharged', { power: activeHeroDef.powerName })}
                         </p>
                       )}
                     </div>
@@ -1739,7 +1616,7 @@ export function App() {
                     className="btn ghost"
                     onClick={() => setConfirmEndTurnOpen(false)}
                   >
-                    Keep Playing
+                    {t('battle.endTurnKeepPlaying')}
                   </button>
                   <button
                     className="btn primary"
@@ -1748,7 +1625,7 @@ export function App() {
                       endTurn();
                     }}
                   >
-                    ✓ Yes, End Turn
+                    ✓ {t('battle.endTurnConfirmBtn')}
                   </button>
                 </div>
               </div>

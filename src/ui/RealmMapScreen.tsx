@@ -34,7 +34,7 @@ import {
   getLocalizedMission,
   useI18n,
 } from '@/i18n';
-import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
+import { SettingsModal } from '@/ui/SettingsModal';
 import { CampfireModal } from '@/ui/CampfireModal';
 import { CouncilChoiceModal } from '@/ui/CouncilChoiceModal';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
@@ -81,38 +81,38 @@ const WORLD_REGION_POS: Record<
   { x: number; y: number; regionTitle: string; lockHint: string }
 > = {
   act1: {
-    x: 19,
-    y: 56,
+    x: 18,
+    y: 64,
     regionTitle: 'Solaria Heartland',
     lockHint: 'Always unlocked',
   },
   act2_bulwark: {
     x: 47,
-    y: 50,
+    y: 59,
     regionTitle: 'Solaria Borderlands',
     lockHint: 'Clear Act I & choose Bulwark',
   },
   act3_bulwark: {
-    x: 26,
-    y: 30,
+    x: 22,
+    y: 34,
     regionTitle: 'Solaria’s Gates',
     lockHint: 'Clear Act II-B Bulwark',
   },
   act2_vanguard: {
-    x: 68,
-    y: 74,
+    x: 69,
+    y: 80,
     regionTitle: 'Shattered Archipelago',
     lockHint: 'Clear Act I & choose Vanguard',
   },
   act3_vanguard: {
-    x: 80,
-    y: 26,
+    x: 81,
+    y: 34,
     regionTitle: 'Obsidian Frontier',
     lockHint: 'Clear Act II-A Vanguard',
   },
   epilogue: {
     x: 52,
-    y: 26,
+    y: 34,
     regionTitle: 'After the Crown',
     lockHint: 'Clear Act III Finale',
   },
@@ -257,7 +257,10 @@ export function RealmMapScreen({
   const [devMode, setDevMode] = useState(false);
   const [devMenuOpen, setDevMenuOpen] = useState(false);
   const [unlockAll, setUnlockAll] = useState(false);
+  const [hubMenuOpen, setHubMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const devMenuRef = useRef<HTMLDivElement | null>(null);
+  const hubMenuRef = useRef<HTMLDivElement | null>(null);
   const [councilOpen, setCouncilOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [trophyOpen, setTrophyOpen] = useState(false);
@@ -304,11 +307,15 @@ export function RealmMapScreen({
         setDevMode((v) => !v);
       } else if (e.key === 'Escape') {
         setDevMenuOpen(false);
+        setHubMenuOpen(false);
       }
     };
     const onClickOutside = (e: MouseEvent) => {
       if (devMenuRef.current && !devMenuRef.current.contains(e.target as Node)) {
         setDevMenuOpen(false);
+      }
+      if (hubMenuRef.current && !hubMenuRef.current.contains(e.target as Node)) {
+        setHubMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -481,7 +488,10 @@ export function RealmMapScreen({
         <div className="brand">
           <h1>Crown &amp; Citadel</h1>
           <span className="subtitle">
-            {completedCount} / {TOTAL_STORY_MISSIONS} Missions Cleared
+            {t('realm.missionsCleared', {
+              cleared: completedCount,
+              total: TOTAL_STORY_MISSIONS,
+            })}
           </span>
         </div>
 
@@ -493,69 +503,102 @@ export function RealmMapScreen({
           >
             👤 {activeProfile.name}
           </button>
-          <button
-            className="btn ghost"
-            onClick={() => setCampfireOpen(true)}
-            title="Watch unlocked Sisterhood Campfire Support conversations"
-          >
-            🔥 Campfire
-            {unreadSupports > 0 && (
-              <span className="campfire-unread-pill">{unreadSupports}</span>
-            )}
-          </button>
-          <button
-            className="btn ghost"
-            onClick={() => setTrophyOpen(true)}
-            title="View S-Rank medals and lifetime stats"
-          >
-            🏆 Trophies
-          </button>
 
           {quicksave && (
             <button className="btn primary" onClick={onResumeQuicksave}>
-              ▶ Continue (Turn {quicksave.game.turn})
+              ▶ {t('title.continue')} ({t('title.turn', { turn: quicksave.game.turn })})
             </button>
           )}
-          {act1Cleared && (
+
+          <div className="hub-popover-wrap" ref={hubMenuRef}>
             <button
-              className="btn gold"
-              onClick={() => setCouncilOpen(true)}
-              title="Choose between Vanguard (Push On) or Bulwark (Hold & Fortify)"
+              className={`btn ghost ${hubMenuOpen ? 'dev-active' : ''}`}
+              onClick={() => setHubMenuOpen((v) => !v)}
+              title={t('realm.hubTitle')}
             >
-              ⚖ Council
-              {progress.chosenBranch
-                ? `: ${progress.chosenBranch === 'vanguard' ? 'Vanguard' : 'Bulwark'}`
-                : ''}
+              🏰 {t('realm.hub')}
+              {unreadSupports > 0 && (
+                <span className="campfire-unread-pill">{unreadSupports}</span>
+              )}
+              {' ▾'}
             </button>
-          )}
-          <button
-            className="btn ghost"
-            onClick={onStartTutorial}
-            title={t('title.tutorial')}
-          >
-            🎓 {t('title.tutorial')}
-          </button>
+
+            {hubMenuOpen && (
+              <div className="hub-popover" role="menu" aria-label={t('realm.hubTitle')}>
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setHubMenuOpen(false);
+                    setCampfireOpen(true);
+                  }}
+                >
+                  🔥 {t('realm.campfire')}
+                  {unreadSupports > 0 && (
+                    <span className="campfire-unread-pill">{unreadSupports}</span>
+                  )}
+                </button>
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setHubMenuOpen(false);
+                    setTrophyOpen(true);
+                  }}
+                >
+                  🏆 {t('realm.trophies')}
+                </button>
+                {act1Cleared && (
+                  <button
+                    className="btn gold"
+                    onClick={() => {
+                      setHubMenuOpen(false);
+                      setCouncilOpen(true);
+                    }}
+                  >
+                    ⚖ {t('realm.council')}
+                    {progress.chosenBranch
+                      ? `: ${
+                          progress.chosenBranch === 'vanguard'
+                            ? t('realm.vanguard')
+                            : t('realm.bulwark')
+                        }`
+                      : ''}
+                  </button>
+                )}
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setHubMenuOpen(false);
+                    onStartTutorial();
+                  }}
+                >
+                  🎓 {t('title.tutorial')}
+                </button>
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setHubMenuOpen(false);
+                    onOpenPuzzles();
+                  }}
+                >
+                  🧩 {t('realm.warAcademy')} ({(progress.solvedPuzzles ?? []).length}/6)
+                </button>
+              </div>
+            )}
+          </div>
+
           <button className="btn gold" onClick={onOpenWarRoom}>
             ⚔ {t('realm.warRoom')}
-          </button>
-          <button
-            className="btn ghost"
-            onClick={onOpenPuzzles}
-            title={t('puzzles.title')}
-          >
-            🧩 {t('realm.warAcademy')} ({(progress.solvedPuzzles ?? []).length}/6)
           </button>
           <button className="btn ghost" onClick={onOpenCodex} title={t('codex.title')}>
             📖 {t('realm.codex')}
           </button>
-          <LanguageSwitcher compact />
           <button
             className="btn ghost"
-            onClick={onToggleBgm}
-            title={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
-            aria-label={bgmOn ? t('title.muteMusic') : t('title.enableMusic')}
+            onClick={() => setSettingsOpen(true)}
+            title={t('settings.title')}
+            aria-label={t('settings.title')}
           >
-            {bgmOn ? '🔊' : '🔇'}
+            ⚙
           </button>
           {onReturnToTitle && (
             <button
@@ -563,7 +606,7 @@ export function RealmMapScreen({
               onClick={onReturnToTitle}
               title={t('realm.backToTitle')}
             >
-              ⌂ {t('realm.backToTitle')}
+              ⌂ <span className="desktop-only">{t('realm.backToTitle')}</span>
             </button>
           )}
           {(devMode || unlockAll) && (
@@ -729,8 +772,8 @@ export function RealmMapScreen({
             <div className="realm-map-vignette world" aria-hidden="true" />
 
             <div className="world-atlas-banner">
-              <h2>Continent of Solaria &amp; The Iron Crown</h2>
-              <p>Select a theater region to zoom into its campaign battles</p>
+              <h2>{t('world.bannerTitle')}</h2>
+              <p>{t('world.bannerSubtitle')}</p>
             </div>
 
             {visibleChapters.map((ch) => {
@@ -758,6 +801,19 @@ export function RealmMapScreen({
               ).length;
               const isComplete = clearedInRegion === ch.missions.length;
               const isRevealing = revealingChapterId === ch.id;
+              const localizedActLabel =
+                ch.id === 'act1'
+                  ? t('realm.act1Tab')
+                  : ch.id === 'act2_vanguard'
+                    ? `${t('realm.act2Tab')} • ${t('realm.vanguard')}`
+                    : ch.id === 'act3_vanguard'
+                      ? `${t('realm.act3Tab')} • ${t('realm.vanguard')}`
+                      : ch.id === 'act2_bulwark'
+                        ? `${t('realm.act2Tab')} • ${t('realm.bulwark')}`
+                        : ch.id === 'act3_bulwark'
+                          ? `${t('realm.act3Tab')} • ${t('realm.bulwark')}`
+                          : t('realm.epilogueTab');
+              const localizedRegionName = t(`world.region.${ch.id}` as const);
 
               return (
                 <button
@@ -767,21 +823,23 @@ export function RealmMapScreen({
                   } ${isRevealing ? 'chapter-fade-reveal' : ''} ${ch.branch}`}
                   style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
                   onClick={() => enterTheater(ch.id)}
-                  title={`Enter ${ch.label}`}
+                  title={localizedRegionName}
                 >
                   {isRevealing && (
-                    <span className="chapter-unlock-ribbon">✦ New Theater Unlocked</span>
+                    <span className="chapter-unlock-ribbon">✦ {t('world.newTheater')}</span>
                   )}
                   <span className="region-pin-crest">
                     {ch.id === 'epilogue' ? '👑' : isComplete ? '★' : '⚔'}
                   </span>
                   <span className="region-pin-body">
-                    <span className="region-pin-act">{ch.shortLabel}</span>
-                    <strong className="region-pin-name">{pos.regionTitle}</strong>
+                    <span className="region-pin-act">{localizedActLabel}</span>
+                    <strong className="region-pin-name">{localizedRegionName}</strong>
                     <span className="region-pin-meta">
-                      {isComplete
-                        ? `✓ ${ch.missions.length} / ${ch.missions.length} Cleared`
-                        : `${clearedInRegion} / ${ch.missions.length} Cleared`}
+                      {isComplete ? '✓ ' : ''}
+                      {t('world.clearedCount', {
+                        cleared: clearedInRegion,
+                        total: ch.missions.length,
+                      })}
                     </span>
                   </span>
                 </button>
@@ -796,13 +854,25 @@ export function RealmMapScreen({
             <button
               className="chapter-tab world-back-tab"
               onClick={() => setViewMode('world')}
-              title="Zoom out to the Continental World Map"
+              title={t('realm.worldMap')}
             >
-              ← 🗺 World Map
+              ← 🗺 {t('realm.worldMap')}
             </button>
             {visibleChapters.map((ch) => {
               const isChosen =
                 ch.branch !== 'shared' && progress.chosenBranch === ch.branch;
+              const shortTabLabel =
+                ch.id === 'act1'
+                  ? t('realm.act1Tab')
+                  : ch.id === 'act2_vanguard'
+                    ? `${t('realm.act2Tab')} • ${t('realm.vanguard')}`
+                    : ch.id === 'act3_vanguard'
+                      ? `${t('realm.act3Tab')} • ${t('realm.vanguard')}`
+                      : ch.id === 'act2_bulwark'
+                        ? `${t('realm.act2Tab')} • ${t('realm.bulwark')}`
+                        : ch.id === 'act3_bulwark'
+                          ? `${t('realm.act3Tab')} • ${t('realm.bulwark')}`
+                          : t('realm.epilogueTab');
               return (
                 <button
                   key={ch.id}
@@ -815,7 +885,7 @@ export function RealmMapScreen({
                     setSelectedId(nextUnplayed.id);
                   }}
                 >
-                  {ch.shortLabel}
+                  {shortTabLabel}
                   {isChosen ? ' ★' : ''}
                 </button>
               );
@@ -828,9 +898,9 @@ export function RealmMapScreen({
               <button
                 className="chapter-tab replay-story-tab"
                 onClick={replayLatestTheaterInterlude}
-                title="Replay the latest March Interlude and trail reveal"
+                title={t('realm.replayStory')}
               >
-                📜 Story
+                📜 {t('realm.story')}
               </button>
             )}
           </div>
@@ -1288,6 +1358,14 @@ export function RealmMapScreen({
           devMode={devMode}
           onMarkRead={onMarkSupportRead}
           onClose={() => setCampfireOpen(false)}
+        />
+      )}
+
+      {settingsOpen && (
+        <SettingsModal
+          bgmOn={bgmOn}
+          onToggleBgm={onToggleBgm}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
 
