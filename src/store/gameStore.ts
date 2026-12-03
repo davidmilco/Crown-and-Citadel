@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createSpriteLabState } from '@/data/maps/spriteLabMap';
 import type { AiDifficulty } from '@/ai/profiles';
 import { requestAiAction } from '@/ai/workerClient';
 import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
@@ -188,6 +189,7 @@ interface GameStore {
   activeMissionId: string | null;
   activeTutorialId: string | null;
   activePuzzleId: string | null;
+  spriteLabMode: boolean;
   tutorialStepIndex: number;
   firedTriggerIds: string[];
   missionStats: MissionStats;
@@ -251,6 +253,7 @@ interface GameStore {
   ) => void;
   startTutorial: (lessonId: string) => void;
   startPuzzle: (puzzleId: string) => void;
+  startSpriteLab: () => void;
   enterRealmMap: () => void;
   returnToRealmMap: () => void;
   dismissDialogue: () => void;
@@ -1221,6 +1224,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     activeMissionId: null,
     activeTutorialId: null,
     activePuzzleId: null,
+    spriteLabMode: false,
     tutorialStepIndex: 0,
     firedTriggerIds: [],
     missionStats: { enemiesDefeated: 0, alliesLost: 0 },
@@ -1457,6 +1461,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         realmReturnTarget,
         activeTutorialId: null,
         activePuzzleId: null,
+        spriteLabMode: false,
         tutorialStepIndex: 0,
         selectedUnitId: null,
         inspectedEnemyId: null,
@@ -1501,6 +1506,42 @@ export const useGameStore = create<GameStore>((set, get) => {
         activeMoveAnim: null,
         undoSnapshot: null,
         focusCoord: { x: Math.floor(nextGame.width / 2), y: Math.floor(nextGame.height / 2) },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    startSpriteLab: () => {
+      const nextGame = createSpriteLabState();
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: null,
+        activeTutorialId: null,
+        activePuzzleId: null,
+        spriteLabMode: true,
+        tutorialStepIndex: 0,
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [],
+        lastGrade: null,
+        mapId: 'border_keep',
+        solariaHeroId: 'wren',
+        ironholdHeroId: 'malakor',
+        cpuDifficulty: 'squire',
+        game: nextGame,
+        selectedUnitId: null,
+        inspectedEnemyId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        dismountingTandem: false,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        activeMoveAnim: null,
+        undoSnapshot: null,
+        focusCoord: { x: 8, y: 4 },
         focusSeq: s.focusSeq + 1,
       }));
     },

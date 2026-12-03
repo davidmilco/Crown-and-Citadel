@@ -58,6 +58,7 @@ import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
 import { PuzzleModal } from '@/ui/PuzzleModal';
 import { RealmMapScreen } from '@/ui/RealmMapScreen';
 import { RecruitModal } from '@/ui/RecruitModal';
+import { SpriteLabBar } from '@/ui/SpriteLabBar';
 import { TitleScreen } from '@/ui/TitleScreen';
 import { TutorialCoachBar } from '@/ui/TutorialCoachBar';
 import { VictoryRankModal } from '@/ui/VictoryRankModal';
@@ -132,6 +133,7 @@ export function App() {
     activeMissionId,
     activeTutorialId,
     activePuzzleId,
+    spriteLabMode,
     tutorialStepIndex,
     dialogueQueue,
     lastGrade,
@@ -179,6 +181,7 @@ export function App() {
     startMission,
     startTutorial,
     startPuzzle,
+    startSpriteLab,
     enterRealmMap,
     returnToRealmMap,
     returnToTitle,
@@ -499,6 +502,7 @@ export function App() {
           onStartTutorial={() => startTutorial('tut_1')}
           onOpenWarRoom={() => setWarRoomOpen(true)}
           onOpenCodex={() => setCodexOpen(true)}
+          onOpenSpriteLab={startSpriteLab}
         />
         {warRoomOpen && (
           <WarRoomModal
@@ -1338,6 +1342,27 @@ export function App() {
               </div>
             );
           })()}
+
+          {spriteLabMode && (
+            <SpriteLabBar
+              onSetZoom={(z) => {
+                const c = canvasRef.current;
+                const w = c ? c.clientWidth : 800;
+                const h = c ? c.clientHeight : 540;
+                cameraRef.current = zoomCameraAtPoint(
+                  cameraRef.current,
+                  z,
+                  w / 2,
+                  h / 2,
+                  game.width,
+                  game.height,
+                  w,
+                  h
+                );
+              }}
+              onExit={returnToTitle}
+            />
+          )}
 
           {activeMission?.masteryCoachTip && dialogueQueue.length === 0 && !game.winner && (
             <div className="puzzle-coach-bar">

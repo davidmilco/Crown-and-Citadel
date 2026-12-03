@@ -32,6 +32,21 @@ import {
   updateAndRenderParticles,
   updateAndRenderWeatherOverlay,
 } from '@/renderer/particles';
+import {
+  applyCelBandLightingPass,
+  applyDirectionalShadingPass,
+  applyPixelSnapQuantize,
+  applySpecularSweepPass,
+  applyTerrainBouncePass,
+  drawBaseAtmosphereFx,
+  drawFactionPennant,
+  drawHeroicBacklight,
+  drawHeroRegaliaAccents,
+  drawHeroRegaliaBehind,
+  drawPolishedContactShadow,
+  drawRefinedHeroRing,
+  getSpritePolishConfig,
+} from '@/renderer/spritePolish';
 import type { CombatClash, FloatingFx } from '@/store/gameStore';
 
 export const TILE_SIZE = 48;
@@ -46,10 +61,12 @@ interface SpriteScratch {
 
 let cachedSpriteScratch: SpriteScratch | null = null;
 
-function getSpriteScratch(): SpriteScratch | null {
+function getSpriteScratch(desiredScale = 2): SpriteScratch | null {
   if (typeof document === 'undefined') return null;
-  if (cachedSpriteScratch) return cachedSpriteScratch;
-  const scale = 2; // 2x supersampled HD-2D smooth unit rendering
+  if (cachedSpriteScratch && cachedSpriteScratch.scale === desiredScale) {
+    return cachedSpriteScratch;
+  }
+  const scale = desiredScale;
   const padSize = (TILE_SIZE + 4) * scale;
   const rawCanvas = document.createElement('canvas');
   rawCanvas.width = padSize;
@@ -1969,13 +1986,25 @@ function drawUnit(
     unit.type === 'wind_drakes' ||
     unit.type === 'dragon' ||
     unit.type === 'hero_gryphon';
+  const polish = getSpritePolishConfig();
+  const steppedTick = Math.floor(timeMs / 280 + unit.x * 0.7 + unit.y * 0.5) % 4;
   const bob = unit.acted
     ? 0
-    : isNaval
-      ? Math.round(Math.sin(timeMs / 360 + unit.x * 1.1) * 1.5)
-      : isAir
-        ? Math.round(Math.sin(timeMs / 210 + unit.x * 0.9) * 2.2)
-        : Math.round(Math.sin(timeMs / 260 + unit.x + unit.y * 0.5) * 1.5);
+    : polish.steppedIdle
+      ? isAir
+        ? [0, -2, -3, -1][steppedTick]
+        : isNaval
+          ? steppedTick % 2 === 0
+            ? 0
+            : 1
+          : steppedTick % 2 === 0
+            ? 0
+            : -1
+      : isNaval
+        ? Math.round(Math.sin(timeMs / 360 + unit.x * 1.1) * 1.5)
+        : isAir
+          ? Math.round(Math.sin(timeMs / 210 + unit.x * 0.9) * 2.2)
+          : Math.round(Math.sin(timeMs / 260 + unit.x + unit.y * 0.5) * 1.5);
   const stride =
     unit.acted || hideBadges
       ? 0
@@ -1998,18 +2027,42 @@ function drawUnit(
     ctx.restore();
   }
 
-  // Grounded 2-layer elliptical shadow (scales dynamically with airborne wingbeat bob)
+  // Grounded 2-layer elliptical shadow (R1-3 terrain tint + R2-6 airborne elevation offset)
   const shadowScale = isAir ? 1 - bob * 0.045 : 1;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
-  ctx.beginPath();
-  ctx.ellipse(px + 24, py + 40.5, 16 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(px + 24, py + 40, 11.5 * shadowScale, 4 * shadowScale, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (polish.contactShadows) {
+    const tileTerrain = game?.tiles[unit.y]?.[unit.x]?.terrain;
+    drawPolishedContactShadow(
+      ctx,
+      px,
+      py,
+      shadowScale,
+      isAir,
+      isNaval,
+      tileTerrain,
+      polish.heroicElevation
+    );
+  } else {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(px + 24, py + 40.5, 16 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(px + 24, py + 40, 11.5 * shadowScale, 4 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // R2-3: Subtle base atmosphere micro-FX (dust motes, sea foam, wind wisps, arcane ground sparkles)
+  if (polish.baseAtmosphere && !hideBadges) {
+    drawBaseAtmosphereFx(ctx, unit, px, py, timeMs, isAir, isNaval);
+  }
 
   const cy = py + bob;
+
+  // R2-6: Subtle Heroic Backlight Rim-Glow behind Heroes (distinct from full Hero Power blaze)
+  if (polish.heroicElevation && unit.heroId && !hideBadges) {
+    drawHeroicBacklight(ctx, unit, px, cy, timeMs);
+  }
 
   // Hero golden ring under feet (+ blazing elemental flame aura when Hero Power is active!)
   const heroPowerBlazing = Boolean(
@@ -2020,11 +2073,15 @@ function drawUnit(
   );
 
   if (unit.heroId) {
-    ctx.strokeStyle = heroPowerBlazing ? '#ffffff' : heroValorReady ? '#fde047' : '#facc15';
-    ctx.lineWidth = heroPowerBlazing ? 3 : 2;
-    ctx.beginPath();
-    ctx.ellipse(px + 24, py + 40, heroPowerBlazing ? 19 : 17, heroPowerBlazing ? 8 : 7, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    if (polish.refinedHeroRing) {
+      drawRefinedHeroRing(ctx, unit, px, py, heroPowerBlazing, heroValorReady, timeMs);
+    } else {
+      ctx.strokeStyle = heroPowerBlazing ? '#ffffff' : heroValorReady ? '#fde047' : '#facc15';
+      ctx.lineWidth = heroPowerBlazing ? 3 : 2;
+      ctx.beginPath();
+      ctx.ellipse(px + 24, py + 40, heroPowerBlazing ? 19 : 17, heroPowerBlazing ? 8 : 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     if (heroPowerBlazing && !hideBadges) {
       // Flickering elemental fire aura rising behind the Hero silhouette
@@ -2070,8 +2127,10 @@ function drawUnit(
     }
   }
 
-  // Draw unit silhouettes into 2x supersampled HD-2D scratch buffer for smooth anti-aliased edges
-  const scratch = getSpriteScratch();
+  // Draw unit silhouettes into 2x / 3x / R3-6: 4x supersampled HD-2D scratch buffer
+  const scratchScale =
+    polish.supersample4x && !hideBadges ? 4 : polish.supersample3x && !hideBadges ? 3 : 2;
+  const scratch = getSpriteScratch(scratchScale);
   const pad = 2;
   if (scratch) {
     const padSize = (TILE_SIZE + pad * 2) * scratch.scale;
@@ -3898,9 +3957,37 @@ function drawUnit(
     scratch.rawCtx.restore();
     ctx = outCtx;
 
-    // Build smooth anti-aliased ink contour (instead of harsh stair-stepped 1px pixel edges)
     const dstSize = TILE_SIZE + pad * 2;
     const bufSize = dstSize * scratch.scale;
+
+    // R1-2: Optional soft directional shading
+    if (polish.directionalShading) {
+      applyDirectionalShadingPass(scratch.rawCtx, bufSize, unit.owner === 'solaria');
+    }
+
+    // R2-1: Crisp 2-Tone Cel-Band Lighting (sharp sunlit upper band + lower-third AO depth)
+    if (polish.celBandLighting) {
+      applyCelBandLightingPass(scratch.rawCtx, bufSize, unit.owner === 'solaria');
+    }
+
+    // R2-4: Periodic diagonal steel specular sweep & breathing arcane shimmer
+    if (polish.specularSweep && !hideBadges) {
+      applySpecularSweepPass(scratch.rawCtx, bufSize, unit, timeMs);
+    }
+
+    // R3-3: Subtle terrain bounce-light on lower 15% of sprite
+    if (polish.terrainBounce) {
+      const tileTerrain = game?.tiles[unit.y]?.[unit.x]?.terrain;
+      applyTerrainBouncePass(scratch.rawCtx, bufSize, tileTerrain);
+    }
+
+    // Pass 6: Crisp Pixel-Snap Hybrid (active on map if pixelSnap=true, or in close-up cutscenes/icons via cutscenePixelSnap)
+    const usePixelSnap = polish.pixelSnap || (hideBadges && polish.cutscenePixelSnap);
+    if (usePixelSnap) {
+      applyPixelSnapQuantize(scratch.rawCtx, bufSize);
+    }
+
+    // Build silhouette ink contour (Pass 1 upgrades to richer faction Sel-Out ink)
     const tctx = scratch.tintCtx;
     tctx.globalCompositeOperation = 'source-over';
     tctx.clearRect(0, 0, bufSize, bufSize);
@@ -3911,31 +3998,98 @@ function drawUnit(
         ? unit.owner === 'solaria'
           ? '#fef08a'
           : '#f87171'
-        : unit.owner === 'solaria'
-          ? '#0b1224'
-          : '#1e0a0f';
+        : polish.selOutRim
+          ? unit.owner === 'solaria'
+            ? '#0c1b44'
+            : '#2d0a12'
+          : unit.owner === 'solaria'
+            ? '#0b1224'
+            : '#1e0a0f';
     tctx.fillRect(0, 0, bufSize, bufSize);
     tctx.globalCompositeOperation = 'source-over';
 
-    const dx = px - pad;
-    const dy = cy - pad;
+    const dx = usePixelSnap ? Math.round(px - pad) : px - pad;
+    const dy = usePixelSnap ? Math.round(cy - pad) : cy - pad;
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = !usePixelSnap;
+    if (!usePixelSnap) {
+      ctx.imageSmoothingQuality = 'high';
+    }
     if (heroPowerBlazing && !hideBadges) {
       ctx.shadowColor = unit.owner === 'solaria' ? '#fde047' : '#ef4444';
       ctx.shadowBlur = 10;
     }
-    // Soft anti-aliased silhouette contour (0.75px offset at 70% ink opacity)
+
+    // Stepped breathing squash on land units when Pass 5 is active
+    const breathSquash =
+      polish.steppedIdle && !unit.acted && !isAir && !isNaval && steppedTick === 2;
+    if (breathSquash) {
+      const footY = dy + dstSize - 6;
+      ctx.translate(0, footY);
+      ctx.scale(1, 0.965);
+      ctx.translate(0, -footY);
+    }
+
     const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * (heroPowerBlazing ? 0.92 : 0.68);
-    ctx.drawImage(scratch.tintCanvas, dx - 0.75, dy, dstSize, dstSize);
-    ctx.drawImage(scratch.tintCanvas, dx + 0.75, dy, dstSize, dstSize);
-    ctx.drawImage(scratch.tintCanvas, dx, dy - 0.75, dstSize, dstSize);
-    ctx.drawImage(scratch.tintCanvas, dx, dy + 0.75, dstSize, dstSize);
+    // R1-4 (Back Layer): Draw back-orbit Hero regalia (e.g. Mona's rear arcane mote) BEFORE the sprite!
+    if (polish.heroRegalia) {
+      drawHeroRegaliaBehind(ctx, unit, px, cy, timeMs);
+    }
+    if (polish.selOutRim) {
+      // Pass 1: Crisp 8-direction faction-tinted Sel-Out contour + sunlit upper-left rim-light
+      const o = usePixelSnap ? 1 : 0.95;
+      ctx.globalAlpha = prevAlpha * (heroPowerBlazing ? 0.96 : 0.92);
+      ctx.drawImage(scratch.tintCanvas, dx - o, dy, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx + o, dy, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx, dy - o, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx, dy + o, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx - o * 0.7, dy - o * 0.7, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx + o * 0.7, dy - o * 0.7, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx - o * 0.7, dy + o * 0.7, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx + o * 0.7, dy + o * 0.7, dstSize, dstSize);
+
+      // Crisp 1px top-left warm sunlit rim highlight
+      tctx.globalCompositeOperation = 'source-in';
+      tctx.fillStyle = unit.owner === 'solaria' ? '#fef9c3' : '#fed7aa';
+      tctx.fillRect(0, 0, bufSize, bufSize);
+      tctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = prevAlpha * 0.36;
+      ctx.drawImage(scratch.tintCanvas, dx - 0.65, dy - 0.65, dstSize, dstSize);
+    } else {
+      // Baseline v7.5 soft anti-aliased silhouette contour (0.75px offset at 68% ink opacity)
+      ctx.globalAlpha = prevAlpha * (heroPowerBlazing ? 0.92 : 0.68);
+      ctx.drawImage(scratch.tintCanvas, dx - 0.75, dy, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx + 0.75, dy, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx, dy - 0.75, dstSize, dstSize);
+      ctx.drawImage(scratch.tintCanvas, dx, dy + 0.75, dstSize, dstSize);
+    }
+
     ctx.globalAlpha = prevAlpha;
-    // Smooth 2x supersampled unit sprite on top
-    ctx.drawImage(scratch.rawCanvas, dx, dy, dstSize, dstSize);
+    // R3-2: Chiseled inner bevel contour (0.5px sunlit top-left rim + 0.5px lower-right edge tuck)
+    if (polish.chiseledBevel) {
+      ctx.globalAlpha = prevAlpha * 0.28;
+      ctx.drawImage(scratch.tintCanvas, dx + 0.5, dy + 0.5, dstSize, dstSize);
+      ctx.globalAlpha = prevAlpha;
+    }
+    // Composite unit sprite on top (with optional R3-1 subtle faction contrast & saturation pop)
+    if (polish.colorGradePop) {
+      ctx.save();
+      ctx.filter = 'contrast(1.07) saturate(1.13)';
+      ctx.drawImage(scratch.rawCanvas, dx, dy, dstSize, dstSize);
+      ctx.restore();
+    } else {
+      ctx.drawImage(scratch.rawCanvas, dx, dy, dstSize, dstSize);
+    }
+
+    // R2-2: Fluttering Faction Pennants & War-Banners (drawn behind/beside sprite crest)
+    if (polish.factionPennants && !hideBadges) {
+      drawFactionPennant(ctx, unit, px, cy, timeMs);
+    }
+
+    // R1-4: Signature Hero Regalia & Class Accents
+    if (polish.heroRegalia) {
+      drawHeroRegaliaAccents(ctx, unit, px, cy, timeMs);
+    }
     ctx.restore();
   } else {
     ctx.restore();
@@ -4020,10 +4174,21 @@ function drawUnit(
       ctx.fillText(`+${unit.cargo.length}`, px + 10, py + TILE_SIZE - 5);
     }
 
-    // Displayed HP badge (bottom-right)
+    // Displayed HP badge (bottom-right; R3-5 upgrades to a crisp beveled micro-plaque)
     const hpDisp = displayedHp(unit.hp);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(px + TILE_SIZE - 18, py + TILE_SIZE - 15, 16, 13);
+    if (polish.beveledBadges) {
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+      ctx.fillRect(px + TILE_SIZE - 17, py + TILE_SIZE - 14, 16, 13);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px + TILE_SIZE - 18, py + TILE_SIZE - 15, 16, 13);
+      ctx.strokeStyle =
+        hpDisp <= 3 ? '#f87171' : hpDisp <= 6 ? '#facc15' : 'rgba(203, 213, 225, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + TILE_SIZE - 17.5, py + TILE_SIZE - 14.5, 15, 12);
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px + TILE_SIZE - 18, py + TILE_SIZE - 15, 16, 13);
+    }
     ctx.fillStyle = hpDisp <= 3 ? '#f87171' : hpDisp <= 6 ? '#facc15' : '#f8fafc';
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'center';

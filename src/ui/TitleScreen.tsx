@@ -22,6 +22,7 @@ interface TitleScreenProps {
   onStartTutorial: () => void;
   onOpenWarRoom: () => void;
   onOpenCodex: () => void;
+  onOpenSpriteLab: () => void;
 }
 
 /** Illustrated 16-bit fantasy key art + subtle drifting golden sun-motes */
@@ -115,9 +116,22 @@ export function TitleScreen({
   onStartTutorial,
   onOpenWarRoom,
   onOpenCodex,
+  onOpenSpriteLab,
 }: TitleScreenProps) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [devMode, setDevMode] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setDevMode((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const activeProfile =
     PLAYER_PROFILES.find((p) => p.id === activeProfileId) ?? PLAYER_PROFILES[0];
@@ -222,8 +236,17 @@ export function TitleScreen({
         </nav>
       </main>
 
-      {/* Bottom Corner Credits & Version Stamp */}
+      {/* Bottom Corner Credits, Dev Sprite Lab (Ctrl+Shift+D) & Version Stamp */}
       <div className="title-bottom-chrome">
+        {devMode && (
+          <button
+            className="title-credits-btn"
+            onClick={onOpenSpriteLab}
+            title="Open the interactive Sprite Polish Lab (Dev Mode)"
+          >
+            🎨 Sprite Lab
+          </button>
+        )}
         <button
           className="title-credits-btn"
           onClick={() => setCreditsOpen(true)}
@@ -231,7 +254,7 @@ export function TitleScreen({
         >
           📜 Credits
         </button>
-        <span className="title-version-stamp">v7.5</span>
+        <span className="title-version-stamp">v7.6</span>
       </div>
 
       {creditsOpen && (

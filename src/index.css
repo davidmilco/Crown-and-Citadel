@@ -5395,3 +5395,73 @@ body {
   color: #f0abfc;
   text-shadow: 0 2px 0 #4a044e, 0 0 10px rgba(192, 38, 211, 0.95);
 }
+
+/* Patch 7.6: Interactive Sprite Polish Lab Controls */
+.sprite-lab-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.92));
+  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.5);
+}
+
+.sprite-lab-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sprite-lab-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sprite-lab-zooms {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sprite-lab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sprite-lab-passes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.sprite-lab-toggles {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #e2e8f0;
+}
+
+.sprite-lab-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sprite-lab-check input {
+  accent-color: #facc15;
+}

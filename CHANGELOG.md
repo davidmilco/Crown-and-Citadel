@@ -1,5 +1,10 @@
 # Changelog — Crown & Citadel
 
+## v7.6.0 — HD-2D Sprite Craft & Interactive Sprite Lab
+- **Finalized HD-2D Sprite Polish (3-Round Iterative Craft):** Upgraded all 8 Heroes and 16 Army Units with 8-direction faction-tinted Sel-Out ink contours + sunlit upper-left rim-light, terrain-tinted 2-ring grounded contact shadows, signature animated Hero regalia (sunburst crest, sky-wind ribbons, orbiting arcane motes, twin lance pennants, boss embers), rich faction contrast & saturation color pop, and `3×` supersampled top-down HD-2D rendering.
+- **Cutscene-Only Pixel-Snap:** Split-screen Combat Cutscenes and Recruit icons render with crisp quantized pixel-snap edges while preserving smooth `3×` HD-2D curves on the top-down battlefield.
+- **Interactive Sprite Polish Lab (Dev Mode `Ctrl+Shift+D`):** Added a standalone `16×10` all-units & all-heroes showcase map with live `[ / ]` pass switching, individual layer toggles, and zoom presets tucked cleanly behind `Ctrl+Shift+D` on the Title Screen.
+
 ## v7.5.0 — Secret Missions, Sister Masteries & Auto-Respawn
 - **7.5.1 Automatic 1-Turn Hero Respawn:** Fallen Heroes now sit out 1 full turn and automatically respawn at full HP at the start of their following turn on their Citadel (or nearest open passable tile within radius 3) for 0 Gold, ready to act immediately; removed manual Re-Summon Hero HUD clutter.
 - **7.5.2 Secret Mission & Sister Mastery Framework:** Persisted `unlockedSecrets` & `unlockedMasteries` in IndexedDB (active forward *and* retroactively on older missions), shimmering golden `✦` battlefield Clue Markers, pulsing golden `?`/`★` Secret Theater nodes, and in-battle Mastery Coach Banners.
