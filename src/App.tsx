@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AI_PROFILES } from '@/ai/profiles';
 import {
+  computeSageAdvice,
+  isSageModeEligible,
+  type SageRecommendation,
+} from '@/ai/sageAdvisor';
+import {
   BATTLE_TRACKS,
   getBgmVolume,
   getDefaultBattleTrackForMap,
@@ -52,6 +57,7 @@ import { minimapPointToTile, renderMinimap } from '@/renderer/minimap';
 import { renderBattleCanvas } from '@/renderer/pixelRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { CodexModal } from '@/ui/CodexModal';
+import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
@@ -61,6 +67,7 @@ import {
   getLocalizedMission,
   getLocalizedPuzzle,
   getLocalizedTerrainName,
+  getLocalizedUnitName,
   useI18n,
 } from '@/i18n';
 import { RecruitModal } from '@/ui/RecruitModal';
@@ -127,6 +134,11 @@ export function App() {
   const { lang, t } = useI18n();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sageAdvice, setSageAdvice] = useState<SageRecommendation | null>(null);
+  const sageAdviceRef = useRef<SageRecommendation | null>(null);
+  useEffect(() => {
+    sageAdviceRef.current = sageAdvice;
+  }, [sageAdvice]);
   const [confirmEndTurnOpen, setConfirmEndTurnOpen] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -230,6 +242,11 @@ export function App() {
   useEffect(() => {
     void hydratePersistence();
   }, [hydratePersistence]);
+
+  // Auto-clear Sage recommendation once the player executes a move or turn changes
+  useEffect(() => {
+    setSageAdvice(null);
+  }, [game.log.length, game.turn, game.activeRealm, activeMissionId]);
 
   // Unlock WebAudio BGM on first user gesture
   useEffect(() => {
@@ -417,6 +434,14 @@ export function App() {
               const s = l?.steps[store.tutorialStepIndex];
               return s?.action.type === 'click_tile' ? s.action.coord : null;
             })(),
+            sageHighlight: sageAdviceRef.current
+              ? {
+                  fromTile: sageAdviceRef.current.fromTile,
+                  toTile: sageAdviceRef.current.toTile,
+                  targetTile: sageAdviceRef.current.targetTile,
+                  kind: sageAdviceRef.current.kind,
+                }
+              : null,
             reachable: store.reachable,
             pendingMoveTo: store.pendingMoveTo,
             unloadCargoId: store.unloadCargoId,
@@ -878,6 +903,72 @@ export function App() {
   const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
   const activeTutorial = activeTutorialId ? getTutorialLessonById(activeTutorialId) : undefined;
   const activeTutStep = activeTutorial?.steps[tutorialStepIndex];
+  const sageModeAvailable = isSageModeEligible(
+    activeMissionId,
+    cpuDifficulty,
+    Boolean(activeTutorial),
+    Boolean(activePuzzleId)
+  );
+
+  function focusSageTarget(advice: SageRecommendation) {
+    const focusCoord = advice.fromTile ?? advice.toTile ?? advice.targetTile;
+    if (!focusCoord) return;
+    const { w, h } = viewSizeRef.current;
+    cameraTargetRef.current = centerCameraOnTile(
+      cameraRef.current,
+      focusCoord,
+      game.width,
+      game.height,
+      w,
+      h
+    );
+  }
+
+  function askSageForAdvice() {
+    const advice = computeSageAdvice(game);
+    setSageAdvice(advice);
+    focusSageTarget(advice);
+  }
+
+  function formatSageMessage(advice: SageRecommendation): string {
+    const unitName = advice.unitType ? getLocalizedUnitName(advice.unitType, lang) : '';
+    const targetName = advice.targetUnitType
+      ? getLocalizedUnitName(advice.targetUnitType, lang)
+      : '';
+    const recruitName = advice.recruitUnitType
+      ? getLocalizedUnitName(advice.recruitUnitType, lang)
+      : '';
+    const terrainName = advice.terrain ? getLocalizedTerrainName(advice.terrain, lang) : '';
+
+    switch (advice.kind) {
+      case 'hero_power':
+        return t('sage.heroPower', { power: advice.heroPowerName ?? activeHeroDef.powerName });
+      case 'capture':
+        return t('sage.capture', { unit: unitName, terrain: terrainName });
+      case 'attack_ko':
+        return t('sage.attackKo', { unit: unitName, target: targetName });
+      case 'attack_crit':
+        return t('sage.attackCrit', {
+          unit: unitName,
+          target: targetName,
+          crit: advice.critLabel ?? '',
+        });
+      case 'attack':
+        return t('sage.attack', { unit: unitName, target: targetName });
+      case 'attack_gate':
+        return t('sage.attackGate', { unit: unitName });
+      case 'heal':
+        return t('sage.heal', { unit: unitName, target: targetName });
+      case 'recruit':
+        return t('sage.recruit', { terrain: terrainName, unit: recruitName });
+      case 'move_cover':
+        return t('sage.moveCover', { unit: unitName, terrain: terrainName });
+      case 'move_advance':
+        return t('sage.moveAdvance', { unit: unitName });
+      default:
+        return t('sage.endTurn');
+    }
+  }
 
   // Live economy & army summary for both realms
   let solIncome = 0;
@@ -1031,6 +1122,16 @@ export function App() {
         </div>
 
         <div className="top-actions">
+          {sageModeAvailable && activeIsHuman && !game.winner && (
+            <button
+              className={`btn gold sage-ask-btn ${sageAdvice ? 'active' : ''}`}
+              disabled={cpuBusy || dialogueQueue.length > 0}
+              onClick={askSageForAdvice}
+              title={t('sage.btnTitle')}
+            >
+              🧙 <span className="desktop-only">{t('sage.btnLabel')}</span>
+            </button>
+          )}
           {readyUnitCount > 0 && (
             <button
               className="btn ghost"
@@ -1382,6 +1483,35 @@ export function App() {
           )}
 
           <div className="canvas-hint">{t('battle.canvasHint')}</div>
+
+          {sageAdvice && dialogueQueue.length === 0 && !game.winner && (
+            <div className="sage-coach-card" role="status" aria-live="polite">
+              <CharacterPortrait
+                id="sage"
+                expression="smiling"
+                size={58}
+                className="sage-coach-portrait"
+                alt={t('sage.speaker')}
+              />
+              <div className="sage-coach-body">
+                <span className="sage-coach-kicker">🧙 {t('sage.speaker')}</span>
+                <p className="sage-coach-text">{formatSageMessage(sageAdvice)}</p>
+              </div>
+              <div className="sage-coach-actions">
+                {(sageAdvice.fromTile || sageAdvice.toTile || sageAdvice.targetTile) && (
+                  <button
+                    className="btn ghost"
+                    onClick={() => focusSageTarget(sageAdvice)}
+                  >
+                    👁 {t('sage.showMe')}
+                  </button>
+                )}
+                <button className="btn gold" onClick={() => setSageAdvice(null)}>
+                  {t('sage.gotIt')}
+                </button>
+              </div>
+            </div>
+          )}
 
           {turnBanner && dialogueQueue.length === 0 && !game.winner && (
             <div key={turnBanner.id} className={`turn-ribbon ${turnBanner.realm}`}>

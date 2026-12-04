@@ -109,7 +109,7 @@ function selectNextUnitToAct(
   return [...unacted].sort((a, b) => (UNIT_DEFS[b.type].cost || 0) - (UNIT_DEFS[a.type].cost || 0))[0];
 }
 
-function scoreUnitActions(
+export function scoreUnitActions(
   state: GameState,
   unit: Unit,
   profile: AiProfile,
@@ -258,6 +258,12 @@ function scoreUnitActions(
           ownCost * (preview.counterDamageExpected / 100) * 0.065) *
         profile.combatSkill;
 
+      const blocksOwnProduction =
+        destTile.owner === realm &&
+        Boolean(TERRAIN_DEFS[destTile.terrain].recruitsDomain) &&
+        unit.hp > 55;
+      const productionBlockPenalty = blocksOwnProduction ? 140 : 0;
+
       const score =
         tradeValue +
         killBonus * profile.combatSkill +
@@ -267,7 +273,8 @@ function scoreUnitActions(
         interruptBonus +
         auraBonusHere +
         TERRAIN_DEFS[destTile.terrain].defenseStars * 12 -
-        threatPenalty * 0.6 +
+        threatPenalty * 0.6 -
+        productionBlockPenalty +
         jitter();
 
       if (score > bestScore) {
@@ -314,6 +321,12 @@ function scoreUnitActions(
       nearestDist = manhattan(dest, influence.enemyCitadel);
     }
 
+    const blocksOwnProduction =
+      destTile.owner === realm &&
+      Boolean(TERRAIN_DEFS[destTile.terrain].recruitsDomain) &&
+      unit.hp > 55;
+    const productionBlockPenalty = blocksOwnProduction ? 160 : 0;
+
     const supplyBonus = destTile.supplyGold && destTile.supplyGold > 0 ? 420 : 0;
     const posScore =
       110 +
@@ -322,7 +335,8 @@ function scoreUnitActions(
       TERRAIN_DEFS[destTile.terrain].defenseStars * 7 +
       auraBonusHere +
       healBonusHere -
-      threatPenalty +
+      threatPenalty -
+      productionBlockPenalty +
       jitter();
 
     if (posScore > bestScore) {

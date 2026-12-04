@@ -294,6 +294,35 @@ export const EN_UI = {
   'world.region.act2_vanguard': 'Shattered Archipelago',
   'world.region.act3_vanguard': 'Obsidian Frontier',
   'world.region.epilogue': 'After the Crown',
+
+  // Sage Mode — Elder Aldric Royal Advisor (7.8.5)
+  'sage.btnLabel': 'Ask Sage',
+  'sage.btnTitle': 'Ask Elder Aldric for a tactical recommendation on the current board',
+  'sage.speaker': 'Elder Aldric, Royal Sage',
+  'sage.showMe': 'Show Me',
+  'sage.gotIt': 'Got It!',
+  'sage.heroPower':
+    'Your Hero Power ({power}) is full! Tap ★ {power} at the top to rally your army!',
+  'sage.capture':
+    'Select your {unit}, move to the glowing tile, and tap ⚑ Capture to claim this {terrain}!',
+  'sage.attackKo':
+    'Move your {unit} to the glowing tile and attack the enemy {target} — one strike will knock it out!',
+  'sage.attackCrit':
+    'Move your {unit} here to trigger ⚡ {crit} against the enemy {target}!',
+  'sage.attack':
+    'Move your {unit} to the glowing tile and strike the enemy {target} while you have the upper hand.',
+  'sage.attackGate':
+    'Move your {unit} up to the Castle Gate and smash it open!',
+  'sage.heal':
+    'Move your {unit} next to your wounded {target} and tap ✦ Heal to patch them up!',
+  'sage.recruit':
+    'Tap your glowing {terrain} and recruit {unit} to strengthen your army.',
+  'sage.moveCover':
+    'Move your {unit} onto the {terrain} — the defense stars will keep them safe!',
+  'sage.moveAdvance':
+    'March your {unit} to the glowing tile so they are ready to strike next turn.',
+  'sage.endTurn':
+    'Your army is in great shape! Tap End Turn to see what Ironhold does next.',
 } as const;
 
 export type UiKey = keyof typeof EN_UI;

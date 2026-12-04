@@ -296,4 +296,33 @@ export const ES_UI: Record<UiKey, string> = {
   'world.region.act2_vanguard': 'Archipiélago Quebrado',
   'world.region.act3_vanguard': 'Frontera Obsidiana',
   'world.region.epilogue': 'Tras la Corona',
+
+  // Sage Mode — Elder Aldric Royal Advisor (7.8.5)
+  'sage.btnLabel': 'Sabio',
+  'sage.btnTitle': 'Pedir al Sabio Aldric una recomendación táctica en el tablero actual',
+  'sage.speaker': 'Sabio Aldric, Consejero Real',
+  'sage.showMe': 'Muéstrame',
+  'sage.gotIt': '¡Entendido!',
+  'sage.heroPower':
+    '¡Tu Poder de Héroe ({power}) está lleno! Pulsa ★ {power} arriba para impulsar a tu ejército.',
+  'sage.capture':
+    'Selecciona tu {unit}, muévete a la casilla dorada y pulsa ⚑ Capturar para tomar esta {terrain}.',
+  'sage.attackKo':
+    'Mueve tu {unit} a la casilla dorada y ataca a {target} enemigo: ¡un golpe lo derrotará!',
+  'sage.attackCrit':
+    'Mueve tu {unit} aquí para activar ⚡ {crit} contra {target} enemigo.',
+  'sage.attack':
+    'Mueve tu {unit} a la casilla dorada y ataca a {target} enemigo mientras tienes ventaja.',
+  'sage.attackGate':
+    '¡Acerca tu {unit} a la Puerta del Castillo y destrózala para abrir paso!',
+  'sage.heal':
+    'Mueve tu {unit} junto a tu {target} herido y pulsa ✦ Curar para recuperarlo.',
+  'sage.recruit':
+    'Toca tu {terrain} iluminado y recluta {unit} para reforzar tus filas.',
+  'sage.moveCover':
+    'Mueve tu {unit} hacia {terrain}: ¡las estrellas de defensa lo protegerán!',
+  'sage.moveAdvance':
+    'Avanza con tu {unit} hasta la casilla dorada para prepararte para el próximo turno.',
+  'sage.endTurn':
+    '¡Tu ejército está listo! Pulsa Fin de Turno para ver qué hace Ironhold.',
 };

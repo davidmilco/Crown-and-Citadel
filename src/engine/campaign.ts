@@ -12,7 +12,7 @@ import type {
 import type { AiDifficulty } from '@/ai/profiles';
 import type { MapId } from '@/data/maps';
 
-export type PortraitId = HeroId | 'scout';
+export type PortraitId = HeroId | 'scout' | 'sage';
 export type PortraitExpression =
   | 'neutral'
   | 'determined'

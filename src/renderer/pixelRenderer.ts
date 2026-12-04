@@ -318,6 +318,12 @@ export interface RenderContextState {
   selectedUnitId: string | null;
   inspectedEnemyId?: string | null;
   tutorialTargetCoord?: Coord | null;
+  sageHighlight?: {
+    fromTile?: Coord;
+    toTile?: Coord;
+    targetTile?: Coord;
+    kind?: string;
+  } | null;
   reachable: ReachableMap | null;
   pendingMoveTo: Coord | null;
   unloadCargoId: string | null;
@@ -346,6 +352,7 @@ export function renderBattleCanvas(
     selectedUnitId,
     inspectedEnemyId = null,
     tutorialTargetCoord = null,
+    sageHighlight = null,
     reachable,
     pendingMoveTo,
     unloadCargoId,
@@ -895,6 +902,104 @@ export function renderBattleCanvas(
     ctx.lineTo(cx, arrowY);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  // 7c. Sage Mode Guided Spotlight + Animated March Arrow + Target Beacon (7.8.5)
+  if (sageHighlight) {
+    const pulse = 0.5 + Math.sin(timeMs / 180) * 0.4;
+    const bounce = Math.round(Math.sin(timeMs / 170) * 4);
+    ctx.save();
+
+    if (sageHighlight.fromTile) {
+      const fx = sageHighlight.fromTile.x * TILE_SIZE;
+      const fy = sageHighlight.fromTile.y * TILE_SIZE;
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.18 + pulse * 0.14})`;
+      ctx.fillRect(fx + 2, fy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(fx + 2, fy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+      // Bouncing golden chevron over the unit/building to tap first
+      const cx = fx + TILE_SIZE / 2;
+      const arrowY = fy - 7 + bounce;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(cx - 9, arrowY - 11);
+      ctx.lineTo(cx + 9, arrowY - 11);
+      ctx.lineTo(cx, arrowY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, arrowY - 9);
+      ctx.lineTo(cx + 7, arrowY - 9);
+      ctx.lineTo(cx, arrowY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (sageHighlight.toTile) {
+      const tx = sageHighlight.toTile.x * TILE_SIZE;
+      const ty = sageHighlight.toTile.y * TILE_SIZE;
+      const sameAsFrom =
+        sageHighlight.fromTile &&
+        sageHighlight.fromTile.x === sageHighlight.toTile.x &&
+        sageHighlight.fromTile.y === sageHighlight.toTile.y;
+
+      if (!sameAsFrom) {
+        ctx.fillStyle = `rgba(56, 189, 248, ${0.2 + pulse * 0.14})`;
+        ctx.fillRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+        if (sageHighlight.fromTile) {
+          const x1 = sageHighlight.fromTile.x * TILE_SIZE + TILE_SIZE / 2;
+          const y1 = sageHighlight.fromTile.y * TILE_SIZE + TILE_SIZE / 2;
+          const x2 = tx + TILE_SIZE / 2;
+          const y2 = ty + TILE_SIZE / 2;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 6]);
+          ctx.lineDashOffset = -(timeMs / 35);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Destination dot
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(x2, y2, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (sageHighlight.targetTile) {
+      const gx = sageHighlight.targetTile.x * TILE_SIZE;
+      const gy = sageHighlight.targetTile.y * TILE_SIZE;
+      const sameAsTo =
+        sageHighlight.toTile &&
+        sageHighlight.toTile.x === sageHighlight.targetTile.x &&
+        sageHighlight.toTile.y === sageHighlight.targetTile.y;
+      if (!sameAsTo) {
+        const isHeal = sageHighlight.kind === 'heal';
+        ctx.fillStyle = isHeal
+          ? `rgba(74, 222, 128, ${0.22 + pulse * 0.14})`
+          : `rgba(239, 68, 68, ${0.22 + pulse * 0.14})`;
+        ctx.fillRect(gx + 2, gy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.strokeStyle = isHeal ? '#4ade80' : '#f87171';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(gx + 2, gy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      }
+    }
+
     ctx.restore();
   }
 
