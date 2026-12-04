@@ -317,6 +317,14 @@ export const PT_UI: Record<UiKey, string> = {
     'Mova {unit} até o Portão do Castelo e derrube-o para abrir caminho!',
   'sage.heal':
     'Mova {unit} ao lado do seu {target} ferido e toque em ✦ Curar para restaurá-lo!',
+  'sage.loadTransport':
+    'Embarque {unit} no {target} para atravessar o mapa com rapidez!',
+  'sage.unloadTransport':
+    'Mova {unit} até aqui e desembarque {target} na casa iluminada para conquistar!',
+  'sage.mountTandem':
+    'Faça Mona cavalgar com {target}! Juntas elas formam uma Heroína Dupla de 200 PV com ataque duplo!',
+  'sage.retreatHeal':
+    'Seu {unit} está com pouca vida — recue para este {terrain} aliado para se curar!',
   'sage.recruit':
     'Toque no seu {terrain} iluminado e recrute {unit} para reforçar seu exército.',
   'sage.moveCover':

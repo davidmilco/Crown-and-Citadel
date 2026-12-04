@@ -317,6 +317,14 @@ export const ES_UI: Record<UiKey, string> = {
     '¡Acerca tu {unit} a la Puerta del Castillo y destrózala para abrir paso!',
   'sage.heal':
     'Mueve tu {unit} junto a tu {target} herido y pulsa ✦ Curar para recuperarlo.',
+  'sage.loadTransport':
+    'Embarca tu {unit} en el {target} para cruzar el mapa más rápido.',
+  'sage.unloadTransport':
+    'Mueve tu {unit} aquí y desembarca {target} en la casilla iluminada para capturar.',
+  'sage.mountTandem':
+    '¡Haz que Mona cabalgue con {target}! ¡Juntas forman un Héroe Tándem de 200 PV con doble ataque!',
+  'sage.retreatHeal':
+    'Tu {unit} tiene poca vida: retírate a esta {terrain} aliada para recuperarte.',
   'sage.recruit':
     'Toca tu {terrain} iluminado y recluta {unit} para reforzar tus filas.',
   'sage.moveCover':

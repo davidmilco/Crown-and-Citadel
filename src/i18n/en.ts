@@ -315,6 +315,14 @@ export const EN_UI = {
     'Move your {unit} up to the Castle Gate and smash it open!',
   'sage.heal':
     'Move your {unit} next to your wounded {target} and tap ✦ Heal to patch them up!',
+  'sage.loadTransport':
+    'Board your {unit} onto the {target} so you can ferry them across the map!',
+  'sage.unloadTransport':
+    'Move your {unit} here and unload {target} onto the glowing tile to seize territory!',
+  'sage.mountTandem':
+    'Have Mona ride with {target}! Together they form a 200 HP double-attacking Tandem Hero!',
+  'sage.retreatHeal':
+    'Your {unit} is low on HP — pull back onto this friendly {terrain} to recover safely!',
   'sage.recruit':
     'Tap your glowing {terrain} and recruit {unit} to strengthen your army.',
   'sage.moveCover':

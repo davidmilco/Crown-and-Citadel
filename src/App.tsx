@@ -925,7 +925,7 @@ export function App() {
   }
 
   function askSageForAdvice() {
-    const advice = computeSageAdvice(game);
+    const advice = computeSageAdvice(game, undefined, activeMission?.objective);
     setSageAdvice(advice);
     focusSageTarget(advice);
   }
@@ -959,6 +959,14 @@ export function App() {
         return t('sage.attackGate', { unit: unitName });
       case 'heal':
         return t('sage.heal', { unit: unitName, target: targetName });
+      case 'load_transport':
+        return t('sage.loadTransport', { unit: unitName, target: targetName });
+      case 'unload_transport':
+        return t('sage.unloadTransport', { unit: unitName, target: targetName });
+      case 'mount_tandem':
+        return t('sage.mountTandem', { target: advice.targetHeroName ?? targetName });
+      case 'retreat_heal':
+        return t('sage.retreatHeal', { unit: unitName, terrain: terrainName });
       case 'recruit':
         return t('sage.recruit', { terrain: terrainName, unit: recruitName });
       case 'move_cover':

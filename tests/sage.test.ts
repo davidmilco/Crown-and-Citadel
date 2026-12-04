@@ -3,16 +3,18 @@ import { computeSageAdvice, isSageModeEligible } from '@/ai/sageAdvisor';
 import { createBorderKeepState } from '@/data/maps/borderKeep';
 
 describe('Patch 7.8.5 — Sage Mode Advisor (Act I Squire)', () => {
-  it('enables Sage Mode only on Act I missions at Squire difficulty', () => {
+  it('enables Sage Mode across Acts I, II, and III on Squire difficulty only', () => {
     expect(isSageModeEligible('act1_m1', 'squire')).toBe(true);
     expect(isSageModeEligible('act1_m5', 'squire')).toBe(true);
     expect(isSageModeEligible('act1_secret', 'squire')).toBe(true);
+    expect(isSageModeEligible('act2a_m6', 'squire')).toBe(true);
+    expect(isSageModeEligible('act2b_m6', 'squire')).toBe(true);
+    expect(isSageModeEligible('act3a_m15', 'squire')).toBe(true);
+    expect(isSageModeEligible('act3b_m15', 'squire')).toBe(true);
 
-    // Disabled on higher difficulties or later Acts (until feedback)
+    // Disabled on higher difficulties, skirmishes, tutorials, or puzzles
     expect(isSageModeEligible('act1_m1', 'captain')).toBe(false);
-    expect(isSageModeEligible('act1_m1', 'grandmaster')).toBe(false);
-    expect(isSageModeEligible('act2a_m6', 'squire')).toBe(false);
-    expect(isSageModeEligible('act3b_m15', 'squire')).toBe(false);
+    expect(isSageModeEligible('act2a_m6', 'grandmaster')).toBe(false);
     expect(isSageModeEligible(null, 'squire')).toBe(false);
     expect(isSageModeEligible('act1_m1', 'squire', true, false)).toBe(false);
     expect(isSageModeEligible('act1_m1', 'squire', false, true)).toBe(false);
@@ -52,5 +54,37 @@ describe('Patch 7.8.5 — Sage Mode Advisor (Act I Squire)', () => {
     const advice = computeSageAdvice(exhausted);
     expect(advice.kind).toBe('end_turn');
     expect(advice.action.type).toBe('END_TURN');
+  });
+
+  it('recommends Mona Arcane Ride-Along (MOUNT_TANDEM) when unlocked and a Sister is in range', () => {
+    const base = createBorderKeepState();
+    const wren = base.units.find((u) => u.heroId === 'wren')!;
+    const withMona = {
+      ...base,
+      players: {
+        ...base.players,
+        solaria: {
+          ...base.players.solaria,
+          unlockedMasteries: ['mona_ride_along' as const],
+        },
+      },
+      units: [
+        ...base.units.map((u) => (u.owner === 'solaria' ? { ...u, acted: u.id !== wren.id } : u)),
+        {
+          id: 'sol_mona_test',
+          type: 'hero_stormmage' as const,
+          owner: 'solaria' as const,
+          heroId: 'mona' as const,
+          x: wren.x,
+          y: Math.max(0, wren.y - 1),
+          hp: 100,
+          acted: false,
+        },
+      ],
+    };
+    const advice = computeSageAdvice(withMona);
+    expect(advice.kind).toBe('mount_tandem');
+    expect(advice.action.type).toBe('MOUNT_TANDEM');
+    expect(advice.targetHeroName).toBe('Wren');
   });
 });
