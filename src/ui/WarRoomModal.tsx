@@ -9,6 +9,14 @@ import type {
   WeatherType,
 } from '@/engine/types';
 import { WEATHER_INFO } from '@/engine/visibility';
+import {
+  getLocalizedAiProfile,
+  getLocalizedDifficultyName,
+  getLocalizedHeroPower,
+  getLocalizedWeatherName,
+  getLocalizedWeatherSummary,
+  useI18n,
+} from '@/i18n';
 import { getBiomeForMap } from '@/renderer/biomes';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { MapPreviewCanvas } from '@/ui/MapPreviewCanvas';
@@ -43,6 +51,7 @@ export function WarRoomModal({
   onLaunch,
   onClose,
 }: WarRoomModalProps) {
+  const { lang, t } = useI18n();
   const [mapId, setMapId] = useState<MapId>(initialMapId);
   const [mapFilter, setMapFilter] = useState<MapFilter>('all');
   const [solHero, setSolHero] = useState<HeroId>(initialSolariaHero);
@@ -79,18 +88,16 @@ export function WarRoomModal({
       <div className="war-room-modal" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
           <div>
-            <h2 className="wr-title">⚔ War Room — Skirmish Setup</h2>
-            <p className="muted small">
-              Fair AI Guarantee: all 4 CPU tiers play by the exact same income, rules, and combat formulas.
-            </p>
+            <h2 className="wr-title">⚔ {t('warRoom.title')}</h2>
+            <p className="muted small">{t('warRoom.fairGuarantee')}</p>
           </div>
           <button className="btn ghost" onClick={onClose}>
-            ✕ Close
+            ✕ {t('common.close')}
           </button>
         </div>
 
         <div className="wr-section">
-          <h3>Match Mode</h3>
+          <h3>{t('warRoom.matchMode')}</h3>
           <div className="wr-grid modes">
             <button
               className={`wr-card ${!isHotseat ? 'selected' : ''}`}
@@ -102,39 +109,35 @@ export function WarRoomModal({
               }}
             >
               <div className="wr-card-top">
-                <strong>🤖 1P vs. Fair CPU</strong>
-                <span className="wr-size">Solo Skirmish</span>
+                <strong>🤖 {t('warRoom.mode1p')}</strong>
+                <span className="wr-size">{t('warRoom.mode1pTag')}</span>
               </div>
-              <p className="muted small">
-                Challenge Squire, Captain, Tactician, or Grandmaster CPU with zero resource cheating.
-              </p>
+              <p className="muted small">{t('warRoom.mode1pDesc')}</p>
             </button>
             <button
               className={`wr-card ${isHotseat ? 'selected' : ''}`}
               onClick={() => setIsHotseat(true)}
             >
               <div className="wr-card-top">
-                <strong>👥 2P Pass &amp; Play (Hotseat)</strong>
-                <span className="wr-size">Sister vs. Sister!</span>
+                <strong>👥 {t('warRoom.mode2p')}</strong>
+                <span className="wr-size">{t('warRoom.mode2pTag')}</span>
               </div>
-              <p className="muted small">
-                Two human players take turns on the same device — Player 2 can pick any Sister or Commander!
-              </p>
+              <p className="muted small">{t('warRoom.mode2pDesc')}</p>
             </button>
           </div>
         </div>
 
         <div className="wr-section">
           <div className="wr-section-head">
-            <h3>1. Select Battlefield ({filteredMaps.length})</h3>
+            <h3>{t('warRoom.selectBattlefield', { count: filteredMaps.length })}</h3>
             <div className="wr-filter-pills">
               {(
                 [
-                  ['all', 'All (25)'],
-                  ['land', 'Land'],
-                  ['naval', 'Naval'],
-                  ['siege', 'Siege'],
-                  ['wide', 'Panoramic'],
+                  ['all', t('warRoom.filterAll', { count: MAP_LIST.length })],
+                  ['land', t('warRoom.filterLand')],
+                  ['naval', t('warRoom.filterNaval')],
+                  ['siege', t('warRoom.filterSiege')],
+                  ['wide', t('warRoom.filterWide')],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -198,10 +201,11 @@ export function WarRoomModal({
 
         <div className="wr-split">
           <div className="wr-section">
-            <h3>2. Your Field Hero (Solaria)</h3>
+            <h3>{t('warRoom.yourHero')}</h3>
             <div className="wr-list">
               {SOLARIA_HEROES.map((hid) => {
                 const h = HERO_DEFS[hid];
+                const hp = getLocalizedHeroPower(hid, lang);
                 return (
                   <button
                     key={hid}
@@ -212,10 +216,12 @@ export function WarRoomModal({
                     <div className="wr-hero-copy">
                       <div className="wr-card-top">
                         <strong>★ {h.name}</strong>
-                        <span className="wr-size">Aura {h.auraRadius}t (+{h.auraOffenseBonus}% Atk)</span>
+                        <span className="wr-size">
+                          {t('stat.auraShort', { n: h.auraRadius, atk: h.auraOffenseBonus })}
+                        </span>
                       </div>
                       <p className="muted small">
-                        <strong>{h.powerName}:</strong> {h.powerDescription}
+                        <strong>{hp.powerName}:</strong> {hp.powerDescription}
                       </p>
                     </div>
                   </button>
@@ -225,12 +231,11 @@ export function WarRoomModal({
           </div>
 
           <div className="wr-section">
-            <h3>
-              {isHotseat ? '3. Player 2 Hero (Any Commander!)' : '3. Enemy Hero (Ironhold)'}
-            </h3>
+            <h3>{isHotseat ? t('warRoom.p2Hero') : t('warRoom.enemyHero')}</h3>
             <div className="wr-list">
               {p2Heroes.map((hid) => {
                 const h = HERO_DEFS[hid];
+                const hp = getLocalizedHeroPower(hid, lang);
                 return (
                   <button
                     key={hid}
@@ -241,10 +246,12 @@ export function WarRoomModal({
                     <div className="wr-hero-copy">
                       <div className="wr-card-top">
                         <strong>★ {h.name}</strong>
-                        <span className="wr-size">Aura {h.auraRadius}t (+{h.auraOffenseBonus}% Atk)</span>
+                        <span className="wr-size">
+                          {t('stat.auraShort', { n: h.auraRadius, atk: h.auraOffenseBonus })}
+                        </span>
                       </div>
                       <p className="muted small">
-                        <strong>{h.powerName}:</strong> {h.powerDescription}
+                        <strong>{hp.powerName}:</strong> {hp.powerDescription}
                       </p>
                     </div>
                   </button>
@@ -256,36 +263,39 @@ export function WarRoomModal({
 
         {!isHotseat && (
           <div className="wr-section">
-            <h3>4. CPU Tactical Difficulty</h3>
+            <h3>{t('warRoom.cpuDifficulty')}</h3>
             <div className="wr-grid diffs">
-              {AI_DIFFICULTY_LIST.map((p) => (
-                <button
-                  key={p.id}
-                  className={`wr-card ${difficulty === p.id ? 'selected' : ''}`}
-                  onClick={() => setDifficulty(p.id)}
-                >
-                  <div className="wr-card-top">
-                    <strong>{p.name}</strong>
-                    <span className="wr-size">{p.tagline}</span>
-                  </div>
-                  <p className="muted small">{p.description}</p>
-                </button>
-              ))}
+              {AI_DIFFICULTY_LIST.map((p) => {
+                const ap = getLocalizedAiProfile(p.id, lang);
+                return (
+                  <button
+                    key={p.id}
+                    className={`wr-card ${difficulty === p.id ? 'selected' : ''}`}
+                    onClick={() => setDifficulty(p.id)}
+                  >
+                    <div className="wr-card-top">
+                      <strong>{getLocalizedDifficultyName(p.id, lang)}</strong>
+                      <span className="wr-size">{ap.tagline}</span>
+                    </div>
+                    <p className="muted small">{ap.description}</p>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
 
         <div className="wr-section">
-          <h3>{isHotseat ? '4.' : '5.'} Optional Battle Modifiers (Fair AI)</h3>
+          <h3>{t('warRoom.modifiers', { step: isHotseat ? 4 : 5 })}</h3>
           <div className="wr-mod-grid">
             <div className="wr-mod-group">
-              <span className="wr-mod-label">Starting Gold</span>
+              <span className="wr-mod-label">{t('warRoom.startingGold')}</span>
               <div className="wr-filter-pills">
                 {(
                   [
-                    ['standard', 'Standard'],
-                    ['rich', 'Rich (+4k)'],
-                    ['blitz', 'Blitz (+10k)'],
+                    ['standard', t('warRoom.goldStandard')],
+                    ['rich', t('warRoom.goldRich')],
+                    ['blitz', t('warRoom.goldBlitz')],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -300,39 +310,39 @@ export function WarRoomModal({
             </div>
 
             <div className="wr-mod-group">
-              <span className="wr-mod-label">Battlefield Weather</span>
+              <span className="wr-mod-label">{t('warRoom.weather')}</span>
               <div className="wr-filter-pills">
                 {(['clear', 'rain', 'stormy_seas', 'alpine_gale'] as const).map((w) => (
                   <button
                     key={w}
                     className={`map-chip ${weather === w ? 'active' : ''}`}
                     onClick={() => setWeather(w)}
-                    title={WEATHER_INFO[w].summary}
+                    title={getLocalizedWeatherSummary(w, lang)}
                   >
-                    {WEATHER_INFO[w].icon} {WEATHER_INFO[w].label}
+                    {WEATHER_INFO[w].icon} {getLocalizedWeatherName(w, lang)}
                   </button>
                 ))}
               </div>
               <p className="muted small" style={{ margin: '4px 0 0' }}>
-                {WEATHER_INFO[weather].summary}
+                {getLocalizedWeatherSummary(weather, lang)}
               </p>
             </div>
 
             <div className="wr-mod-group">
-              <span className="wr-mod-label">Fog of War</span>
+              <span className="wr-mod-label">{t('warRoom.fogOfWar')}</span>
               <div className="wr-filter-pills">
                 <button
                   className={`map-chip ${!fogOfWar ? 'active' : ''}`}
                   onClick={() => setFogOfWar(false)}
                 >
-                  👁 Full Vision
+                  👁 {t('warRoom.fullVision')}
                 </button>
                 <button
                   className={`map-chip ${fogOfWar ? 'active' : ''}`}
                   onClick={() => setFogOfWar(true)}
-                  title="Units & owned properties reveal nearby tiles; enemies in Woods require adjacent spotting. Honored fairly by CPU!"
+                  title={t('warRoom.fogTip')}
                 >
-                  🌫 Fog of War
+                  🌫 {t('warRoom.fogEnabled')}
                 </button>
               </div>
             </div>
@@ -341,7 +351,7 @@ export function WarRoomModal({
 
         <div className="wr-footer">
           <button className="btn ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             className="btn gold"
@@ -357,7 +367,7 @@ export function WarRoomModal({
               onClose();
             }}
           >
-            {isHotseat ? '👥 Launch 2P Hotseat' : '⚔ Launch Skirmish'}
+            {isHotseat ? `👥 ${t('warRoom.launchHotseat')}` : `⚔ ${t('warRoom.launchSkirmish')}`}
           </button>
         </div>
       </div>

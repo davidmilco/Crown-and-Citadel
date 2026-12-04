@@ -67,6 +67,7 @@ import {
   getLocalizedMission,
   getLocalizedPuzzle,
   getLocalizedTerrainName,
+  getLocalizedUnitDescription,
   getLocalizedUnitName,
   useI18n,
 } from '@/i18n';
@@ -1462,7 +1463,7 @@ export function App() {
                   className={`btn gold ${activeTutStep?.action.type === 'confirm_capture' ? 'tutorial-pulse' : ''}`}
                   onClick={confirmCapture}
                 >
-                  ⚑ Capture
+                  ⚑ {t('battle.actionCapture')}
                 </button>
               )}
               {stagedEnemies.map((enemy) => {
@@ -1477,11 +1478,15 @@ export function App() {
                     className={`btn danger ${isTutTarget ? 'tutorial-pulse' : ''}`}
                     onClick={() => confirmAttackUnit(enemy.id)}
                   >
-                    ⚔ {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected}
-                    {isKo ? ' ☠ KO!' : p.canCounter ? ` / Ctr ${p.counterDamageExpected}` : ' · No Ctr'})
+                    ⚔ {getLocalizedUnitName(enemy.type, lang)} (~{p.attackerDamageExpected}
+                    {isKo
+                      ? ` ☠ ${t('forecast.ko')}`
+                      : p.canCounter
+                        ? ` / ${t('battle.actionCtr', { dmg: p.counterDamageExpected })}`
+                        : ` · ${t('battle.actionNoCtr')}`})
                     {p.galeSwoopActive && (
                       <span className="gale-pill">
-                        ✦ Swoop +~{p.galeSwoopSecondaryDamage ?? 0}
+                        ✦ {t('battle.actionSwoop', { dmg: p.galeSwoopSecondaryDamage ?? 0 })}
                       </span>
                     )}
                   </button>
@@ -1495,20 +1500,21 @@ export function App() {
                     className="btn danger"
                     onClick={() => confirmAttackGate(g)}
                   >
-                    ⛏ Gate (-{dmg})
+                    ⛏ {t('battle.actionGate', { dmg })}
                   </button>
                 );
               })}
               {stagedHealables.map((ally) => {
                 const bonus = game.players[game.activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
                 const afterHp = Math.min(ally.tandemPartnerHeroId ? 200 : 100, ally.hp + 50 + bonus);
+                const allyLabel = ally.heroId ? HERO_DEFS[ally.heroId].name : getLocalizedUnitName(ally.type, lang);
                 return (
                   <button
                     key={ally.id}
                     className="btn gold"
                     onClick={() => confirmHealAlly(ally.id)}
                   >
-                    ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} ({displayedHp(ally.hp)}→{displayedHp(afterHp)} HP)
+                    ✦ {t('battle.actionHeal', { target: allyLabel })} ({displayedHp(ally.hp)}→{displayedHp(afterHp)} HP)
                   </button>
                 );
               })}
@@ -1518,7 +1524,7 @@ export function App() {
                   className={`btn gold ${unloadCargoId === cargo.id ? 'ready' : ''}`}
                   onClick={() => startUnloadCargo(cargo.id)}
                 >
-                  ⬇ {UNIT_DEFS[cargo.type].name}
+                  ⬇ {getLocalizedUnitName(cargo.type, lang)}
                 </button>
               ))}
               {selectedUnit.tandemPartnerHeroId &&
@@ -1527,11 +1533,11 @@ export function App() {
                     className={`btn gold ${dismountingTandem ? 'ready' : ''}`}
                     onClick={startDismountTandem}
                   >
-                    ⬇ Dismount {HERO_DEFS[selectedUnit.tandemPartnerHeroId].name} (Split HP)
+                    ⬇ {t('battle.actionSplit', { hero: HERO_DEFS[selectedUnit.tandemPartnerHeroId].name })}
                   </button>
                 )}
               <button className="btn primary" onClick={confirmWait}>
-                ✓ Wait
+                ✓ {t('battle.actionWait')}
               </button>
               <button className="btn ghost" onClick={cancelSelection}>
                 ✕
@@ -1964,26 +1970,27 @@ export function App() {
           {/* Action Menu when a move is staged */}
           {selectedUnit && pendingMoveTo && (
             <div className="panel action-panel">
-              <h3>{UNIT_DEFS[selectedUnit.type].name} Orders</h3>
+              <h3>{getLocalizedUnitName(selectedUnit.type, lang)}</h3>
               <div className="action-buttons">
                 {canStagedCapture && (
                   <button
                     className={`btn gold ${activeTutStep?.action.type === 'confirm_capture' ? 'tutorial-pulse' : ''}`}
                     onClick={confirmCapture}
                   >
-                    ⚑ Capture Property
+                    ⚑ {t('battle.actionCapture')}
                   </button>
                 )}
                 {stagedHealables.map((ally) => {
                   const bonus = game.players[game.activeRealm].activeRelicId === 'healers_satchel' ? 10 : 0;
                   const afterHp = Math.min(ally.tandemPartnerHeroId ? 200 : 100, ally.hp + 50 + bonus);
+                  const allyLabel = ally.heroId ? HERO_DEFS[ally.heroId].name : getLocalizedUnitName(ally.type, lang);
                   return (
                     <button
                       key={ally.id}
                       className="btn gold"
                       onClick={() => confirmHealAlly(ally.id)}
                     >
-                      ✦ Heal {ally.heroId ? HERO_DEFS[ally.heroId].name : UNIT_DEFS[ally.type].name} ({displayedHp(ally.hp)}→{displayedHp(afterHp)} HP)
+                      ✦ {t('battle.actionHeal', { target: allyLabel })} ({displayedHp(ally.hp)}→{displayedHp(afterHp)} HP)
                     </button>
                   );
                 })}
@@ -2001,24 +2008,24 @@ export function App() {
                       onClick={() => confirmAttackUnit(enemy.id)}
                     >
                       <span>
-                        ⚔ Attack {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected})
+                        ⚔ {t('battle.actionAttack', { target: getLocalizedUnitName(enemy.type, lang) })} (~{p.attackerDamageExpected})
                       </span>
                       {p.critLabel && (
                         <span className="crit-pill">⚡ {p.critLabel}</span>
                       )}
                       {p.galeSwoopActive && (
                         <span className="gale-pill">
-                          ✦ Swoop +~{p.galeSwoopSecondaryDamage ?? 0}
+                          ✦ {t('battle.actionSwoop', { dmg: p.galeSwoopSecondaryDamage ?? 0 })}
                         </span>
                       )}
                       {guaranteedKo ? (
-                        <span className="ko-pill">☠ KO!</span>
+                        <span className="ko-pill">☠ {t('forecast.ko')}</span>
                       ) : likelyKo ? (
-                        <span className="ko-pill likely">☠ Likely KO</span>
+                        <span className="ko-pill likely">☠ {t('forecast.likelyKo')}</span>
                       ) : !p.canCounter ? (
-                        <span className="safe-pill">✓ No Counter</span>
+                        <span className="safe-pill">✓ {t('forecast.noCounter')}</span>
                       ) : (
-                        <span className="ctr-pill">Ctr ~{p.counterDamageExpected}</span>
+                        <span className="ctr-pill">{t('battle.actionCtr', { dmg: p.counterDamageExpected })}</span>
                       )}
                     </button>
                   );
@@ -2031,7 +2038,7 @@ export function App() {
                       className="btn danger"
                       onClick={() => confirmAttackGate(g)}
                     >
-                      ⛏ Breach Castle Gate (-{dmg} HP)
+                      ⛏ {t('battle.actionBreachGate', { dmg })}
                     </button>
                   );
                 })}
@@ -2041,8 +2048,7 @@ export function App() {
                     className={`btn gold ${unloadCargoId === cargo.id ? 'ready' : ''}`}
                     onClick={() => startUnloadCargo(cargo.id)}
                   >
-                    ⬇ Unload {UNIT_DEFS[cargo.type].name}
-                    {unloadCargoId === cargo.id ? ' (Click green tile)' : ''}
+                    ⬇ {t('battle.actionUnload', { unit: getLocalizedUnitName(cargo.type, lang) })}
                   </button>
                 ))}
                 {selectedUnit.tandemPartnerHeroId &&
@@ -2051,14 +2057,14 @@ export function App() {
                     className={`btn gold ${dismountingTandem ? 'ready' : ''}`}
                     onClick={startDismountTandem}
                   >
-                    ⬇ Dismount {HERO_DEFS[selectedUnit.tandemPartnerHeroId].name} (Split HP)
+                    ⬇ {t('battle.actionSplit', { hero: HERO_DEFS[selectedUnit.tandemPartnerHeroId].name })}
                   </button>
                 )}
               <button className="btn primary" onClick={confirmWait}>
-                  ✓ Wait Here
+                  ✓ {t('battle.actionWaitHere')}
                 </button>
                 <button className="btn ghost" onClick={cancelSelection}>
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>
@@ -2079,10 +2085,10 @@ export function App() {
             return (
               <div className={`panel preview-panel ${guaranteedKo || likelyKo ? 'is-lethal' : ''}`}>
                 <div className="preview-head">
-                  <h3>Combat Forecast</h3>
-                  {defTerrain && (
-                    <span className="preview-terrain-badge" title={`${defTerrain.name} Defense Cover`}>
-                      {defTerrain.name} {defTerrain.defenseStars > 0 ? '★'.repeat(defTerrain.defenseStars) : '0★'}
+                  <h3>{t('forecast.yourAttack')}</h3>
+                  {defTerrain && defTile && (
+                    <span className="preview-terrain-badge">
+                      {getLocalizedTerrainName(defTile.terrain, lang)} {defTerrain.defenseStars > 0 ? '★'.repeat(defTerrain.defenseStars) : '0★'}
                     </span>
                   )}
                 </div>
@@ -2134,24 +2140,29 @@ export function App() {
                     </small>
                   </div>
                   <div>
-                    <span className="muted">Counterattack</span>
+                    <span className="muted">{t('forecast.counter')}</span>
                     <div className="preview-dmg-row">
                       {guaranteedKo ? (
-                        <strong className="dmg-safe">✓ None (KO)</strong>
+                        <strong className="dmg-safe">✓ {t('forecast.ko')}</strong>
                       ) : combatPreview.canCounter ? (
                         <>
                           <strong className="dmg-in">
                             {combatPreview.counterDamageExpected} dmg
                           </strong>
-                          {counterLethal && <span className="ko-pill">⚠ Lethal</span>}
+                          {counterLethal && <span className="ko-pill">⚠ {t('forecast.ko')}</span>}
                         </>
                       ) : (
-                        <strong className="dmg-safe">✓ No Counter</strong>
+                        <strong className="dmg-safe">✓ {t('forecast.noCounter')}</strong>
                       )}
                     </div>
                     {combatPreview.canCounter && !guaranteedKo && (
                       <small>
-                        Range {combatPreview.counterDamageMin}–{combatPreview.counterDamageMax} · Your HP {displayedHp(selectedUnit.hp)}→{displayedHp(expectedAtkAfter)}
+                        {t('battle.yourHpRange', {
+                          min: combatPreview.counterDamageMin,
+                          max: combatPreview.counterDamageMax,
+                          before: displayedHp(selectedUnit.hp),
+                          after: displayedHp(expectedAtkAfter),
+                        })}
                       </small>
                     )}
                   </div>
@@ -2162,22 +2173,22 @@ export function App() {
 
           {/* Tile & Unit Inspector */}
           <div className="panel inspector-panel">
-            <h3>Battlefield Inspector</h3>
+            <h3>{t('battle.inspectedTile')}</h3>
             {inspectTile ? (
               <div className="inspect-body">
                 <div className="inspect-row">
-                  <strong>{TERRAIN_DEFS[inspectTile.terrain].name}</strong>
+                  <strong>{getLocalizedTerrainName(inspectTile.terrain, lang)}</strong>
                   <span>{'★'.repeat(TERRAIN_DEFS[inspectTile.terrain].defenseStars) || '0★'}</span>
                 </div>
                 <p className="muted small">{TERRAIN_DEFS[inspectTile.terrain].description}</p>
                 {inspectTile.terrain === 'gate' && (
                   <p className="gate-hp">
-                    Gate Integrity: <strong>{inspectTile.gateHp ?? MAX_GATE_HP}/{MAX_GATE_HP}</strong>
+                    {t('battle.gateIntegrity')}: <strong>{inspectTile.gateHp ?? MAX_GATE_HP}/{MAX_GATE_HP}</strong>
                   </p>
                 )}
                 {inspectTile.supplyGold && inspectTile.supplyGold > 0 && (
                   <p className="gate-hp">
-                    💰 Supply Cache: <strong>+{inspectTile.supplyGold.toLocaleString()}G</strong> (move any unit here to claim!)
+                    💰 <strong>+{inspectTile.supplyGold.toLocaleString()}G</strong>
                   </p>
                 )}
                 {inspectUnit && (
@@ -2186,10 +2197,10 @@ export function App() {
                       <strong>
                         {inspectUnit.heroId
                           ? `★ ${HERO_DEFS[inspectUnit.heroId].name}`
-                          : UNIT_DEFS[inspectUnit.type].name}
+                          : getLocalizedUnitName(inspectUnit.type, lang)}
                         {inspectUnit.veteran && (
-                          <span className="vet-pill" title="Veteran: +10% Attack & +10% Defense">
-                            ★ Veteran
+                          <span className="vet-pill">
+                            ★ {t('cutscene.vet')}
                           </span>
                         )}
                       </strong>
@@ -2199,15 +2210,14 @@ export function App() {
                     </div>
                     {inspectUnit.tandemPartnerHeroId && (
                       <p className="gate-hp" style={{ color: '#e879f9' }}>
-                        ✦ Riding with <strong>{HERO_DEFS[inspectUnit.tandemPartnerHeroId].name}</strong> (200 HP · Double Attack &amp; Counter · 100% Aura Overlap)
+                        ✦ + <strong>{HERO_DEFS[inspectUnit.tandemPartnerHeroId].name}</strong> (200 HP · 2×)
                       </p>
                     )}
-                    <p className="muted small">{UNIT_DEFS[inspectUnit.type].description}</p>
+                    <p className="muted small">{getLocalizedUnitDescription(inspectUnit.type, lang)}</p>
                     {inspectUnit.cargo && inspectUnit.cargo.length > 0 && (
                       <p className="gate-hp">
-                        Carrying:{' '}
                         <strong>
-                          {inspectUnit.cargo.map((c) => UNIT_DEFS[c.type].name).join(', ')}
+                          {inspectUnit.cargo.map((c) => getLocalizedUnitName(c.type, lang)).join(', ')}
                         </strong>
                       </p>
                     )}
@@ -2260,7 +2270,7 @@ export function App() {
 
           {/* Battle Log */}
           <div className="panel log-panel">
-            <h3>Chronicle</h3>
+            <h3>{t('battle.battleLog')}</h3>
             <ul className="log-list">
               {[...game.log].reverse().slice(0, 8).map((entry, idx) => (
                 <li key={idx}>{entry}</li>

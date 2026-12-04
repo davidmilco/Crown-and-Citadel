@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapId } from '@/data/maps';
 import type { HeroId, RealmId, TerrainType, UnitTypeId } from '@/engine/types';
+import { getLocalizedUnitName, useI18n } from '@/i18n';
 import { getBiomeForMap } from '@/renderer/biomes';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import type { CombatClash } from '@/store/gameStore';
@@ -292,6 +293,7 @@ export function CombatCutsceneOverlay({
   clash,
   onDismiss,
 }: CombatCutsceneOverlayProps) {
+  const { lang, t } = useI18n();
   const [impacted, setImpacted] = useState(false);
   const [secondImpact, setSecondImpact] = useState(false);
 
@@ -431,11 +433,28 @@ export function CombatCutsceneOverlay({
   const finalImpact =
     hasAtkFollowUp || hasCounterFollowUp || hasGaleSwoop ? secondImpact : impacted;
 
+  const localizeActorName = (
+    fallback: string,
+    type?: UnitTypeId,
+    heroId?: HeroId,
+    isGate?: boolean
+  ): string => {
+    if (heroId) return fallback;
+    if (isGate) return t('terrain.gate');
+    if (type) return getLocalizedUnitName(type, lang);
+    return fallback;
+  };
+  const galeRearLabel = clash.galeSwoopDefenderHeroId
+    ? (clash.galeSwoopDefenderName ?? '')
+    : clash.galeSwoopDefenderType
+      ? getLocalizedUnitName(clash.galeSwoopDefenderType, lang)
+      : (clash.galeSwoopDefenderName ?? '');
+
   return (
     <div
       className="cutscene-wrap"
       onClick={onDismiss}
-      title="Click to skip combat cutscene"
+      title={t('cutscene.skipTip')}
     >
       <div
         className={`cutscene-box ${
@@ -447,12 +466,12 @@ export function CombatCutsceneOverlay({
       >
         {clash.critLabel && (
           <div className="cutscene-crit-banner">
-            ⚡ {clash.critLabel.toUpperCase()} CRIT! (+15%)
+            ⚡ {t('cutscene.critBanner', { crit: clash.critLabel.toUpperCase() })}
           </div>
         )}
         {secondImpact && (hasAtkFollowUp || hasCounterFollowUp) && (
           <div className={`cutscene-tandem-banner ${clash.critLabel ? 'below-crit' : ''}`}>
-            ✦ MONA FOLLOW-UP! (2× TANDEM STRIKE)
+            ✦ {t('cutscene.tandemBanner')}
           </div>
         )}
         {secondImpact && hasGaleSwoop && (
@@ -461,7 +480,7 @@ export function CombatCutsceneOverlay({
               clash.critLabel || hasAtkFollowUp || hasCounterFollowUp ? 'below-crit' : ''
             }`}
           >
-            ✦ GALE SWOOP! ({clash.galeSwoopDefenderName} −{clash.galeSwoopDamage})
+            ✦ {t('cutscene.galeBanner', { name: galeRearLabel, dmg: clash.galeSwoopDamage ?? 0 })}
           </div>
         )}
         <div
@@ -480,10 +499,10 @@ export function CombatCutsceneOverlay({
         <div className={`cutscene-pane solaria ${leftSide.isAttacker ? 'attacker' : 'defender'}`}>
           <div className="cutscene-hud">
             <div className="cutscene-unit-name">
-              <span>☀ {leftSide.name}</span>
+              <span>☀ {localizeActorName(leftSide.name, leftSide.type, leftSide.heroId, leftSide.isGate)}</span>
               {leftSide.tandemHeroId && <span className="cutscene-tandem-tag">✦2×</span>}
-              {leftSide.veteran && <span className="cutscene-vet">★ Vet</span>}
-              {leftSide.aura && <span className="cutscene-aura">★ Aura</span>}
+              {leftSide.veteran && <span className="cutscene-vet">★ {t('cutscene.vet')}</span>}
+              {leftSide.aura && <span className="cutscene-aura">★ {t('cutscene.aura')}</span>}
             </div>
             <div className="cutscene-hp-bar">
               <div
@@ -498,7 +517,7 @@ export function CombatCutsceneOverlay({
             {hasGaleSwoop && !leftSide.isAttacker && (
               <div className="cutscene-gale-hud">
                 <span className="cutscene-gale-hud-name">
-                  ✦ {clash.galeSwoopDefenderName}
+                  ✦ {galeRearLabel}
                 </span>
                 <div className="cutscene-gale-hp-bar">
                   <div
@@ -593,7 +612,7 @@ export function CombatCutsceneOverlay({
             )}
             {finalImpact && leftSide.ko && <div className="cutscene-stamp">KO!</div>}
             {finalImpact && leftSide.breached && (
-              <div className="cutscene-stamp">BREACHED!</div>
+              <div className="cutscene-stamp">{t('cutscene.breached')}</div>
             )}
             {hasGaleSwoop && !leftSide.isAttacker && clash.galeSwoopDefenderType && (
               <>
@@ -626,10 +645,10 @@ export function CombatCutsceneOverlay({
         <div className={`cutscene-pane ironhold ${rightSide.isAttacker ? 'attacker' : 'defender'}`}>
           <div className="cutscene-hud">
             <div className="cutscene-unit-name">
-              <span>⚔ {rightSide.name}</span>
+              <span>⚔ {localizeActorName(rightSide.name, rightSide.type, rightSide.heroId, rightSide.isGate)}</span>
               {rightSide.tandemHeroId && <span className="cutscene-tandem-tag">✦2×</span>}
-              {rightSide.veteran && <span className="cutscene-vet">★ Vet</span>}
-              {rightSide.aura && <span className="cutscene-aura">★ Aura</span>}
+              {rightSide.veteran && <span className="cutscene-vet">★ {t('cutscene.vet')}</span>}
+              {rightSide.aura && <span className="cutscene-aura">★ {t('cutscene.aura')}</span>}
             </div>
             <div className="cutscene-hp-bar">
               <div
@@ -644,7 +663,7 @@ export function CombatCutsceneOverlay({
             {hasGaleSwoop && !rightSide.isAttacker && (
               <div className="cutscene-gale-hud">
                 <span className="cutscene-gale-hud-name">
-                  ✦ {clash.galeSwoopDefenderName}
+                  ✦ {galeRearLabel}
                 </span>
                 <div className="cutscene-gale-hp-bar">
                   <div
@@ -708,7 +727,7 @@ export function CombatCutsceneOverlay({
             )}
             {finalImpact && rightSide.ko && <div className="cutscene-stamp">KO!</div>}
             {finalImpact && rightSide.breached && (
-              <div className="cutscene-stamp">BREACHED!</div>
+              <div className="cutscene-stamp">{t('cutscene.breached')}</div>
             )}
             {hasGaleSwoop && !rightSide.isAttacker && clash.galeSwoopDefenderType && (
               <>

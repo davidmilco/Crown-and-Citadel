@@ -1,0 +1,279 @@
+import type { AiDifficulty } from '@/ai/profiles';
+import { AI_PROFILES } from '@/ai/profiles';
+import { CHARACTER_DOSSIERS } from '@/data/campaign/banter';
+import { HERO_DEFS } from '@/data/heroes';
+import { UNIT_DEFS } from '@/data/units';
+import type { HeroId, UnitTypeId, WeatherType } from '@/engine/types';
+import { WEATHER_INFO } from '@/engine/visibility';
+import { getLanguage, type LanguageId } from '@/i18n/core';
+
+export const UNIT_DESCRIPTIONS_ES: Record<UnitTypeId, string> = {
+  swordsmen: 'Soldados de a pie versátiles. Capturadores económicos y exploradores de montaña.',
+  pikemen: 'Tropas pesadas de asta. Capturan propiedades y castigan a Caballeros y Gólems.',
+  outriders: 'Caballería ligera veloz. Arrasa Espadachines y toma control temprano del mapa.',
+  war_wagon: 'Transporte blindado que lleva 1 unidad de Espadachines o Piqueros para capturas rápidas.',
+  knights: 'Caballería pesada blindada. Combatiente confiable de primera línea.',
+  war_golem: 'Coloso forjado con magia arcana. Aplasta Caballeros y derriba Puertas del Castillo.',
+  ballista: 'Lanzavirotes de asedio indirecto (alcance 2–3). No puede moverse y disparar.',
+  trebuchet: 'Máquina de asedio de largo alcance (alcance 3–5). Demuele Puertas del Castillo y blindaje.',
+  battle_mage: 'Lanzador arcano. Devasta Grifos, Dracos, Dragones y tropas a pie.',
+  sun_cleric: 'Soporte y combatiente radiante. Cura +5 PV gratis a un aliado adyacente (+7 Valor) y castiga Magos y Gólems.',
+  pegasus_skiff: 'Transporte volador que lleva 1 unidad de Espadachines o Piqueros sobre muros y mares.',
+  gryphon_riders: 'Caballería aérea ágil. Caza Caballeros y tropas a pie; vulnerable a Magos y Dracos del Viento.',
+  wind_drakes: 'Interceptor de supremacía aérea. Destroza Dragones y Grifos; no puede atacar tierra.',
+  dragon: 'Depredador alado supremo. Incinera tierra, puertas y barcos; vulnerable a Dracos del Viento.',
+  longship: 'Transporte anfibio que lleva hasta 2 unidades terrestres por mar hasta Bajíos.',
+  war_galley: 'Escolta naval blindada. Limpia los cielos de voladores y protege Galeones.',
+  galleon: 'Acorazado insignia (alcance 2–6). Bombardeo costero y naval devastador.',
+  sea_serpent: 'Depredador marino veloz. Devasta Galeones, Galeras y Drakkars; vulnerable a Voladores y Magos.',
+  hero_paladin: 'Campeona Real montada. Proyecta Aura de Mando y puede capturar.',
+  hero_warlord: 'Señor de la Guerra acorazado de Ironhold. Coloso de primera línea con Aura de Mando.',
+  hero_gryphon: 'Capitana de Grifo voladora. Surca muros y mares proyectando un Aura de Mando aérea.',
+  hero_stormmage: 'Comandante de la Tempestad Arcana. Ataca tierra y aire con Aura de Mando.',
+};
+
+export const UNIT_DESCRIPTIONS_PT: Record<UnitTypeId, string> = {
+  swordsmen: 'Soldados versáteis a pé. Capturadores econômicos e batedores de montanha.',
+  pikemen: 'Tropas pesadas de haste. Capturam propriedades e punem Cavaleiros e Golens.',
+  outriders: 'Cavalaria leve veloz. Destrói Espadachins e garante controle inicial do mapa.',
+  war_wagon: 'Transporte blindado que carrega 1 Espadachim ou Piqueiro para capturas rápidas.',
+  knights: 'Cavalaria pesada blindada. Combatente confiável na linha de frente.',
+  war_golem: 'Colosso forjado em magia arcana. Esmaga Cavaleiros e destrói Portões do Castelo.',
+  ballista: 'Arremessador de virotes de cerco indireto (alcance 2–3). Não pode mover e atirar.',
+  trebuchet: 'Máquina de cerco de longo alcance (alcance 3–5). Demole Portões do Castelo e armaduras.',
+  battle_mage: 'Conjurador arcano. Devasta Grifos, Dracos, Dragões e infantaria.',
+  sun_cleric: 'Suporte e combatente radiante. Cura +5 PV grátis num aliado adjacente (+7 Valor) e pune Magos e Golens.',
+  pegasus_skiff: 'Transporte voador que leva 1 Espadachim ou Piqueiro sobre muralhas e mares.',
+  gryphon_riders: 'Cavalaria aérea ágil. Caça Cavaleiros e infantaria; fraca contra Magos e Dracos do Vento.',
+  wind_drakes: 'Interceptor de supremacia aérea. Rasga Dragões e Grifos; não ataca alvos terrestres.',
+  dragon: 'Predador alado supremo. Incinera terra, portões e navios; vulnerável a Dracos do Vento.',
+  longship: 'Transporte anfíbio que leva até 2 unidades terrestres pelo mar até Baixios.',
+  war_galley: 'Escolta naval blindada. Limpa os céus de voadores e protege Galeões.',
+  galleon: 'Encouraçado capitânia (alcance 2–6). Bombardeio costeiro e naval devastador.',
+  sea_serpent: 'Predador marinho veloz. Devasta Galeões, Galés e Dracares; vulnerável a Voadores e Magos.',
+  hero_paladin: 'Campeã Real montada. Projeta Aura de Comando e pode capturar.',
+  hero_warlord: 'Senhor da Guerra blindado de Ironhold. Colosso de linha de frente com Aura de Comando.',
+  hero_gryphon: 'Capitã de Grifo voadora. Sobrevôa muralhas e mares projetando Aura de Comando aérea.',
+  hero_stormmage: 'Comandante da Tempestade Arcana. Ataca terra e ar com Aura de Comando.',
+};
+
+export interface HeroContentEntry {
+  powerName: string;
+  powerDescription: string;
+  role: string;
+  bio: string;
+}
+
+export const HERO_CONTENT_ES: Record<HeroId, HeroContentEntry> = {
+  wren: {
+    powerName: 'Arenga Égida',
+    powerDescription: 'Ejército +20% Atq/Def, +2 PV (+4 PV a 3 cas.) y +25% Def Escudo Égida en su aura durante el turno enemigo.',
+    role: 'Hermana Mayor • Paladina de Solaria',
+    bio: 'Firme, protectora e intrépida sobre su corcel blanco, Wren reunió a las primeras aldeas libres tras la caída de la capital. Su Égida Dorada protege a cada soldado que marcha a su lado.',
+  },
+  percy: {
+    powerName: 'Picada Vendaval',
+    powerDescription: 'Ejército +25% Atq, +15% Def, +1 Mov. Aéreo y Ráfaga de Viento (2 PV área a 3 cas.; 3 PV vs Aire/Asedio).',
+    role: 'Segunda Hermana • Capitana Real de Grifos',
+    bio: 'Ingeniosa y audaz, Percy dirige a los exploradores aéreos de Solaria sobre su grifo dorado, Alasol. Detecta emboscadas a leguas y cae en picada sobre las líneas de asedio enemigas.',
+  },
+  mona: {
+    powerName: 'Resguardo Estelar',
+    powerDescription: 'Ejército +20% Atq, +25% Def, +2 PV de resguardo y Lluvia Estelar (2 PV arcano en área a enemigos a 3 cas.).',
+    role: 'Hermana Gemela • Archimaga Solar',
+    bio: 'Brillante estratega y estudiosa de la arcana solar, Mona convierte geometría y luz estelar en conjuros devastadores. Gemela de Tilly, combina cálculo preciso con fuego solar.',
+  },
+  tilly: {
+    powerName: 'Trueno Gemelo',
+    powerDescription: 'Ejército +30% Atq, +15% Def, +1 Mov. Terrestre, +35% Daño a Puertas y Ruptura (actúa otra vez al hacer KO/Brecha).',
+    role: 'Hermana Gemela • Campeona de Caballería',
+    bio: 'Audaz, alegre e imparable sobre su corcel alazán, Tilly encabeza la vanguardia con su lanza relámpago. Gemela de Mona, derriba puertas enemigas antes de que puedan reagruparse.',
+  },
+  garrick: {
+    powerName: 'Fortaleza de Hierro',
+    powerDescription: 'Ejército +25% Atq/Def y +25% Def Baluarte de Hierro dentro del aura de Garrick durante el turno enemigo.',
+    role: 'Guardián de la Marca de Hierro',
+    bio: 'Un honorable general veterano ligado por juramento a la Corona de Hierro. Aunque defiende con fiereza las fortalezas fronterizas, Garrick desprecia la crueldad de Malakor hacia los civiles.',
+  },
+  vespera: {
+    powerName: 'Vorágine',
+    powerDescription: 'Ejército +30% Atq, +15% Def, +1 Mov. Aéreo/Naval y Golpe Tempestuoso (2 PV área a 3 cas.).',
+    role: 'Gran Almirante de la Flota Tormenta',
+    bio: 'Maestra de la magia tempestuosa y la guerra naval, Vespera comanda la Armada de Hierro por el Archipiélago Quebrado, poniendo a prueba las alas de Percy y los puertos de Solaria.',
+  },
+  kael: {
+    powerName: 'Forja Sobrecargada',
+    powerDescription: 'Ejército +25% Atq, +20% Def, +40% Daño a Puertas y repara +2 PV a Gólems de Guerra y Asedio.',
+    role: 'Alto Artífice de la Fundición',
+    bio: 'Un excéntrico ingeniero de asedio obsesionado con Gólems de Guerra arcanos y trabuquetes colosales. Kael trata cada batalla como un gran experimento de laboratorio.',
+  },
+  malakor: {
+    powerName: 'Decreto de Hierro',
+    powerDescription: 'Ejército +30% Atq, +25% Def y Drenaje Obsidiana (1.5 PV área a 3 cas., curando a Malakor).',
+    role: 'Alto Regente del Bastión Obsidiana',
+    bio: 'El despiadado usurpador que forjó la Corona de Hierro y sumió al reino en la guerra. Empuñando hechicería obsidiana, busca el dominio absoluto sobre Solaria.',
+  },
+};
+
+export const HERO_CONTENT_PT: Record<HeroId, HeroContentEntry> = {
+  wren: {
+    powerName: 'Brado da Égide',
+    powerDescription: 'Exército +20% Atq/Def, +2 PV (+4 PV em 3 casas) e +25% Def Escudo Égide na aura durante o turno inimigo!',
+    role: 'Irmã Mais Velha • Paladina de Solaria',
+    bio: 'Firme, protetora e destemida sobre seu corcel branco, Wren reuniu as primeiras vilas livres após a queda da capital. Sua Égide Dourada protege cada soldado que marcha ao seu lado.',
+  },
+  percy: {
+    powerName: 'Mergulho Vendaval',
+    powerDescription: 'Exército +25% Atq, +15% Def, +1 Mov. Aéreo e Rajada de Vento (2 PV área em 3 casas; 3 PV vs Ar/Cerco)!',
+    role: 'Segunda Irmã • Capitã Real de Grifos',
+    bio: 'Perspicaz e ousada, Percy comanda os batedores aéreos de Solaria sobre seu grifo dourado, Asassol. Ela avista emboscadas a léguas e mergulha direto nas linhas de cerco inimigas.',
+  },
+  mona: {
+    powerName: 'Égide Estelar',
+    powerDescription: 'Exército +20% Atq, +25% Def, +2 PV de proteção e Chuva Estelar (2 PV arcano em área a inimigos em 3 casas)!',
+    role: 'Irmã Gêmea • Arquimaga Solar',
+    bio: 'Brilhante estrategista e estudiosa da arcana solar, Mona transforma geometria e luz estelar em feitiços devastadores. Gêmea de Tilly, une planejamento preciso com fogo solar.',
+  },
+  tilly: {
+    powerName: 'Trovão Gêmeo',
+    powerDescription: 'Exército +30% Atq, +15% Def, +1 Mov. Terrestre, +35% Dano a Portões e Ruptura (age de novo ao abater/quebrar)!',
+    role: 'Irmã Gêmea • Campeã da Cavalaria',
+    bio: 'Ousada, alegre e imparável sobre seu corcel castanho, Tilly lidera a vanguarda com sua lança relâmpago. Gêmea de Mona, derruba portões inimigos antes que possam reagrupar.',
+  },
+  garrick: {
+    powerName: 'Fortaleza de Ferro',
+    powerDescription: 'Exército +25% Atq/Def e +25% Def Baluarte de Ferro dentro da aura de Garrick durante o turno inimigo!',
+    role: 'Guardião da Marca de Ferro',
+    bio: 'Um honrado general veterano preso por juramento à Coroa de Ferro. Embora defenda ferozmente as fortalezas fronteiriças, Garrick despreza a crueldade de Malakor contra civis.',
+  },
+  vespera: {
+    powerName: 'Voragem',
+    powerDescription: 'Exército +30% Atq, +15% Def, +1 Mov. Aéreo/Naval e Golpe Tempestuoso (2 PV área em 3 casas)!',
+    role: 'Grã-Almirante da Frota Tempestade',
+    bio: 'Mestra da magia tempestuosa e da guerra naval, Vespera comanda a Armada de Ferro pelo Arquipélago Partido, desafiando as asas de Percy e os portos de Solaria.',
+  },
+  kael: {
+    powerName: 'Forja Sobrecarga',
+    powerDescription: 'Exército +25% Atq, +20% Def, +40% Dano a Portões e repara +2 PV em Golens de Guerra e Cerco!',
+    role: 'Alto Artífice da Fundição',
+    bio: 'Um excêntrico engenheiro de cerco obcecado por Golens de Guerra arcanos e trabucos colossais. Kael trata cada batalha como um grande experimento de laboratório.',
+  },
+  malakor: {
+    powerName: 'Decreto de Ferro',
+    powerDescription: 'Exército +30% Atq, +25% Def e Dreno Obsidiano (1.5 PV área em 3 casas, curando Malakor)!',
+    role: 'Alto Regente do Bastião Obsidiano',
+    bio: 'O implacável usurpador que forjou a Coroa de Ferro e mergulhou o reino na guerra. Empunhando feitiçaria obsidiana, busca o domínio absoluto sobre Solaria.',
+  },
+};
+
+export const AI_PROFILE_ES: Record<AiDifficulty, { tagline: string; description: string }> = {
+  squire: {
+    tagline: 'Casual / Historia',
+    description: 'Toma decisiones imprecisas, ignora zonas de peligro y activa su Poder de Héroe de inmediato.',
+  },
+  captain: {
+    tagline: 'Equilibrado',
+    description: 'Prioriza aldeas, evita malos intercambios y recluta ejércitos equilibrados de armas combinadas.',
+  },
+  tactician: {
+    tagline: 'Astuto y Adaptable',
+    description: 'Usa mapas de amenaza, protege asedio, busca críticos posicionales, contrarresta tu ejército y mide sus Poderes.',
+  },
+  grandmaster: {
+    tagline: 'Estratega Implacable',
+    description: 'Coordina el orden de turno, busca críticos posicionales, protege Veteranos y optimiza sus Poderes de Héroe.',
+  },
+};
+
+export const AI_PROFILE_PT: Record<AiDifficulty, { tagline: string; description: string }> = {
+  squire: {
+    tagline: 'Casual / História',
+    description: 'Toma decisões imprecisas, ignora zonas de perigo e ativa o Poder de Herói imediatamente.',
+  },
+  captain: {
+    tagline: 'Equilibrado',
+    description: 'Prioriza vilas, evita trocas ruins e recruta exércitos equilibrados de armas combinadas.',
+  },
+  tactician: {
+    tagline: 'Ágil e Adaptável',
+    description: 'Usa mapas de ameaça, protege cerco, busca críticos posicionais, contra-ataca sua composição e cronometra Poderes.',
+  },
+  grandmaster: {
+    tagline: 'Estrategista Implacável',
+    description: 'Coordena a ordem das unidades, caça críticos posicionais, protege Veteranos e cronometra Poderes de Herói.',
+  },
+};
+
+export const WEATHER_SUMMARY_ES: Record<WeatherType, string> = {
+  clear: 'Condiciones estándar de batalla sin penalizaciones climáticas.',
+  rain: 'Caballería y asedio con ruedas −1 Mov. (mín. 2); asedio indirecto −10% Atq; visión en Niebla −1.',
+  stormy_seas: 'Barcos navales −1 Mov. (mín. 2); unidades aéreas −10% Atq.',
+  alpine_gale: 'Unidades aéreas −1 Mov. (mín. 2); +5% Def en Bosques, Montañas y Muros.',
+};
+
+export const WEATHER_SUMMARY_PT: Record<WeatherType, string> = {
+  clear: 'Condições padrão de batalha sem penalidades climáticas.',
+  rain: 'Cavalaria e cerco com rodas −1 Mov. (mín. 2); cerco indireto −10% Atq; visão na Névoa −1.',
+  stormy_seas: 'Navios −1 Mov. (mín. 2); unidades aéreas −10% Atq.',
+  alpine_gale: 'Unidades aéreas −1 Mov. (mín. 2); +5% Def em Florestas, Montanhas e Muralhas.',
+};
+
+export function getLocalizedUnitDescription(type: UnitTypeId, langOverride?: LanguageId): string {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'es') return UNIT_DESCRIPTIONS_ES[type] ?? UNIT_DEFS[type].description;
+  if (lang === 'pt') return UNIT_DESCRIPTIONS_PT[type] ?? UNIT_DEFS[type].description;
+  return UNIT_DEFS[type].description;
+}
+
+export function getLocalizedHeroPower(
+  heroId: HeroId,
+  langOverride?: LanguageId
+): { powerName: string; powerDescription: string } {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'es') {
+    const e = HERO_CONTENT_ES[heroId];
+    return { powerName: e.powerName, powerDescription: e.powerDescription };
+  }
+  if (lang === 'pt') {
+    const e = HERO_CONTENT_PT[heroId];
+    return { powerName: e.powerName, powerDescription: e.powerDescription };
+  }
+  const h = HERO_DEFS[heroId];
+  return { powerName: h.powerName, powerDescription: h.powerDescription };
+}
+
+export function getLocalizedHeroDossier(
+  heroId: HeroId,
+  langOverride?: LanguageId
+): { role: string; bio: string } {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'es') {
+    const e = HERO_CONTENT_ES[heroId];
+    return { role: e.role, bio: e.bio };
+  }
+  if (lang === 'pt') {
+    const e = HERO_CONTENT_PT[heroId];
+    return { role: e.role, bio: e.bio };
+  }
+  return CHARACTER_DOSSIERS[heroId];
+}
+
+export function getLocalizedAiProfile(
+  diff: AiDifficulty,
+  langOverride?: LanguageId
+): { tagline: string; description: string } {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'es') return AI_PROFILE_ES[diff];
+  if (lang === 'pt') return AI_PROFILE_PT[diff];
+  return { tagline: AI_PROFILES[diff].tagline, description: AI_PROFILES[diff].description };
+}
+
+export function getLocalizedWeatherSummary(
+  weather: WeatherType,
+  langOverride?: LanguageId
+): string {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'es') return WEATHER_SUMMARY_ES[weather];
+  if (lang === 'pt') return WEATHER_SUMMARY_PT[weather];
+  return WEATHER_INFO[weather].summary;
+}

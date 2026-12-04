@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { UNIT_DEFS } from '@/data/units';
-import { getLocalizedUnitName, useI18n } from '@/i18n';
+import { getLocalizedUnitDescription, getLocalizedUnitName, useI18n } from '@/i18n';
 import type { RealmId, UnitTypeId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 
@@ -89,10 +89,10 @@ export function RecruitModal({
             const affordable = gold >= def.cost && !blockedByTutorial;
             const rangeText =
               def.transportCapacity > 0
-                ? `Carry ${def.transportCapacity}`
+                ? t('stat.carry', { n: def.transportCapacity })
                 : def.minRange === def.maxRange
-                  ? `Rng ${def.minRange}`
-                  : `Rng ${def.minRange}–${def.maxRange}`;
+                  ? t('stat.rng', { range: def.minRange })
+                  : t('stat.rng', { range: `${def.minRange}–${def.maxRange}` });
 
             return (
               <button
@@ -108,16 +108,16 @@ export function RecruitModal({
                   <div className="recruit-card-title">
                     <strong>{getLocalizedUnitName(uType, lang)}</strong>
                     <div className="recruit-badges">
-                      <span>Move {def.move}</span>
+                      <span>{t('stat.move', { n: def.move })}</span>
                       <span>{rangeText}</span>
-                      {def.canCapture && <span className="cap-tag">⚑ Cap</span>}
+                      {def.canCapture && <span className="cap-tag">⚑ {t('stat.cap')}</span>}
                     </div>
                   </div>
                   <span className={`recruit-cost ${affordable ? '' : 'too-high'}`}>
                     {def.cost.toLocaleString()}G
                   </span>
                 </div>
-                <p className="recruit-desc">{def.description}</p>
+                <p className="recruit-desc">{getLocalizedUnitDescription(uType, lang)}</p>
               </button>
             );
           })}

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
-import { CHARACTER_DOSSIERS } from '@/data/campaign/banter';
 import {
   CAMPAIGN_INTERLUDES,
   isInterludeUnlocked,
@@ -13,8 +12,11 @@ import { RECRUITABLE_BY_DOMAIN, UNIT_DEFS } from '@/data/units';
 import type { PortraitId } from '@/engine/campaign';
 import type { RealmId, TerrainType, UnitTypeId } from '@/engine/types';
 import {
+  getLocalizedHeroDossier,
+  getLocalizedHeroPower,
   getLocalizedHeroTitle,
   getLocalizedTerrainName,
+  getLocalizedUnitDescription,
   getLocalizedUnitName,
   useI18n,
 } from '@/i18n';
@@ -282,10 +284,10 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                 const def = UNIT_DEFS[uType];
                 const rangeText =
                   def.transportCapacity > 0
-                    ? `Carry ${def.transportCapacity}`
+                    ? t('stat.carry', { n: def.transportCapacity })
                     : def.minRange === def.maxRange
-                      ? `Rng ${def.minRange}`
-                      : `Rng ${def.minRange}–${def.maxRange}`;
+                      ? t('stat.rng', { range: def.minRange })
+                      : t('stat.rng', { range: `${def.minRange}–${def.maxRange}` });
                 return (
                   <div key={uType} className="recruit-card codex-card">
                     <div className="recruit-card-top">
@@ -295,14 +297,14 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                       <div className="recruit-card-title">
                         <strong>{getLocalizedUnitName(uType, lang)}</strong>
                         <div className="recruit-badges">
-                          <span>Move {def.move}</span>
+                          <span>{t('stat.move', { n: def.move })}</span>
                           <span>{rangeText}</span>
-                          {def.canCapture && <span className="cap-tag">⚑ Cap</span>}
+                          {def.canCapture && <span className="cap-tag">⚑ {t('stat.cap')}</span>}
                         </div>
                       </div>
                       <span className="recruit-cost">{def.cost.toLocaleString()}G</span>
                     </div>
-                    <p className="recruit-desc">{def.description}</p>
+                    <p className="recruit-desc">{getLocalizedUnitDescription(uType, lang)}</p>
                   </div>
                 );
               })}
@@ -313,6 +315,7 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
             <div className="codex-hero-grid">
               {activeHeroList.map((hid) => {
                 const h = HERO_DEFS[hid];
+                const hp = getLocalizedHeroPower(hid, lang);
                 return (
                   <div
                     key={hid}
@@ -325,12 +328,12 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                         <span className="muted small">• {getLocalizedHeroTitle(hid, lang)}</span>
                       </div>
                       <div className="recruit-badges">
-                        <span>Aura {h.auraRadius} tiles</span>
-                        <span>+{h.auraOffenseBonus}% Atk</span>
-                        <span>+{h.auraDefenseBonus}% Def</span>
+                        <span>{t('stat.auraTiles', { n: h.auraRadius })}</span>
+                        <span>{t('stat.atkBonus', { n: h.auraOffenseBonus })}</span>
+                        <span>{t('stat.defBonus', { n: h.auraDefenseBonus })}</span>
                       </div>
                       <p className="recruit-desc">
-                        <strong>{h.powerName}:</strong> {h.powerDescription}
+                        <strong>{hp.powerName}:</strong> {hp.powerDescription}
                       </p>
                     </div>
                   </div>
@@ -342,21 +345,16 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
           {tab === 'terrain' && terrainSub === 'rules' && (
             <ul className="codex-rules">
               <li>
-                <strong>Terrain Stars:</strong> Each defense star reduces incoming damage by ~10%
-                (scaled by defender HP). Air units ignore ground terrain stars.
+                <strong>{t('codex.rule1Title')}</strong> {t('codex.rule1Body')}
               </li>
               <li>
-                <strong>Command Auras:</strong> Keep allies within 2 tiles of your Field Hero for
-                free Attack &amp; Defense buffs. Fighting charges your 100% Valor Hero Power!
+                <strong>{t('codex.rule2Title')}</strong> {t('codex.rule2Body')}
               </li>
               <li>
-                <strong>Capturing:</strong> Only <em>Swordsmen</em> and <em>Pikemen</em> can
-                capture Villages, Barracks, Aeries, Harbors, and enemy Citadels (20 capture points;
-                full-HP unit captures in 2 turns).
+                <strong>{t('codex.rule3Title')}</strong> {t('codex.rule3Body')}
               </li>
               <li>
-                <strong>Victory:</strong> Capture the enemy Citadel (HQ) or defeat all enemy units
-                to win!
+                <strong>{t('codex.rule4Title')}</strong> {t('codex.rule4Body')}
               </li>
             </ul>
           )}
@@ -375,9 +373,21 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                     </div>
                     <div className="recruit-badges">
                       {td.income > 0 && <span>+{td.income.toLocaleString()}G/t</span>}
-                      {td.healsDomain && <span>Heals {td.healsDomain}</span>}
-                      {td.recruitsDomain && <span>Recruits {td.recruitsDomain}</span>}
-                      {td.capturable && <span className="cap-tag">⚑ Cap</span>}
+                      {td.healsDomain && (
+                        <span>
+                          {t('stat.healsDomain', {
+                            domain: t(`domain.${td.healsDomain}` as const),
+                          })}
+                        </span>
+                      )}
+                      {td.recruitsDomain && (
+                        <span>
+                          {t('stat.recruitsDomain', {
+                            domain: t(`domain.${td.recruitsDomain}` as const),
+                          })}
+                        </span>
+                      )}
+                      {td.capturable && <span className="cap-tag">⚑ {t('stat.cap')}</span>}
                     </div>
                   </div>
                 );
@@ -388,19 +398,22 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
           {tab === 'chronicle' &&
             (chronicleSub === 'solaria' || chronicleSub === 'ironhold') && (
               <div className="codex-hero-grid">
-                {(chronicleSub === 'solaria' ? SOLARIA_HEROES : IRONHOLD_HEROES).map((hid) => (
-                  <div
-                    key={hid}
-                    className={`codex-hero-card ${chronicleSub}`}
-                  >
-                    <CodexHeroFace id={hid} />
-                    <div className="codex-hero-info">
-                      <strong>{HERO_DEFS[hid].name}</strong>
-                      <span className="muted small">{CHARACTER_DOSSIERS[hid].role}</span>
-                      <p className="recruit-desc">{CHARACTER_DOSSIERS[hid].bio}</p>
+                {(chronicleSub === 'solaria' ? SOLARIA_HEROES : IRONHOLD_HEROES).map((hid) => {
+                  const dossier = getLocalizedHeroDossier(hid, lang);
+                  return (
+                    <div
+                      key={hid}
+                      className={`codex-hero-card ${chronicleSub}`}
+                    >
+                      <CodexHeroFace id={hid} />
+                      <div className="codex-hero-info">
+                        <strong>{HERO_DEFS[hid].name}</strong>
+                        <span className="muted small">{dossier.role}</span>
+                        <p className="recruit-desc">{dossier.bio}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -416,7 +429,7 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                     item.perspective === 'ironhold'
                       ? '⚔ Ironhold'
                       : item.perspective === 'parley'
-                        ? '⚖ Parley'
+                        ? `⚖ ${t('codex.parleyBadge')}`
                         : '☀ Solaria';
                   return (
                     <button
@@ -426,15 +439,15 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                       onClick={() => setReplayInterlude(item)}
                       title={
                         unlocked
-                          ? `Rewatch "${item.title}"`
-                          : 'Continue the campaign to unlock this story interlude'
+                          ? t('codex.rewatchTip', { title: item.title })
+                          : t('codex.lockedInterludeTip')
                       }
                     >
                       <span className="codex-interlude-top">
                         <span className="codex-interlude-badge">{badge}</span>
                         {!unlocked && <span className="muted small">🔒</span>}
                       </span>
-                      <strong>{unlocked ? item.title : 'Locked Chapter Interlude'}</strong>
+                      <strong>{unlocked ? item.title : t('codex.lockedInterlude')}</strong>
                       <span className="muted small">{unlocked ? item.locationLabel : '—'}</span>
                     </button>
                   );

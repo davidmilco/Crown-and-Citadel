@@ -1,5 +1,6 @@
 import { HERO_DEFS } from '@/data/heroes';
 import type { HeroId, RealmId } from '@/engine/types';
+import { getLocalizedHeroPower, useI18n } from '@/i18n';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 export interface HeroPowerCutInData {
@@ -27,14 +28,16 @@ function CutInPortrait({ heroId, size = 76 }: { heroId: HeroId; size?: number })
 }
 
 export function HeroPowerCutIn({ data, onDismiss }: HeroPowerCutInProps) {
+  const { lang, t } = useI18n();
   const hero = HERO_DEFS[data.heroId];
+  const hp = getLocalizedHeroPower(data.heroId, lang);
   const isResonant = data.resonantSisterIds.length > 0;
 
   return (
     <div
       className={`hero-cutin-backdrop ${data.realm} ${isResonant ? 'resonant' : ''}`}
       onClick={onDismiss}
-      title="Click to dismiss"
+      title={t('cutin.dismissTip')}
     >
       <div className={`hero-cutin-banner ${data.realm} ${isResonant ? 'resonant' : ''}`}>
         <div className="hero-cutin-portraits">
@@ -48,16 +51,16 @@ export function HeroPowerCutIn({ data, onDismiss }: HeroPowerCutInProps) {
 
         <div className="hero-cutin-copy">
           <div className="hero-cutin-kicker">
-            {data.realm === 'solaria' ? '☀ HERO POWER' : '⚔ IRON CROWN POWER'}
+            {data.realm === 'solaria' ? `☀ ${t('cutin.solariaKicker')}` : `⚔ ${t('cutin.ironholdKicker')}`}
             {isResonant && (
               <span className="hero-cutin-resonance-pill">
-                ✦ 2× SISTER RESONANCE!
+                ✦ {t('cutin.resonance')}
               </span>
             )}
           </div>
-          <div className="hero-cutin-title">{data.powerName}</div>
+          <div className="hero-cutin-title">{hp.powerName}</div>
           <div className="hero-cutin-sub">
-            <strong>{hero.name}</strong> — {hero.powerDescription}
+            <strong>{hero.name}</strong> — {hp.powerDescription}
           </div>
         </div>
       </div>

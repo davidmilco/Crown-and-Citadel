@@ -13,6 +13,7 @@ export interface MissionTranslation {
 
 export interface PuzzleTranslation {
   title: string;
+  subtitle: string;
   conceptTag: string;
   hint: string;
 }
@@ -44,6 +45,7 @@ export function getLocalizedPuzzle(puzzle: PuzzleTrial, langOverride?: LanguageI
   return {
     ...puzzle,
     title: tr.title,
+    subtitle: tr.subtitle,
     conceptTag: tr.conceptTag,
     hint: tr.hint,
   };

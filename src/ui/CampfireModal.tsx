@@ -6,6 +6,7 @@ import {
   type SupportScene,
 } from '@/data/supports';
 import type { HeroId } from '@/engine/types';
+import { useI18n } from '@/i18n';
 import type { CampaignProgress } from '@/store/persistence';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
@@ -27,6 +28,7 @@ export function CampfireModal({
   onMarkRead,
   onClose,
 }: CampfireModalProps) {
+  const { t } = useI18n();
   const [activeScene, setActiveScene] = useState<SupportScene | null>(null);
   const readSet = new Set(progress.readSupports ?? []);
 
@@ -50,16 +52,14 @@ export function CampfireModal({
         if (e.target === e.currentTarget && !activeScene) onClose();
       }}
     >
-      <div className="campfire-modal" role="dialog" aria-label="Sister Campfire Supports">
+      <div className="campfire-modal" role="dialog" aria-label={t('campfire.title')}>
         <div className="modal-header">
           <div>
-            <h2>🔥 Sisterhood Campfire</h2>
-            <p className="muted small">
-              Deploy pairs of Sisters together in battle to unlock C, B, and A Support conversations.
-            </p>
+            <h2>🔥 {t('campfire.title')}</h2>
+            <p className="muted small">{t('campfire.desc')}</p>
           </div>
           <button className="btn ghost" onClick={onClose}>
-            ✕ Close
+            ✕ {t('common.close')}
           </button>
         </div>
 
@@ -85,7 +85,9 @@ export function CampfireModal({
                     </strong>
                     <span className="campfire-bond-name">✦ {pair.bondName}</span>
                     <span className="muted small">
-                      {sorties} shared {sorties === 1 ? 'battle' : 'battles'}
+                      {sorties === 1
+                        ? t('campfire.sharedBattle', { n: sorties })
+                        : t('campfire.sharedBattles', { n: sorties })}
                       {rankAUnlocked && (
                         <strong className="campfire-crest"> • ♛ {pair.rankATitle}</strong>
                       )}
@@ -107,15 +109,15 @@ export function CampfireModal({
                         onClick={() => openScene(scene)}
                         title={
                           unlocked
-                            ? `Watch Rank ${scene.rank}: ${scene.title}`
-                            : `Complete ${scene.requiredSorties} shared battles together to unlock`
+                            ? `${t('campfire.rank', { rank: scene.rank })}: ${scene.title}`
+                            : t('campfire.lockedBattles', { n: scene.requiredSorties })
                         }
                       >
-                        <span className="rank-badge">Rank {scene.rank}</span>
+                        <span className="rank-badge">{t('campfire.rank', { rank: scene.rank })}</span>
                         <span className="rank-title">
-                          {unlocked ? scene.title : `🔒 ${scene.requiredSorties} battles`}
+                          {unlocked ? scene.title : `🔒 ${t('campfire.lockedBattles', { n: scene.requiredSorties })}`}
                         </span>
-                        {isNew && <span className="new-dot">NEW</span>}
+                        {isNew && <span className="new-dot">{t('campfire.new')}</span>}
                       </button>
                     );
                   })}

@@ -9,14 +9,26 @@ import {
   type LanguageId,
 } from '@/i18n/core';
 import { getLocalizedMission, getLocalizedPuzzle } from '@/i18n/campaign';
+import {
+  getLocalizedAiProfile,
+  getLocalizedHeroDossier,
+  getLocalizedHeroPower,
+  getLocalizedUnitDescription,
+  getLocalizedWeatherSummary,
+} from '@/i18n/content';
 import { EN_UI, type UiKey } from '@/i18n/en';
 import { ES_UI } from '@/i18n/es';
 import { PT_UI } from '@/i18n/pt';
 
 export {
   getLanguage,
+  getLocalizedAiProfile,
+  getLocalizedHeroDossier,
+  getLocalizedHeroPower,
   getLocalizedMission,
   getLocalizedPuzzle,
+  getLocalizedUnitDescription,
+  getLocalizedWeatherSummary,
   setLanguage,
   subscribeLanguage,
   SUPPORTED_LANGUAGES,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import type { PortraitId } from '@/engine/campaign';
+import { useI18n } from '@/i18n';
 import {
   exportAllProfilesJson,
   importAllProfilesJson,
@@ -34,6 +35,7 @@ export function ProfileModal({
   onBackupImported,
   onClose,
 }: ProfileModalProps) {
+  const { t } = useI18n();
   const [confirmResetId, setConfirmResetId] = useState<PlayerProfileId | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -47,7 +49,7 @@ export function ProfileModal({
     a.download = `crown-and-citadel-saves-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setBackupStatus('Saved backup file!');
+    setBackupStatus(t('profile.savedBackup'));
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -57,9 +59,9 @@ export function ProfileModal({
     const ok = await importAllProfilesJson(text);
     if (ok) {
       onBackupImported();
-      setBackupStatus('Imported family saves successfully!');
+      setBackupStatus(t('profile.importOk'));
     } else {
-      setBackupStatus('Invalid backup file.');
+      setBackupStatus(t('profile.importErr'));
     }
     e.target.value = '';
   }
@@ -79,16 +81,14 @@ export function ProfileModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="profile-modal" role="dialog" aria-label="Switch Player Profile">
+      <div className="profile-modal" role="dialog" aria-label={t('profile.title')}>
         <div className="recruit-modal-head">
           <div>
-            <h2>👑 Who&apos;s Playing?</h2>
-            <p className="muted small">
-              Every player has their own completely separate campaign progress, high scores, branch choice, and Quicksave.
-            </p>
+            <h2>👑 {t('profile.title')}</h2>
+            <p className="muted small">{t('profile.desc')}</p>
           </div>
           <button className="btn ghost" onClick={onClose}>
-            ✕ Close
+            ✕ {t('common.close')}
           </button>
         </div>
 
@@ -117,20 +117,22 @@ export function ProfileModal({
                     <div className="profile-name-line">
                       <strong>{profile.name}</strong>
                       <span className="muted small">• {profile.subtitle}</span>
-                      {isActive && <span className="profile-active-tag">Active</span>}
+                      {isActive && <span className="profile-active-tag">{t('profile.active')}</span>}
                     </div>
                     <div className="profile-stats-line">
                       <span>
-                        {cleared} / {TOTAL_STORY_MISSIONS} Missions Cleared
+                        {t('profile.missionsCleared', { cleared, total: TOTAL_STORY_MISSIONS })}
                       </span>
                       {summary?.chosenBranch && (
                         <span className="profile-branch-tag">
-                          {summary.chosenBranch === 'vanguard' ? '⚔ Vanguard' : '🛡 Bulwark'}
+                          {summary.chosenBranch === 'vanguard'
+                            ? `⚔ ${t('profile.vanguard')}`
+                            : `🛡 ${t('profile.bulwark')}`}
                         </span>
                       )}
                       {summary?.hasQuicksave && (
                         <span className="profile-qs-tag">
-                          💾 Saved (Turn {summary.quicksaveTurn})
+                          💾 {t('profile.savedTurn', { turn: summary.quicksaveTurn ?? 1 })}
                         </span>
                       )}
                     </div>
@@ -146,16 +148,16 @@ export function ProfileModal({
                         onClose();
                       }}
                     >
-                      Play
+                      {t('profile.play')}
                     </button>
                   )}
                   {hasData && !isConfirming && (
                     <button
                       className="btn ghost"
                       onClick={() => setConfirmResetId(profile.id)}
-                      title={`Reset ${profile.name}'s campaign progress and quicksave`}
+                      title={`${t('profile.reset')} — ${profile.name}`}
                     >
-                      Reset
+                      {t('profile.reset')}
                     </button>
                   )}
                   {isConfirming && (
@@ -167,13 +169,13 @@ export function ProfileModal({
                           setConfirmResetId(null);
                         }}
                       >
-                        Confirm Reset
+                        {t('profile.confirmReset')}
                       </button>
                       <button
                         className="btn ghost"
                         onClick={() => setConfirmResetId(null)}
                       >
-                        Cancel
+                        {t('common.cancel')}
                       </button>
                     </>
                   )}
@@ -185,17 +187,17 @@ export function ProfileModal({
 
         <div className="profile-backup-bar">
           <span className="muted small">
-            {backupStatus ?? 'Move progress to another laptop or tablet with a backup file:'}
+            {backupStatus ?? t('profile.backupPrompt')}
           </span>
           <div className="profile-row-actions">
             <button className="btn ghost" onClick={() => void handleExport()}>
-              ⬇ Export Saves
+              ⬇ {t('profile.exportSaves')}
             </button>
             <button
               className="btn ghost"
               onClick={() => fileInputRef.current?.click()}
             >
-              ⬆ Import Saves
+              ⬆ {t('profile.importSaves')}
             </button>
             <input
               ref={fileInputRef}

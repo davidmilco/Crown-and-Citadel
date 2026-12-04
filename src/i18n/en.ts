@@ -341,6 +341,183 @@ export const EN_UI = {
     'March your {unit} to the glowing tile so they are ready to strike next turn.',
   'sage.endTurn':
     'Your army is in great shape! Tap End Turn to see what Ironhold does next.',
+
+  // Codex & Unit/Terrain Stat Badges (9.2.1)
+  'stat.move': 'Move {n}',
+  'stat.rng': 'Rng {range}',
+  'stat.carry': 'Carry {n}',
+  'stat.cap': 'Cap',
+  'stat.auraTiles': 'Aura {n} tiles',
+  'stat.auraShort': 'Aura {n}t (+{atk}% Atk)',
+  'stat.atkBonus': '+{n}% Atk',
+  'stat.defBonus': '+{n}% Def',
+  'stat.healsDomain': 'Heals {domain}',
+  'stat.recruitsDomain': 'Recruits {domain}',
+  'domain.land': 'land',
+  'domain.air': 'air',
+  'domain.naval': 'naval',
+  'codex.rule1Title': 'Terrain Stars:',
+  'codex.rule1Body':
+    'Each defense star reduces incoming damage by ~10% (scaled by defender HP). Air units ignore ground terrain stars.',
+  'codex.rule2Title': 'Command Auras:',
+  'codex.rule2Body':
+    'Keep allies within 2 tiles of your Field Hero for free Attack & Defense buffs. Fighting charges your 100% Valor Hero Power!',
+  'codex.rule3Title': 'Capturing:',
+  'codex.rule3Body':
+    'Only Swordsmen and Pikemen can capture Villages, Barracks, Aeries, Harbors, and enemy Citadels (20 capture points; full-HP unit captures in 2 turns).',
+  'codex.rule4Title': 'Victory:',
+  'codex.rule4Body':
+    'Capture the enemy Citadel (HQ) or defeat all enemy units to win!',
+  'codex.parleyBadge': 'Parley',
+  'codex.lockedInterlude': 'Locked Chapter Interlude',
+  'codex.lockedInterludeTip': 'Continue the campaign to unlock this story interlude',
+  'codex.rewatchTip': 'Rewatch "{title}"',
+
+  // War Room Skirmish Setup (9.2.1)
+  'warRoom.fairGuarantee':
+    'Fair AI Guarantee: all 4 CPU tiers play by the exact same income, rules, and combat formulas.',
+  'warRoom.matchMode': 'Match Mode',
+  'warRoom.mode1p': '1P vs. Fair CPU',
+  'warRoom.mode1pTag': 'Solo Skirmish',
+  'warRoom.mode1pDesc':
+    'Challenge Squire, Captain, Tactician, or Grandmaster CPU with zero resource cheating.',
+  'warRoom.mode2pTag': 'Sister vs. Sister!',
+  'warRoom.mode2pDesc':
+    'Two human players take turns on the same device — Player 2 can pick any Sister or Commander!',
+  'warRoom.selectBattlefield': '1. Select Battlefield ({count})',
+  'warRoom.filterAll': 'All ({count})',
+  'warRoom.filterLand': 'Land',
+  'warRoom.filterNaval': 'Naval',
+  'warRoom.filterSiege': 'Siege',
+  'warRoom.filterWide': 'Panoramic',
+  'warRoom.yourHero': '2. Your Field Hero (Solaria)',
+  'warRoom.enemyHero': '3. Enemy Hero (Ironhold)',
+  'warRoom.p2Hero': '3. Player 2 Hero (Any Commander!)',
+  'warRoom.cpuDifficulty': '4. CPU Tactical Difficulty',
+  'warRoom.modifiers': '{step}. Optional Battle Modifiers (Fair AI)',
+  'warRoom.goldStandard': 'Standard',
+  'warRoom.goldRich': 'Rich (+4k)',
+  'warRoom.goldBlitz': 'Blitz (+10k)',
+  'warRoom.fullVision': 'Full Vision',
+  'warRoom.fogEnabled': 'Fog of War',
+  'warRoom.fogTip':
+    'Units & owned properties reveal nearby tiles; enemies in Woods require adjacent spotting. Honored fairly by CPU!',
+  'warRoom.launchSkirmish': 'Launch Skirmish',
+  'warRoom.launchHotseat': 'Launch 2P Hotseat',
+
+  // Profile Modal (9.2.1)
+  'profile.title': "Who's Playing?",
+  'profile.desc':
+    'Every player has their own completely separate campaign progress, high scores, branch choice, and Quicksave.',
+  'profile.active': 'Active',
+  'profile.missionsCleared': '{cleared} / {total} Missions Cleared',
+  'profile.vanguard': 'Vanguard',
+  'profile.bulwark': 'Bulwark',
+  'profile.savedTurn': 'Saved (Turn {turn})',
+  'profile.play': 'Play',
+  'profile.reset': 'Reset',
+  'profile.confirmReset': 'Confirm Reset',
+  'profile.backupPrompt': 'Move progress to another laptop or tablet with a backup file:',
+  'profile.exportSaves': 'Export Saves',
+  'profile.importSaves': 'Import Saves',
+  'profile.savedBackup': 'Saved backup file!',
+  'profile.importOk': 'Imported family saves successfully!',
+  'profile.importErr': 'Invalid backup file.',
+
+  // Trophy Room Modal (9.2.1)
+  'trophy.title': "{name}'s Trophy Room",
+  'trophy.summary': '{unlocked} / {total} Medals Unlocked • {cleared} / {missions} Missions Cleared',
+  'trophy.sRanks': 'S-Ranks Earned',
+  'trophy.battlesWon': 'Battles Won',
+  'trophy.enemiesDefeated': 'Enemies Defeated',
+  'trophy.gatesBreached': 'Gates Breached',
+  'trophy.dragonsSlain': 'Dragons Slain',
+  'trophy.favoriteSister': 'Favorite Sister',
+  'trophy.b.first_win.name': 'First Victory',
+  'trophy.b.first_win.desc': 'Win your very first battle for Solaria.',
+  'trophy.b.s_rank.name': 'S-Rank Strategist',
+  'trophy.b.s_rank.desc': 'Earn an S-Rank on any campaign mission.',
+  'trophy.b.gate_breaker.name': 'Gate Breaker',
+  'trophy.b.gate_breaker.desc': 'Breach 3 Ironhold Castle Gates.',
+  'trophy.b.hero_aura.name': 'Valor Unleashed',
+  'trophy.b.hero_aura.desc': 'Activate Hero Powers 5 times in battle.',
+  'trophy.b.dragon_slayer.name': 'Dragon Slayer',
+  'trophy.b.dragon_slayer.desc': 'Defeat an Ironhold Dragon in combat.',
+  'trophy.b.act1_hero.name': 'Liberator of Solaria',
+  'trophy.b.act1_hero.desc': "Complete Act I (Mission 5: Solaria's Dawn).",
+  'trophy.b.branch_victor.name': 'Crown & Citadel',
+  'trophy.b.branch_victor.desc': 'Complete either the Vanguard or Bulwark Finale.',
+  'trophy.b.master_tactician.name': 'Grand Tactician',
+  'trophy.b.master_tactician.desc': 'Earn 10 or more S-Ranks across the campaign.',
+
+  // Campfire Supports Modal (9.2.1)
+  'campfire.title': 'Sisterhood Campfire',
+  'campfire.desc':
+    'Deploy pairs of Sisters together in battle to unlock C, B, and A Support conversations.',
+  'campfire.sharedBattle': '{n} shared battle',
+  'campfire.sharedBattles': '{n} shared battles',
+  'campfire.rank': 'Rank {rank}',
+  'campfire.lockedBattles': '{n} battles',
+  'campfire.new': 'NEW',
+
+  // Rebel Council Branch Choice Modal (9.2.1)
+  'council.title': "The Rebel Council — Choose Solaria's Path",
+  'council.desc':
+    "Solaria's capital is free, but High Regent Malakor still holds the Iron Throne. All four sisters stay united on both paths — and you can replay the other branch anytime!",
+  'council.branchATitle': 'Branch A — Vanguard (“Push On”)',
+  'council.branchAStratLabel': "Percy & Tilly's Strategy:",
+  'council.branchAStrat':
+    "“If we stop at the river, Malakor will only rebuild his Dragons and crush us next winter. Cross the Archipelago, smash Kael's forges, and storm the Obsidian Keep!”",
+  'council.branchAMissionsLabel': '10 Missions (Act II-A & III-A):',
+  'council.branchAMissions':
+    "Offensive island-hopping, breaking Vespera's Armada, and storming Malakor's throne.",
+  'council.branchAActive': 'Vanguard Path Active',
+  'council.branchAVote': 'Vote Vanguard (Push On)',
+  'council.branchBTitle': 'Branch B — Bulwark (“Hold & Fortify”)',
+  'council.branchBStratLabel': "Wren & Mona's Strategy:",
+  'council.branchBStrat':
+    "“We fought to free our homes, not become conquerors. Hold an unbreakable border, spare surrendering garrisons, and let Malakor's empire collapse when he overextends!”",
+  'council.branchBMissionsLabel': '10 Missions (Act II-B & III-B):',
+  'council.branchBMissions':
+    "Frontier sieges, breaking blockades, winning over Garrick, and shattering Malakor's Grand Invasion at Solaria's Gates.",
+  'council.branchBActive': 'Bulwark Path Active',
+  'council.branchBVote': 'Vote Bulwark (Hold & Fortify)',
+
+  // Combat Cutscene & Hero Power Cut-In (9.2.1)
+  'cutscene.skipTip': 'Click to skip combat cutscene',
+  'cutscene.critBanner': '{crit} CRIT! (+15%)',
+  'cutscene.tandemBanner': 'MONA FOLLOW-UP! (2× TANDEM STRIKE)',
+  'cutscene.galeBanner': 'GALE SWOOP! ({name} −{dmg})',
+  'cutscene.vet': 'Vet',
+  'cutscene.aura': 'Aura',
+  'cutscene.breached': 'BREACHED!',
+  'cutin.solariaKicker': 'HERO POWER',
+  'cutin.ironholdKicker': 'IRON CROWN POWER',
+  'cutin.resonance': '2× SISTER RESONANCE!',
+  'cutin.dismissTip': 'Click to dismiss',
+
+  // Battle Action Bar & Inspector Chrome (9.2.1)
+  'battle.actionCapture': 'Capture',
+  'battle.actionAttack': 'Attack {target}',
+  'battle.actionGate': 'Gate (-{dmg})',
+  'battle.actionBreachGate': 'Breach Castle Gate (-{dmg} HP)',
+  'battle.actionHeal': 'Heal {target}',
+  'battle.actionWait': 'Wait',
+  'battle.actionWaitHere': 'Wait Here',
+  'battle.actionUnload': 'Unload {unit}',
+  'battle.actionSplit': 'Split {hero}',
+  'battle.actionSwoop': 'Swoop +~{dmg}',
+  'battle.actionNoCtr': 'No Ctr',
+  'battle.actionCtr': 'Ctr ~{dmg}',
+  'battle.selectedUnit': 'Selected Unit',
+  'battle.inspectedTile': 'Inspected Tile',
+  'battle.ownerNeutral': 'Neutral',
+  'battle.defenseStars': 'Defense',
+  'battle.incomePerTurn': 'Income',
+  'battle.gateIntegrity': 'Gate Integrity',
+  'battle.captureProgress': 'Capture Progress',
+  'battle.unitsSummary': '{count} units',
+  'battle.yourHpRange': 'Range {min}–{max} · Your HP {before}→{after}',
 } as const;
 
 export type UiKey = keyof typeof EN_UI;

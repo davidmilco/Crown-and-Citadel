@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import { AI_DIFFICULTY_LIST } from '@/ai/profiles';
 import { ALL_CAMPAIGN_MISSIONS, EPILOGUE_MISSIONS } from '@/data/campaign';
 import { CAMPAIGN_INTERLUDES } from '@/data/campaign/interludes';
+import { HERO_DEFS } from '@/data/heroes';
 import { PUZZLE_TRIALS } from '@/data/puzzles';
 import { SISTER_SUPPORTS } from '@/data/supports';
 import { TUTORIAL_LESSONS } from '@/data/tutorial';
+import { UNIT_DEFS } from '@/data/units';
+import type { HeroId, UnitTypeId, WeatherType } from '@/engine/types';
 import {
   getLanguage,
+  getLocalizedAiProfile,
+  getLocalizedHeroDossier,
+  getLocalizedHeroPower,
   getLocalizedMastery,
   getLocalizedMission,
   getLocalizedPuzzle,
   getLocalizedTerrainName,
+  getLocalizedUnitDescription,
   getLocalizedUnitName,
+  getLocalizedWeatherSummary,
   setLanguage,
   SUPPORTED_LANGUAGES,
   t,
@@ -72,6 +81,8 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
       expect(PUZZLES_PT[p.id], `Missing PT puzzle translation: ${p.id}`).toBeDefined();
       expect(getLocalizedPuzzle(p, 'es').title).toBe(PUZZLES_ES[p.id].title);
       expect(getLocalizedPuzzle(p, 'pt').title).toBe(PUZZLES_PT[p.id].title);
+      expect(getLocalizedPuzzle(p, 'es').subtitle).not.toBe(p.subtitle);
+      expect(getLocalizedPuzzle(p, 'pt').subtitle).not.toBe(p.subtitle);
     }
   });
 
@@ -106,6 +117,53 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
     for (const text of allLines) {
       expect(translateDialogueText(text, 'es'), `Missing ES dialogue: ${text}`).not.toBe(text);
       expect(translateDialogueText(text, 'pt'), `Missing PT dialogue: ${text}`).not.toBe(text);
+    }
+  });
+
+  it('localizes all 22 unit descriptions, 8 hero powers & dossiers, 4 AI profiles, and 4 weather summaries in ES and PT-BR (9.2.1)', () => {
+    const unitIds = Object.keys(UNIT_DEFS) as UnitTypeId[];
+    expect(unitIds.length).toBe(22);
+    for (const uid of unitIds) {
+      const en = getLocalizedUnitDescription(uid, 'en');
+      const es = getLocalizedUnitDescription(uid, 'es');
+      const pt = getLocalizedUnitDescription(uid, 'pt');
+      expect(es.trim().length, `Empty ES unit desc: ${uid}`).toBeGreaterThan(10);
+      expect(pt.trim().length, `Empty PT unit desc: ${uid}`).toBeGreaterThan(10);
+      expect(es, `Untranslated ES unit desc: ${uid}`).not.toBe(en);
+      expect(pt, `Untranslated PT unit desc: ${uid}`).not.toBe(en);
+    }
+
+    const heroIds = Object.keys(HERO_DEFS) as HeroId[];
+    expect(heroIds.length).toBe(8);
+    for (const hid of heroIds) {
+      const enP = getLocalizedHeroPower(hid, 'en');
+      const esP = getLocalizedHeroPower(hid, 'es');
+      const ptP = getLocalizedHeroPower(hid, 'pt');
+      expect(esP.powerDescription, `Untranslated ES hero power: ${hid}`).not.toBe(enP.powerDescription);
+      expect(ptP.powerDescription, `Untranslated PT hero power: ${hid}`).not.toBe(enP.powerDescription);
+
+      const enD = getLocalizedHeroDossier(hid, 'en');
+      const esD = getLocalizedHeroDossier(hid, 'es');
+      const ptD = getLocalizedHeroDossier(hid, 'pt');
+      expect(esD.bio, `Untranslated ES hero bio: ${hid}`).not.toBe(enD.bio);
+      expect(ptD.bio, `Untranslated PT hero bio: ${hid}`).not.toBe(enD.bio);
+    }
+
+    for (const prof of AI_DIFFICULTY_LIST) {
+      const enA = getLocalizedAiProfile(prof.id, 'en');
+      const esA = getLocalizedAiProfile(prof.id, 'es');
+      const ptA = getLocalizedAiProfile(prof.id, 'pt');
+      expect(esA.description, `Untranslated ES AI profile: ${prof.id}`).not.toBe(enA.description);
+      expect(ptA.description, `Untranslated PT AI profile: ${prof.id}`).not.toBe(enA.description);
+    }
+
+    const weathers: WeatherType[] = ['clear', 'rain', 'stormy_seas', 'alpine_gale'];
+    for (const w of weathers) {
+      const enW = getLocalizedWeatherSummary(w, 'en');
+      const esW = getLocalizedWeatherSummary(w, 'es');
+      const ptW = getLocalizedWeatherSummary(w, 'pt');
+      expect(esW, `Untranslated ES weather: ${w}`).not.toBe(enW);
+      expect(ptW, `Untranslated PT weather: ${w}`).not.toBe(enW);
     }
   });
 });
