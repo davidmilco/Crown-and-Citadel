@@ -301,6 +301,9 @@ export function CombatCutsceneOverlay({
   const hasCounterFollowUp = Boolean(
     clash.defenderTandemHeroId && (clash.counterFollowUpDamage ?? 0) > 0
   );
+  const hasGaleSwoop = Boolean(
+    clash.galeSwoopDefenderType && (clash.galeSwoopDamage ?? 0) > 0
+  );
 
   useEffect(() => {
     setImpacted(false);
@@ -420,7 +423,13 @@ export function CombatCutsceneOverlay({
   };
   const leftHp = computeDisplayHp(leftSide);
   const rightHp = computeDisplayHp(rightSide);
-  const finalImpact = (hasAtkFollowUp || hasCounterFollowUp) ? secondImpact : impacted;
+  const galeRearHp = hasGaleSwoop
+    ? secondImpact
+      ? (clash.galeSwoopDefenderHpAfter ?? 0)
+      : (clash.galeSwoopDefenderHpBefore ?? 0)
+    : 0;
+  const finalImpact =
+    hasAtkFollowUp || hasCounterFollowUp || hasGaleSwoop ? secondImpact : impacted;
 
   return (
     <div
@@ -431,7 +440,7 @@ export function CombatCutsceneOverlay({
       <div
         className={`cutscene-box ${
           (impacted && (clash.critLabel || clash.defenderKo || clash.gateBreached)) ||
-          (secondImpact && (hasAtkFollowUp || hasCounterFollowUp))
+          (secondImpact && (hasAtkFollowUp || hasCounterFollowUp || hasGaleSwoop))
             ? 'impact-heavy'
             : ''
         }`}
@@ -446,13 +455,24 @@ export function CombatCutsceneOverlay({
             ✦ MONA FOLLOW-UP! (2× TANDEM STRIKE)
           </div>
         )}
+        {secondImpact && hasGaleSwoop && (
+          <div
+            className={`cutscene-gale-banner ${
+              clash.critLabel || hasAtkFollowUp || hasCounterFollowUp ? 'below-crit' : ''
+            }`}
+          >
+            ✦ GALE SWOOP! ({clash.galeSwoopDefenderName} −{clash.galeSwoopDamage})
+          </div>
+        )}
         <div
           className={`cutscene-volley ${solariaIsAttacker ? 'dir-right' : 'dir-left'} fx-${fxKind}`}
           aria-hidden="true"
         />
-        {secondImpact && hasAtkFollowUp && (
+        {secondImpact && (hasAtkFollowUp || hasGaleSwoop) && (
           <div
-            className={`cutscene-volley ${solariaIsAttacker ? 'dir-right' : 'dir-left'} fx-arcane`}
+            className={`cutscene-volley ${solariaIsAttacker ? 'dir-right' : 'dir-left'} ${
+              hasGaleSwoop && !hasAtkFollowUp ? 'fx-gale' : 'fx-arcane'
+            }`}
             aria-hidden="true"
           />
         )}
@@ -475,6 +495,20 @@ export function CombatCutsceneOverlay({
               {Math.max(0, leftHp)}
               {leftSide.maxHp > 100 ? ` / ${leftSide.maxHp}` : ''} HP
             </div>
+            {hasGaleSwoop && !leftSide.isAttacker && (
+              <div className="cutscene-gale-hud">
+                <span className="cutscene-gale-hud-name">
+                  ✦ {clash.galeSwoopDefenderName}
+                </span>
+                <div className="cutscene-gale-hp-bar">
+                  <div
+                    className="cutscene-gale-hp-fill"
+                    style={{ width: `${Math.max(0, Math.min(100, galeRearHp))}%` }}
+                  />
+                </div>
+                <span className="cutscene-gale-hud-hp">{Math.max(0, galeRearHp)}</span>
+              </div>
+            )}
           </div>
 
           <div className="cutscene-stage">
@@ -561,6 +595,28 @@ export function CombatCutsceneOverlay({
             {finalImpact && leftSide.breached && (
               <div className="cutscene-stamp">BREACHED!</div>
             )}
+            {hasGaleSwoop && !leftSide.isAttacker && clash.galeSwoopDefenderType && (
+              <>
+                <div
+                  className={`cutscene-actor gale-rear ${
+                    secondImpact ? 'hit-shake' : ''
+                  } ${secondImpact && clash.galeSwoopKo ? 'actor-ko' : ''}`}
+                >
+                  <CutsceneSprite
+                    type={clash.galeSwoopDefenderType}
+                    owner={leftSide.owner}
+                    heroId={clash.galeSwoopDefenderHeroId}
+                    isGate={false}
+                  />
+                </div>
+                {secondImpact && (
+                  <div className="cutscene-dmg-gale">
+                    ✦ -{clash.galeSwoopDamage}
+                    {clash.galeSwoopKo ? ' KO!' : ''}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
 
@@ -585,6 +641,20 @@ export function CombatCutsceneOverlay({
               {Math.max(0, rightHp)}
               {rightSide.maxHp > 100 ? ` / ${rightSide.maxHp}` : ''} HP
             </div>
+            {hasGaleSwoop && !rightSide.isAttacker && (
+              <div className="cutscene-gale-hud">
+                <span className="cutscene-gale-hud-name">
+                  ✦ {clash.galeSwoopDefenderName}
+                </span>
+                <div className="cutscene-gale-hp-bar">
+                  <div
+                    className="cutscene-gale-hp-fill"
+                    style={{ width: `${Math.max(0, Math.min(100, galeRearHp))}%` }}
+                  />
+                </div>
+                <span className="cutscene-gale-hud-hp">{Math.max(0, galeRearHp)}</span>
+              </div>
+            )}
           </div>
 
           <div className="cutscene-stage">
@@ -639,6 +709,28 @@ export function CombatCutsceneOverlay({
             {finalImpact && rightSide.ko && <div className="cutscene-stamp">KO!</div>}
             {finalImpact && rightSide.breached && (
               <div className="cutscene-stamp">BREACHED!</div>
+            )}
+            {hasGaleSwoop && !rightSide.isAttacker && clash.galeSwoopDefenderType && (
+              <>
+                <div
+                  className={`cutscene-actor gale-rear ${
+                    secondImpact ? 'hit-shake' : ''
+                  } ${secondImpact && clash.galeSwoopKo ? 'actor-ko' : ''}`}
+                >
+                  <CutsceneSprite
+                    type={clash.galeSwoopDefenderType}
+                    owner={rightSide.owner}
+                    heroId={clash.galeSwoopDefenderHeroId}
+                    isGate={false}
+                  />
+                </div>
+                {secondImpact && (
+                  <div className="cutscene-dmg-gale">
+                    ✦ -{clash.galeSwoopDamage}
+                    {clash.galeSwoopKo ? ' KO!' : ''}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

@@ -129,6 +129,7 @@ export function App() {
   const [zoomPct, setZoomPct] = useState(100);
   const [warRoomOpen, setWarRoomOpen] = useState(false);
   const [puzzlesOpen, setPuzzlesOpen] = useState(false);
+  const puzzleOriginRef = useRef<'title' | 'realm'>('title');
   const [puzzleHintOpen, setPuzzleHintOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const { lang, t } = useI18n();
@@ -534,6 +535,10 @@ export function App() {
           onEnterCampaign={enterRealmMap}
           onStartTutorial={() => startTutorial('tut_1')}
           onOpenWarRoom={() => setWarRoomOpen(true)}
+          onOpenPuzzles={() => {
+            puzzleOriginRef.current = 'title';
+            setPuzzlesOpen(true);
+          }}
           onOpenCodex={() => setCodexOpen(true)}
           onOpenSpriteLab={startSpriteLab}
         />
@@ -593,7 +598,10 @@ export function App() {
           onResumeQuicksave={resumeQuicksave}
           onChooseBranch={(b) => void chooseCampaignBranch(b)}
           onOpenWarRoom={() => setWarRoomOpen(true)}
-          onOpenPuzzles={() => setPuzzlesOpen(true)}
+          onOpenPuzzles={() => {
+            puzzleOriginRef.current = 'realm';
+            setPuzzlesOpen(true);
+          }}
           onOpenCodex={() => setCodexOpen(true)}
           onStartTutorial={() => startTutorial('tut_1')}
           onMarkSupportRead={(sid) => void markSupportSceneRead(sid)}
@@ -1054,33 +1062,63 @@ export function App() {
   const inspectTile = inspectCoord ? game.tiles[inspectCoord.y][inspectCoord.x] : null;
   const inspectUnit = inspectCoord ? getUnitAt(game, inspectCoord.x, inspectCoord.y) : undefined;
 
+  const isCutsceneActive = Boolean(
+    activeClash &&
+      (cutsceneMode === 'all' ||
+        (cutsceneMode === 'player' && activeClash.attackerOwner === 'solaria'))
+  );
+
   return (
     <div className="app-shell">
-      <header className="top-bar battle-top-bar">
+      <header className={`top-bar battle-top-bar ${activePuzzleId ? 'puzzle-mode' : ''}`}>
         <div className="battle-nav">
           <button
             className="btn ghost"
             onClick={() => {
-              if (game.winner) {
+              if (activePuzzleId) {
+                setPuzzleHintOpen(false);
+                if (puzzleOriginRef.current === 'title') {
+                  returnToTitle();
+                } else {
+                  returnToRealmMap();
+                }
+                setPuzzlesOpen(true);
+              } else if (game.winner) {
                 returnToRealmMap();
               } else {
                 setConfirmLeaveOpen(true);
               }
             }}
-            title={t('battle.realmMap')}
+            title={activePuzzleId ? t('realm.warAcademy') : t('battle.realmMap')}
           >
-            ← <span className="desktop-only">{t('battle.realmMap')}</span>
+            ←{' '}
+            <span className="desktop-only">
+              {activePuzzleId ? `🧩 ${t('realm.warAcademy')}` : t('battle.realmMap')}
+            </span>
           </button>
           <div className="brand">
             <h1>
               {activeTutorial
                 ? `🎓 Lesson ${activeTutorial.number}: ${activeTutorial.title}`
-                : activeMission
-                  ? `M${activeMission.number}: ${activeMission.title}`
-                  : currentMap.name}
+                : activePuzzleId
+                  ? (() => {
+                      const rawP = getPuzzleById(activePuzzleId);
+                      const locP = rawP ? getLocalizedPuzzle(rawP, lang) : null;
+                      return `🧩 ${t('realm.warAcademy')}: ${locP?.title ?? currentMap.name}`;
+                    })()
+                  : activeMission
+                    ? `M${activeMission.number}: ${activeMission.title}`
+                    : currentMap.name}
             </h1>
             <span className="subtitle desktop-only">
-              {isHotseatMatch ? '👥 2P Pass & Play' : `${AI_PROFILES[cpuDifficulty].name} CPU`} • {currentMap.sizeLabel}
+              {activePuzzleId
+                ? (() => {
+                    const rawP = getPuzzleById(activePuzzleId);
+                    return rawP
+                      ? `${t(`puzzles.obj.${rawP.objective.type}` as const)} • ${t('common.turn')} ${game.turn}/${rawP.maxTurns}`
+                      : t('realm.warAcademy');
+                  })()
+                : `${isHotseatMatch ? '👥 2P Pass & Play' : `${AI_PROFILES[cpuDifficulty].name} CPU`} • ${currentMap.sizeLabel}`}
             </span>
           </div>
         </div>
@@ -1342,19 +1380,25 @@ export function App() {
             const rawPuz = getPuzzleById(activePuzzleId);
             if (!rawPuz) return null;
             const puz = getLocalizedPuzzle(rawPuz, lang);
+            const objLabel = t(`puzzles.obj.${rawPuz.objective.type}` as const);
             return (
               <div className="puzzle-coach-bar">
                 <div className="puzzle-coach-main">
                   <span className="puzzle-tag">{puz.conceptTag}</span>
+                  <span className="academy-pill">
+                    {objLabel} • {t('common.turn')} {game.turn}/{rawPuz.maxTurns}
+                  </span>
                   <strong>{puz.title}</strong>
-                  <span className="muted small">— {puz.subtitle}</span>
+                  <span className="muted small puzzle-coach-sub" title={puz.subtitle}>
+                    — {puz.subtitle}
+                  </span>
                 </div>
                 <div className="puzzle-coach-actions">
                   <button
                     className="btn-cam"
                     onClick={() => setPuzzleHintOpen((v) => !v)}
                   >
-                    {puzzleHintOpen ? 'Hide Hint' : '💡 Hint'}
+                    {puzzleHintOpen ? t('puzzles.hideHint') : `💡 ${t('puzzles.hint')}`}
                   </button>
                   <button
                     className="btn-cam"
@@ -1363,7 +1407,7 @@ export function App() {
                       resetBattle();
                     }}
                   >
-                    ↻ Retry
+                    ↻ {t('common.restart')}
                   </button>
                 </div>
                 {puzzleHintOpen && (
@@ -1435,6 +1479,11 @@ export function App() {
                   >
                     ⚔ {UNIT_DEFS[enemy.type].name} (~{p.attackerDamageExpected}
                     {isKo ? ' ☠ KO!' : p.canCounter ? ` / Ctr ${p.counterDamageExpected}` : ' · No Ctr'})
+                    {p.galeSwoopActive && (
+                      <span className="gale-pill">
+                        ✦ Swoop +~{p.galeSwoopSecondaryDamage ?? 0}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -1537,14 +1586,11 @@ export function App() {
             />
           )}
 
-          {activeClash &&
-            dialogueQueue.length === 0 &&
-            (cutsceneMode === 'all' ||
-              (cutsceneMode === 'player' && activeClash.attackerOwner === 'solaria')) && (
-              <CombatCutsceneOverlay clash={activeClash} onDismiss={dismissClash} />
-            )}
+          {isCutsceneActive && activeClash && (
+            <CombatCutsceneOverlay clash={activeClash} onDismiss={dismissClash} />
+          )}
 
-          {dialogueQueue.length > 0 && (
+          {dialogueQueue.length > 0 && !isCutsceneActive && (
             <DialogueOverlay lines={dialogueQueue} onComplete={dismissDialogue} />
           )}
 
@@ -1770,7 +1816,7 @@ export function App() {
             </div>
           )}
 
-          {game.winner && dialogueQueue.length === 0 && activeTutorial && (
+          {game.winner && !isCutsceneActive && dialogueQueue.length === 0 && activeTutorial && (
             <div className="victory-overlay">
               <div className="victory-card">
                 <h2>🎓 Lesson {activeTutorial.number} Complete!</h2>
@@ -1799,7 +1845,7 @@ export function App() {
             </div>
           )}
 
-          {game.winner && dialogueQueue.length === 0 && activePuzzleId && (() => {
+          {game.winner && !isCutsceneActive && dialogueQueue.length === 0 && activePuzzleId && (() => {
             const puz = getPuzzleById(activePuzzleId);
             const nextPuz = puz
               ? PUZZLE_TRIALS.find((x) => x.number === puz.number + 1)
@@ -1845,8 +1891,19 @@ export function App() {
                         Next Trial →
                       </button>
                     ) : (
-                      <button className="btn ghost" onClick={returnToRealmMap}>
-                        ← Realm Map
+                      <button
+                        className="btn ghost"
+                        onClick={() => {
+                          setPuzzleHintOpen(false);
+                          if (puzzleOriginRef.current === 'title') {
+                            returnToTitle();
+                          } else {
+                            returnToRealmMap();
+                          }
+                          setPuzzlesOpen(true);
+                        }}
+                      >
+                        ← 🧩 {t('realm.warAcademy')}
                       </button>
                     )}
                   </div>
@@ -1855,7 +1912,7 @@ export function App() {
             );
           })()}
 
-          {game.winner && dialogueQueue.length === 0 && !activeTutorial && !activePuzzleId && (
+          {game.winner && !isCutsceneActive && dialogueQueue.length === 0 && !activeTutorial && !activePuzzleId && (
             <VictoryRankModal
               winner={game.winner}
               winReason={game.winReason}
@@ -1948,6 +2005,11 @@ export function App() {
                       </span>
                       {p.critLabel && (
                         <span className="crit-pill">⚡ {p.critLabel}</span>
+                      )}
+                      {p.galeSwoopActive && (
+                        <span className="gale-pill">
+                          ✦ Swoop +~{p.galeSwoopSecondaryDamage ?? 0}
+                        </span>
                       )}
                       {guaranteedKo ? (
                         <span className="ko-pill">☠ KO!</span>

@@ -43,6 +43,7 @@ import {
 import { HERO_DEFS } from '@/data/heroes';
 import { MAP_REGISTRY, type MapId } from '@/data/maps';
 import { getPuzzleById } from '@/data/puzzles';
+import { evaluatePuzzleObjective } from '@/engine/puzzleEngine';
 import { getTutorialLessonById, type TutorialStep } from '@/data/tutorial';
 import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
@@ -173,6 +174,14 @@ export interface CombatClash {
   defenderTandemHeroId?: HeroId;
   defenderTandemUnitType?: UnitTypeId;
   counterFollowUpDamage?: number;
+  galeSwoopDefenderId?: string;
+  galeSwoopDefenderName?: string;
+  galeSwoopDefenderType?: UnitTypeId;
+  galeSwoopDefenderHeroId?: HeroId;
+  galeSwoopDefenderHpBefore?: number;
+  galeSwoopDefenderHpAfter?: number;
+  galeSwoopDamage?: number;
+  galeSwoopKo?: boolean;
 }
 
 export type CutsceneMode = 'player' | 'all' | 'off';
@@ -588,6 +597,7 @@ function buildCombatClashAndSfx(
     const atkAfter = nextState.units.find((u) => u.id === atkEv.attackerId);
     const defAfter = nextState.units.find((u) => u.id === atkEv.defenderId);
     const counterEv = events.find((e) => e.type === 'counterattack');
+    const galeEv = events.find((e) => e.type === 'gale_swoop');
     const moveEv = events.find((e) => e.type === 'move' && e.unitId === atkEv.attackerId);
 
     if (atkBefore && defBefore) {
@@ -660,7 +670,30 @@ function buildCombatClashAndSfx(
         if (attackerKo) playKoSfx(counterDelay + (counterFollowUp > 0 ? 0.5 : 0.22));
       }
 
+      const galeSecBefore =
+        galeEv && galeEv.type === 'gale_swoop'
+          ? prevState.units.find((u) => u.id === galeEv.secondaryDefenderId)
+          : undefined;
+      const galeSecAfter =
+        galeEv && galeEv.type === 'gale_swoop'
+          ? nextState.units.find((u) => u.id === galeEv.secondaryDefenderId)
+          : undefined;
+      const galeDamage =
+        galeEv && galeEv.type === 'gale_swoop' ? galeEv.damage : 0;
+      const hasGaleSwoop = Boolean(galeSecBefore && galeDamage > 0);
+      const galeSwoopKo = Boolean(hasGaleSwoop && !galeSecAfter);
+      const galeSecDisplayName = galeSecBefore
+        ? galeSecBefore.heroId
+          ? HERO_DEFS[galeSecBefore.heroId].name
+          : UNIT_DEFS[galeSecBefore.type].name
+        : undefined;
+
+      if (hasGaleSwoop && galeSwoopKo) {
+        playKoSfx(0.62);
+      }
+
       const hasTandemDouble = atkFollowUp > 0 || counterFollowUp > 0;
+      const hasSecondBeat = hasTandemDouble || hasGaleSwoop;
       const atkDisplayName =
         atkBefore.heroId && atkBefore.tandemPartnerHeroId
           ? `${HERO_DEFS[atkBefore.heroId].name} & ${HERO_DEFS[atkBefore.tandemPartnerHeroId].name}`
@@ -678,10 +711,10 @@ function buildCombatClashAndSfx(
         id: clashSeq++,
         createdAt: now,
         durationMs: hasCounter
-          ? hasTandemDouble
+          ? hasSecondBeat
             ? 1580
             : 1200
-          : hasTandemDouble
+          : hasSecondBeat
             ? 1220
             : 820,
         mapId,
@@ -721,6 +754,14 @@ function buildCombatClashAndSfx(
         defenderTandemHeroId: defBefore.tandemPartnerHeroId,
         defenderTandemUnitType: defBefore.tandemPartnerUnitType,
         counterFollowUpDamage: counterFollowUp > 0 ? counterFollowUp : undefined,
+        galeSwoopDefenderId: hasGaleSwoop ? galeSecBefore?.id : undefined,
+        galeSwoopDefenderName: galeSecDisplayName,
+        galeSwoopDefenderType: hasGaleSwoop ? galeSecBefore?.type : undefined,
+        galeSwoopDefenderHeroId: hasGaleSwoop ? galeSecBefore?.heroId : undefined,
+        galeSwoopDefenderHpBefore: hasGaleSwoop ? galeSecBefore?.hp : undefined,
+        galeSwoopDefenderHpAfter: hasGaleSwoop ? (galeSecAfter ? galeSecAfter.hp : 0) : undefined,
+        galeSwoopDamage: hasGaleSwoop ? galeDamage : undefined,
+        galeSwoopKo: hasGaleSwoop ? galeSwoopKo : undefined,
       };
     }
   }
@@ -806,6 +847,12 @@ export const useGameStore = create<GameStore>((set, get) => {
     const activeMission = prevStore.activeMissionId
       ? getMissionById(prevStore.activeMissionId)
       : undefined;
+    const activePuzzle = prevStore.activePuzzleId
+      ? getPuzzleById(prevStore.activePuzzleId)
+      : undefined;
+    if (activePuzzle) {
+      nextState = evaluatePuzzleObjective(nextState, activePuzzle);
+    }
 
     if (activeMission) {
       const trig = evaluateMissionTriggers(
@@ -2238,15 +2285,61 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
       const { state: nextState } = dispatch({ type: 'END_TURN' });
       const activePuzzle = st.activePuzzleId ? getPuzzleById(st.activePuzzleId) : undefined;
-      if (activePuzzle && !nextState.winner && st.game.turn >= activePuzzle.maxTurns) {
-        set({
-          game: {
-            ...nextState,
-            winner: 'ironhold',
-            winReason: `Turn limit reached (${activePuzzle.maxTurns} turn${activePuzzle.maxTurns === 1 ? '' : 's'}). Retry and look for the tactical combo!`,
-          },
-          cpuBusy: false,
-        });
+      if (activePuzzle) {
+        if (!nextState.winner && nextState.activeRealm === 'ironhold') {
+          set({ cpuBusy: true });
+          const script = [...(activePuzzle.enemyTurnScripts?.[nextState.turn] ?? [])];
+          let stepIdx = 0;
+
+          const runNextScriptStep = () => {
+            const cur = get();
+            if (
+              cur.activePuzzleId !== activePuzzle.id ||
+              cur.game.winner ||
+              cur.game.activeRealm !== 'ironhold'
+            ) {
+              set({ cpuBusy: false });
+              return;
+            }
+
+            if (stepIdx < script.length) {
+              const act = script[stepIdx++];
+              let delayMs = 460;
+              try {
+                dispatch(act);
+                const afterStep = get();
+                if (afterStep.activeClash) {
+                  delayMs = Math.max(680, afterStep.activeClash.durationMs + 220);
+                }
+              } catch {
+                // Unit was defeated or blocked — skip cleanly
+                delayMs = 80;
+              }
+              window.setTimeout(runNextScriptStep, delayMs);
+              return;
+            }
+
+            // All scripted enemy actions finished — return turn to Solaria
+            const endRes = dispatch({ type: 'END_TURN' });
+            const after = endRes.state;
+            set({
+              cpuBusy: false,
+              selectedUnitId: null,
+              reachable: null,
+              pendingMoveTo: null,
+              undoSnapshot: null,
+              turnBanner: !after.winner
+                ? {
+                    id: Date.now(),
+                    realm: after.activeRealm,
+                    text: `Turn ${after.turn} / ${activePuzzle.maxTurns} — Solaria`,
+                  }
+                : null,
+            });
+          };
+
+          window.setTimeout(runNextScriptStep, 460);
+        }
         return;
       }
       if (!nextState.winner && nextState.players[nextState.activeRealm].isCpu) {

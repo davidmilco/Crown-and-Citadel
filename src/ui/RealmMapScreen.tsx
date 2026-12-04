@@ -16,6 +16,7 @@ import {
 import { getSisterBondDef, HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
 import { getUnlockedRelics, RELIC_DEFS } from '@/data/relics';
+import { PUZZLE_TRIALS } from '@/data/puzzles';
 import { countUnreadSupports } from '@/data/supports';
 import type { MissionDef } from '@/engine/campaign';
 import type { HeroId, RelicId } from '@/engine/types';
@@ -580,7 +581,7 @@ export function RealmMapScreen({
                     onOpenPuzzles();
                   }}
                 >
-                  🧩 {t('realm.warAcademy')} ({(progress.solvedPuzzles ?? []).length}/6)
+                  🧩 {t('realm.warAcademy')} ({(progress.solvedPuzzles ?? []).length}/{PUZZLE_TRIALS.length})
                 </button>
               </div>
             )}

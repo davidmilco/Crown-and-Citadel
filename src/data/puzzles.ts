@@ -1,19 +1,21 @@
-import type { GameAction, GameState, HeroId, TerrainType, Tile, Unit } from '@/engine/types';
+import { WING_GRANDMASTER_PUZZLES } from '@/data/puzzles/wingGrandmaster';
+import { WING_HEROIC_PUZZLES } from '@/data/puzzles/wingHeroic';
+import { WING_SIEGE_PUZZLES } from '@/data/puzzles/wingSiege';
+import { WING_SKY_SEA_PUZZLES } from '@/data/puzzles/wingSkySea';
+import type { PuzzleObjective, PuzzleTrial, PuzzleWingId } from '@/engine/puzzleEngine';
+import type { GameState, HeroId, TerrainType, Tile, Unit } from '@/engine/types';
 
-export interface PuzzleTrial {
-  id: string;
-  number: number;
-  title: string;
-  subtitle: string;
-  conceptTag: string;
-  hint: string;
-  maxTurns: number;
-  solariaHero: HeroId;
-  ironholdHero: HeroId;
-  createState: (seed?: number) => GameState;
-  /** Verified winning sequence (tested across 10 PRNG seeds in tests/puzzles.test.ts) */
-  solutionActions: GameAction[];
-}
+export type { PuzzleObjective, PuzzleTrial, PuzzleWingId };
+
+export const PUZZLE_WINGS: Array<{ id: PuzzleWingId; icon: string }> = [
+  { id: 'foundations', icon: '⚔' },
+  { id: 'heroic', icon: '★' },
+  { id: 'siege', icon: '⛏' },
+  { id: 'sky_sea', icon: '⛵' },
+  { id: 'grandmaster', icon: '♛' },
+];
+
+type LegacyPuzzleDef = Omit<PuzzleTrial, 'wing' | 'stars' | 'objective'>;
 
 function makeGrid(width: number, height: number, fill: TerrainType = 'plains'): Tile[][] {
   const tiles: Tile[][] = [];
@@ -80,7 +82,8 @@ function buildPuzzleState(opts: {
   };
 }
 
-export const PUZZLE_TRIALS: PuzzleTrial[] = [
+const FOUNDATIONS_RAW: LegacyPuzzleDef[] = [
+  // INTENT: Teach Knights' Charge Crit (+15% Atk after moving 4+ tiles). Riding down the road 4 tiles to (6,3) is required to 1-shot the 75 HP Ballista.
   {
     id: 'puzzle_1_thunder_charge',
     number: 1,
@@ -114,6 +117,7 @@ export const PUZZLE_TRIALS: PuzzleTrial[] = [
       { type: 'MOVE_AND_ATTACK', unitId: 'p1-knt', to: { x: 6, y: 3 }, targetUnitId: 'p1-bal' },
     ],
   },
+  // INTENT: Teach Tilly's Twin Thunder Hero Power (Breakthrough grants a 2nd action after breaching a Gate or scoring a KO). Must pop Hero Power, smash the Gate, then ride through to KO the Swordsmen.
   {
     id: 'puzzle_2_breakthrough',
     number: 2,
@@ -151,6 +155,7 @@ export const PUZZLE_TRIALS: PuzzleTrial[] = [
       { type: 'MOVE_AND_ATTACK', unitId: 'p2-tilly', to: { x: 6, y: 3 }, targetUnitId: 'p2-enemy' },
     ],
   },
+  // INTENT: Teach combining Mona's Starfall Ward AoE Hero Power with Pikemen Phalanx Crit (+15% Atk) to rout two healthy Ironhold Knights in 1 turn.
   {
     id: 'puzzle_3_starfall_phalanx',
     number: 3,
@@ -190,6 +195,7 @@ export const PUZZLE_TRIALS: PuzzleTrial[] = [
       { type: 'MOVE_AND_ATTACK', unitId: 'p3-mona', to: { x: 6, y: 5 }, targetUnitId: 'p3-k2' },
     ],
   },
+  // INTENT: Teach order of operations with Sun Cleric healing + Mountain High Ground Crit (+15% Atk). Must heal the 50 HP Ballista BEFORE firing so it deals full damage to the 48 HP War Golem.
   {
     id: 'puzzle_4_high_ground_heal',
     number: 4,
@@ -225,6 +231,7 @@ export const PUZZLE_TRIALS: PuzzleTrial[] = [
       { type: 'MOVE_AND_ATTACK', unitId: 'p4-bal', to: { x: 3, y: 3 }, targetUnitId: 'p4-golem' },
     ],
   },
+  // INTENT: Teach Sister Resonance (2x Hero Power bonus when two Sisters stand adjacent). Must move Wren beside Percy BEFORE popping Percy's Hero Power so the boosted Tailwind Gust + strike KO's the 90 HP Dragon.
   {
     id: 'puzzle_5_sister_resonance',
     number: 5,
@@ -261,6 +268,7 @@ export const PUZZLE_TRIALS: PuzzleTrial[] = [
       { type: 'MOVE_AND_ATTACK', unitId: 'p5-percy', to: { x: 5, y: 3 }, targetUnitId: 'p5-dragon' },
     ],
   },
+  // INTENT: Teach Fog of War Woods scouting. Enemies in Woods are invisible until an ally stands adjacent, so Outriders must scout beside (6,3) first so the Mountain Ballista can see and fire.
   {
     id: 'puzzle_6_mist_ambush',
     number: 6,
@@ -298,6 +306,21 @@ export const PUZZLE_TRIALS: PuzzleTrial[] = [
       { type: 'MOVE_AND_ATTACK', unitId: 'p6-bal', to: { x: 3, y: 3 }, targetUnitId: 'p6-ambush' },
     ],
   },
+];
+
+const WING_FOUNDATIONS_PUZZLES: PuzzleTrial[] = FOUNDATIONS_RAW.map((p) => ({
+  ...p,
+  wing: 'foundations' as const,
+  stars: 1 as const,
+  objective: { type: 'rout' as const },
+}));
+
+export const PUZZLE_TRIALS: PuzzleTrial[] = [
+  ...WING_FOUNDATIONS_PUZZLES,
+  ...WING_HEROIC_PUZZLES,
+  ...WING_SIEGE_PUZZLES,
+  ...WING_SKY_SEA_PUZZLES,
+  ...WING_GRANDMASTER_PUZZLES,
 ];
 
 export function getPuzzleById(id: string): PuzzleTrial | undefined {

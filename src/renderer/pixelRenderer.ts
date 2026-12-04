@@ -8,6 +8,7 @@ import {
 import {
   getCommandAuraCoverage,
   getCoveringHeroes,
+  getGaleSwoopTarget,
 } from '@/engine/heroes';
 import { computeVisibleTiles, isUnitVisibleToRealm } from '@/engine/visibility';
 import { BASE_DAMAGE } from '@/data/units';
@@ -634,6 +635,10 @@ export function renderBattleCanvas(
     const directEnemies = getAttackableEnemyUnits(game, selectedUnit, selectedUnit);
     for (const e of directEnemies) {
       drawTargetReticle(ctx, e.x, e.y, timeMs);
+      const galeBehind = getGaleSwoopTarget(game, selectedUnit, selectedUnit, e);
+      if (galeBehind) {
+        drawGaleSwoopIndicator(ctx, selectedUnit, e, galeBehind, timeMs);
+      }
     }
     const directGates = getAttackableEnemyGates(game, selectedUnit, selectedUnit);
     for (const g of directGates) {
@@ -671,6 +676,10 @@ export function renderBattleCanvas(
     const enemies = getAttackableEnemyUnits(game, selectedUnit, pendingMoveTo);
     for (const e of enemies) {
       drawTargetReticle(ctx, e.x, e.y, timeMs);
+      const galeBehind = getGaleSwoopTarget(game, selectedUnit, pendingMoveTo, e);
+      if (galeBehind) {
+        drawGaleSwoopIndicator(ctx, pendingMoveTo, e, galeBehind, timeMs);
+      }
     }
     const gates = getAttackableEnemyGates(game, selectedUnit, pendingMoveTo);
     for (const g of gates) {
@@ -4341,6 +4350,75 @@ function drawTargetReticle(
   ctx.strokeStyle = '#ef4444';
   ctx.lineWidth = 3;
   ctx.strokeRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+}
+
+function drawGaleSwoopIndicator(
+  ctx: CanvasRenderingContext2D,
+  fromCoord: Coord,
+  primary: Coord,
+  secondary: Coord,
+  timeMs: number
+): void {
+  const sx = secondary.x * TILE_SIZE;
+  const sy = secondary.y * TILE_SIZE;
+  const pulse = 0.3 + Math.sin(timeMs / 160) * 0.14;
+
+  ctx.save();
+  // Sky-cyan secondary target reticle on the enemy directly behind
+  ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
+  ctx.fillRect(sx + 2, sy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(sx + 3, sy + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+  // Piercing wind-line from primary -> secondary so the 2-target line-up is unmistakable
+  const pCx = primary.x * TILE_SIZE + TILE_SIZE / 2;
+  const pCy = primary.y * TILE_SIZE + TILE_SIZE / 2;
+  const sCx = sx + TILE_SIZE / 2;
+  const sCy = sy + TILE_SIZE / 2;
+  const dx = secondary.x - fromCoord.x;
+  const dy = secondary.y - fromCoord.y;
+  const angle = Math.atan2(dy, dx);
+
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.92)';
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.setLineDash([6, 4]);
+  ctx.lineDashOffset = -(timeMs / 35) % 20;
+  ctx.beginPath();
+  ctx.moveTo(pCx, pCy);
+  ctx.lineTo(sCx, sCy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Arrowhead pointing into secondary tile
+  const headLen = 9;
+  ctx.fillStyle = '#e0f2fe';
+  ctx.beginPath();
+  ctx.moveTo(sCx, sCy);
+  ctx.lineTo(
+    sCx - headLen * Math.cos(angle - Math.PI / 6),
+    sCy - headLen * Math.sin(angle - Math.PI / 6)
+  );
+  ctx.lineTo(
+    sCx - headLen * Math.cos(angle + Math.PI / 6),
+    sCy - headLen * Math.sin(angle + Math.PI / 6)
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // Compact "✦2×" badge in top-right corner of secondary tile
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.92)';
+  ctx.fillRect(sx + TILE_SIZE - 23, sy + 2, 21, 12);
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(sx + TILE_SIZE - 23, sy + 2, 21, 12);
+  ctx.fillStyle = '#f0f9ff';
+  ctx.font = 'bold 9px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('✦2×', sx + TILE_SIZE - 12.5, sy + 8.5);
+  ctx.restore();
 }
 
 function drawPathArrow(ctx: CanvasRenderingContext2D, path: Coord[]): void {

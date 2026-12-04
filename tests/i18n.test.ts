@@ -56,7 +56,7 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
     expect(getLanguage()).toBe('en');
   });
 
-  it('covers all 35 campaign & secret missions and all 6 War Academy puzzles in ES and PT-BR', () => {
+  it('covers all 35 campaign & secret missions and all 30 War Academy puzzles in ES and PT-BR', () => {
     const allMissions = [...ALL_CAMPAIGN_MISSIONS, ...EPILOGUE_MISSIONS];
     expect(allMissions.length).toBe(35);
     for (const m of allMissions) {
@@ -66,7 +66,7 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
       expect(getLocalizedMission(m, 'pt').title).toBe(CAMPAIGN_MISSIONS_PT[m.id].title);
     }
 
-    expect(PUZZLE_TRIALS.length).toBe(6);
+    expect(PUZZLE_TRIALS.length).toBe(30);
     for (const p of PUZZLE_TRIALS) {
       expect(PUZZLES_ES[p.id], `Missing ES puzzle translation: ${p.id}`).toBeDefined();
       expect(PUZZLES_PT[p.id], `Missing PT puzzle translation: ${p.id}`).toBeDefined();

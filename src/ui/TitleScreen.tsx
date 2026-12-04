@@ -24,6 +24,7 @@ interface TitleScreenProps {
   onEnterCampaign: () => void;
   onStartTutorial: () => void;
   onOpenWarRoom: () => void;
+  onOpenPuzzles: () => void;
   onOpenCodex: () => void;
   onOpenSpriteLab: () => void;
 }
@@ -118,6 +119,7 @@ export function TitleScreen({
   onEnterCampaign,
   onStartTutorial,
   onOpenWarRoom,
+  onOpenPuzzles,
   onOpenCodex,
   onOpenSpriteLab,
 }: TitleScreenProps) {
@@ -237,6 +239,12 @@ export function TitleScreen({
             <span className="menu-btn-main">🏰 {t('title.warRoom')}</span>
             <span className="menu-btn-meta">{t('title.warRoomMeta')}</span>
           </button>
+          <button className="title-menu-btn" onClick={onOpenPuzzles}>
+            <span className="menu-btn-main">🧩 {t('realm.warAcademy')}</span>
+            <span className="menu-btn-meta">
+              {(campaignProgress.solvedPuzzles ?? []).length} / 30
+            </span>
+          </button>
           <button className="title-menu-btn" onClick={onStartTutorial}>
             <span className="menu-btn-main">🎓 {t('title.tutorial')}</span>
           </button>
@@ -264,7 +272,7 @@ export function TitleScreen({
         >
           📜 {t('title.credits')}
         </button>
-        <span className="title-version-stamp">v7.8.6</span>
+        <span className="title-version-stamp">v7.9.0</span>
       </div>
 
       {settingsOpen && (

@@ -32,7 +32,7 @@
 
 | Phase | Milestone | Status |
 | :---: | :--- | :---: |
-| **7.9.1** | Multi-Turn Puzzle Engine, Objective Types & Scripted Enemy Turns | 🔄 Planned |
-| **7.9.2** | Declarative ASCII Puzzle Builder & Automated Verifier Harness | 🔄 Planned |
-| **7.9.3** | 30 Puzzles Across 5 Academy Wings (1–3 Turns) | 🔄 Planned |
-| **7.9.4** | Standalone War Academy Screen, In-Battle Puzzle HUD & i18n | 🔄 Planned |
+| **7.9.1** | Multi-Turn Puzzle Engine, Objective Types & Scripted Enemy Turns | ✅ Complete |
+| **7.9.2** | Declarative ASCII Puzzle Builder & Automated Verifier Harness | ✅ Complete |
+| **7.9.3** | 30 Puzzles Across 5 Academy Wings (1–3 Turns) | ✅ Complete |
+| **7.9.4** | Standalone War Academy Screen, In-Battle Puzzle HUD & i18n | ✅ Complete |

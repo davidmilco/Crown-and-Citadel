@@ -256,4 +256,124 @@ export const PUZZLES_ES: Record<string, PuzzleTranslation> = {
     conceptTag: '🌫 Niebla de Guerra',
     hint: 'En Niebla de Guerra, los enemigos ocultos en Bosques solo se revelan con un aliado adyacente. ¡Mueve a tus Batidores junto al Bosque en (6,3) para que la Balista dispare!',
   },
+  puzzle_7_crown_shield: {
+    title: 'Prueba VII: Corona y Escudo',
+    conceptTag: '★ Aura + Falange',
+    hint: 'Wren no puede cruzar el río, pero su Aura de Mando (+15% Ataque) alcanza 2 casillas. ¡Mueve a Wren a (3,2), coloca a tus Espadachines en (5,3) para Falange (+15%) y golpea al Batidor con los Piqueros desde (5,2)!',
+  },
+  puzzle_8_tempest_surge: {
+    title: 'Prueba VIII: Oleada Tempestuosa',
+    conceptTag: '⚡ Poder en Área',
+    hint: 'Activa primero el Poder de Héroe de Mona (100 Valor) para golpear al Dragón con rayos y remátalo con tu Mago de Batalla.',
+  },
+  puzzle_9_twin_thunder: {
+    title: 'Prueba IX: Trueno Gemelo Montado',
+    conceptTag: '✦ Tándem Gemelo',
+    hint: '¡Haz que Mona monte con Tilly primero para formar un Héroe Tándem de 200 PV y cabalga por el camino para aplastar a Garrick!',
+  },
+  puzzle_10_gale_swoop: {
+    title: 'Prueba X: Picada Vendaval',
+    conceptTag: '✦ Picada Vendaval',
+    hint: 'La Picada Vendaval de Percy golpea a dos enemigos en línea. ¡Ataca desde (4,2) al Espadachín en (5,2) para alcanzar también la Balista en (6,2)!',
+  },
+  puzzle_11_relentless_charge: {
+    title: 'Prueba XI: Carga Implacable',
+    conceptTag: '✦ Refresco por KO',
+    hint: '¡La Carga Implacable de Tilly refresca su turno tras un KO! Derrota primero al Batidor en (4,2) y luego carga contra la Balista en (7,2).',
+  },
+  puzzle_12_royal_aegis_hold: {
+    title: 'Prueba XII: Defensa Égida Real',
+    conceptTag: '🛡 Égida Real + Curación',
+    hint: '¡Un Trabuquete enemigo al otro lado del río apunta a tu Espadachín VIP! Coloca a Wren junto al VIP en (2,3) para Égida Real (−20% daño) y cúralo con el Clérigo en AMBOS turnos.',
+  },
+  puzzle_13_battering_gate: {
+    title: 'Prueba XIII: Derribo de la Puerta',
+    conceptTag: '⛏ Asedio de Puerta',
+    hint: '¡Un Piquero bloquea la única entrada a la Puerta! Cura tu Balista herida con el Clérigo, despeja al Piquero con la Carga de tus Caballeros y derrumba la Puerta con la Balista y el Gólem.',
+  },
+  puzzle_14_two_turn_siege: {
+    title: 'Prueba XIV: Asedio en 2 Turnos',
+    conceptTag: '⚑ Captura en 2 Turnos',
+    hint: 'Despeja la Ciudadela con Jinetes de Grifo, elimina al Piquero con Balista y Caballeros en el Turno 1, y captura la Ciudadela en los Turnos 1 y 2.',
+  },
+  puzzle_15_wagon_blitz: {
+    title: 'Prueba XV: Relámpago en Carreta',
+    conceptTag: '🛞 Transporte Terrestre',
+    hint: 'Despeja al Batidor en (5,2) con tus Caballeros primero, embarca Espadachines en la Carreta, desembarca en la Aldea (7,2) y despeja al Piquero en el Turno 2 mientras capturas.',
+  },
+  puzzle_16_bridgehead_hold: {
+    title: 'Prueba XVI: Cabeza de Puente',
+    conceptTag: '🛡 Defensa de Puente',
+    hint: 'Vuela con Jinetes de Grifo para destruir la Balista enemiga en (5,1), bloquea el Puente (4,2) con Piqueros y cúralos con el Clérigo en el Turno 2.',
+  },
+  puzzle_17_gatehouse_snipe: {
+    title: 'Prueba XVII: Asalto a la Puerta',
+    conceptTag: '⛏ Asedio en 2 Turnos',
+    hint: 'Despeja al Piquero con Balista y Caballeros en el Turno 1 para que tu Gólem golpee la Puerta, y derrúmbala en el Turno 2.',
+  },
+  puzzle_18_shrine_race: {
+    title: 'Prueba XVIII: Carrera al Santuario',
+    conceptTag: '⛩ Control de Santuario',
+    hint: 'Despeja al Espadachín sobre el Santuario (5,2) con tu Mago de Batalla, elimina al Batidor con Caballeros y captura el Santuario en los Turnos 1 y 2.',
+  },
+  puzzle_19_island_drop: {
+    title: 'Prueba XIX: Desembarco Isleño',
+    conceptTag: '⛵ Desembarco Naval',
+    hint: 'Hunde la Galera bloqueadora en (5,2) con tu Galera, bombardea la Aldea (6,2) con tu Galeón, desembarca desde el Drakkar y captura en los Turnos 2 y 3.',
+  },
+  puzzle_20_pegasus_express: {
+    title: 'Prueba XX: Expreso Pegaso',
+    conceptTag: '🦅 Puente Aéreo',
+    hint: 'Despeja al Jinete de Grifo en (6,2) con Dracos del Viento y la Ciudadela (7,2) con Jinetes de Grifo; luego vuela con el Esquife Pegaso para desembarcar y capturar.',
+  },
+  puzzle_21_broadside_volley: {
+    title: 'Prueba XXI: Descarga Naval',
+    conceptTag: '⚓ Fuego Concentrado',
+    hint: 'Hunde la Galera escolta en (5,2) con tu primera Galera, bombardea a la Serpiente Marina con el Galeón y remátala con tu segunda Galera.',
+  },
+  puzzle_22_sky_supremacy: {
+    title: 'Prueba XXII: Supremacía Aérea',
+    conceptTag: '⚡ Antiaéreos',
+    hint: 'Cura primero tus Dracos del Viento heridos con el Clérigo, debilita al Dragón con un Mago de Batalla, remátalo con Dracos y derriba a los Grifos con tu segundo Mago.',
+  },
+  puzzle_23_reef_ambush: {
+    title: 'Prueba XXIII: Emboscada en Arrecife',
+    conceptTag: '⚓ Cobertura Naval',
+    hint: 'Entra en el Arrecife (4,2) con tu Galera para 2★ de defensa contra la Galera enemiga mientras tu Galeón bombardea a la Serpiente Marina durante 2 turnos.',
+  },
+  puzzle_24_amphibious_assault: {
+    title: 'Prueba XXIV: Asalto Anfibio',
+    conceptTag: '⛵ Invasión Completa',
+    hint: 'Turno 1: Bombardea la Ciudadela (6,2) con el Galeón y desembarca Espadachines desde el Drakkar. Turnos 2 y 3: Bombardea al Piquero (7,2) mientras capturas.',
+  },
+  puzzle_25_assassins_lunge: {
+    title: 'Prueba XXV: Estocada Asesina',
+    conceptTag: '⚡ Doble Picada de Flanco',
+    hint: 'Elimina al Espadachín en (6,3) con tus Caballeros para aislar a Vespera y remátala con AMBOS Jinetes de Grifo (Picada de Flanco +15% cada uno).',
+  },
+  puzzle_26_clerics_miracle: {
+    title: 'Prueba XXVI: Milagro del Clérigo',
+    conceptTag: '✦ Curar y Cargar',
+    hint: 'Cura a tus Caballeros heridos con el Clérigo, despeja al Piquero del camino (5,2) con tu Mago de Batalla y carga 4 casillas contra el Caballero enemigo.',
+  },
+  puzzle_27_decoy_bait: {
+    title: 'Prueba XXVII: Ruptura del Paso',
+    conceptTag: '⚔ Ruptura en 2 Turnos',
+    hint: 'Rompe al Caballero en (4,2) con Balista y Piqueros en el Turno 1 para que avancen tu Mago de Batalla y Caballeros, luego despeja al Piquero en (6,2) en el Turno 2 y destruye el Trabuquete.',
+  },
+  puzzle_28_recruited_reinforcements: {
+    title: 'Prueba XXVIII: Refuerzos Reclutados',
+    conceptTag: '🏰 Economía y Ritmo',
+    hint: 'Recluta Espadachines en (4,2) mientras tus Caballeros despejan la Aldea (6,2) en el Turno 1; en el Turno 2 elimina al Batidor (7,3) y captura la Aldea en los Turnos 2 y 3.',
+  },
+  puzzle_29_twin_citadel_blitz: {
+    title: 'Prueba XXIX: Asalto al Muro de Hierro',
+    conceptTag: '⛏ Fortaleza en 2 Turnos',
+    hint: 'Cura tu Trabuquete con el Clérigo y bombardea la Puerta en el Turno 1 mientras Balista y Piqueros despejan al Caballero en (5,2); remata la Puerta en el Turno 2 con tu Gólem.',
+  },
+  puzzle_30_crown_of_four: {
+    title: 'Prueba XXX: Corona de Cuatro',
+    conceptTag: '♛ Final de las 4 Hermanas',
+    hint: 'Activa el Poder de Héroe de Wren, une a Mona y Tilly en Tándem y coordina a las cuatro Hermanas para derrotar a Malakor Y a su Dragón en 1 turno.',
+  },
 };

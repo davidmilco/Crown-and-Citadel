@@ -1,0 +1,236 @@
+import { defineAsciiPuzzle, type PuzzleTrial } from '@/engine/puzzleEngine';
+
+export const WING_HEROIC_PUZZLES: PuzzleTrial[] = [
+  // INTENT: Teach stacking Wren's Command Aura (+15% Atk within 2 tiles) with Pikemen's Phalanx Crit (+15% Atk when adjacent to an allied foot unit). River blocks Wren from attacking directly, mountains funnel the attack onto (5,2), and the 98 HP Outrider survives every seed if either Aura or Phalanx is missing.
+  defineAsciiPuzzle({
+    id: 'puzzle_7_crown_shield',
+    number: 7,
+    wing: 'heroic',
+    stars: 2,
+    title: 'Trial VII: Crown & Shield',
+    subtitle: 'Win in 1 Turn using Wren’s Command Aura + Phalanx Crit',
+    conceptTag: '★ Aura + Phalanx',
+    hint: 'Wren cannot cross the river, but her Command Aura (+15% Atk) reaches 2 tiles across! Move Wren to (3,2), slide Swordsmen to (5,3) for Phalanx (+15%), then strike the Outrider with Pikemen from (5,2)!',
+    hints: [
+      'Move Wren to the riverbank at (3,2) so her 2-tile Command Aura reaches (5,2).',
+      'Move Swordsmen to (5,3) to form a Phalanx, then attack the Outrider with Pikemen from (5,2)!',
+    ],
+    maxTurns: 1,
+    objective: { type: 'rout' },
+    solariaHero: 'wren',
+    ironholdHero: 'garrick',
+    grid: [
+      '....~.....',
+      '....~.M...',
+      '.C..~..ME.',
+      '....~.M...',
+      '....~.....',
+    ],
+    units: [
+      { id: 's_wren', type: 'hero_paladin', owner: 'solaria', heroId: 'wren', x: 1, y: 2, hp: 100, acted: false },
+      { id: 's_pike', type: 'pikemen', owner: 'solaria', x: 5, y: 1, hp: 100, acted: false },
+      { id: 's_swd', type: 'swordsmen', owner: 'solaria', x: 5, y: 4, hp: 100, acted: false },
+      { id: 'e_knt', type: 'outriders', owner: 'ironhold', x: 6, y: 2, hp: 98, acted: false },
+    ],
+    solutionActions: [
+      { type: 'MOVE_AND_WAIT', unitId: 's_wren', to: { x: 3, y: 2 } },
+      { type: 'MOVE_AND_WAIT', unitId: 's_swd', to: { x: 5, y: 3 } },
+      { type: 'MOVE_AND_ATTACK', unitId: 's_pike', to: { x: 5, y: 2 }, targetUnitId: 'e_knt' },
+    ],
+  }),
+
+  // INTENT: Teach popping Mona's 100% Valor Hero Power (Tempest Command AoE) before focus-firing a boss Dragon. Both Mona (30 HP) and Battle Mage (40 HP) are intentionally wounded so neither can solo-kill the 100 HP Dragon even after Hero Power — all 3 actions are required.
+  defineAsciiPuzzle({
+    id: 'puzzle_8_tempest_surge',
+    number: 8,
+    wing: 'heroic',
+    stars: 2,
+    title: 'Trial VIII: Tempest Surge',
+    subtitle: 'Assassinate the Ironhold Dragon in 1 Turn with Mona’s Hero Power',
+    conceptTag: '⚡ Hero Power AoE',
+    hint: 'Activate Mona’s 100% Valor Hero Power (Tempest Command) first to blast the Dragon with lightning, then finish it with your Battle Mage!',
+    hints: [
+      'Check the top bar — Mona’s Valor is at 100%!',
+      'Pop Mona’s Hero Power first, then let Battle Mage & Mona strike the weakened Dragon.',
+    ],
+    maxTurns: 1,
+    objective: { type: 'assassinate', targetUnitId: 'e_dragon' },
+    solariaHero: 'mona',
+    ironholdHero: 'malakor',
+    solariaValor: 100,
+    grid: [
+      '..........',
+      '..........',
+      '.C......E.',
+      '..........',
+      '..........',
+    ],
+    units: [
+      { id: 's_mona', type: 'hero_stormmage', owner: 'solaria', heroId: 'mona', x: 4, y: 2, hp: 30, acted: false },
+      { id: 's_mage', type: 'battle_mage', owner: 'solaria', x: 3, y: 3, hp: 40, acted: false },
+      { id: 'e_dragon', type: 'dragon', owner: 'ironhold', x: 6, y: 2, hp: 100, acted: false },
+      { id: 'e_guard', type: 'war_golem', owner: 'ironhold', x: 8, y: 2, hp: 100, acted: false },
+    ],
+    solutionActions: [
+      { type: 'ACTIVATE_HERO_POWER' },
+      { type: 'MOVE_AND_ATTACK', unitId: 's_mage', to: { x: 5, y: 2 }, targetUnitId: 'e_dragon' },
+      { type: 'MOVE_AND_ATTACK', unitId: 's_mona', to: { x: 6, y: 3 }, targetUnitId: 'e_dragon' },
+    ],
+  }),
+
+  // INTENT: Teach Mona's Arcane Ride-Along Mastery (MOUNT_TANDEM). Tilly alone cannot kill 70 HP Garrick and Mona cannot reach him on foot; mounting Mona onto Tilly forms a 200 HP double-attacking Tandem Hero that rides down the road and KO's Garrick in one action.
+  defineAsciiPuzzle({
+    id: 'puzzle_9_twin_thunder',
+    number: 9,
+    wing: 'heroic',
+    stars: 2,
+    title: 'Trial IX: Twin-Mounted Thunder',
+    subtitle: 'Assassinate Garrick in 1 Turn using Mona’s Arcane Ride-Along Mastery',
+    conceptTag: '✦ Twin Tandem',
+    hint: 'Have Mona mount Tilly first to form a 200 HP double-attacking Tandem Hero, then ride down the road to crush Warden Garrick!',
+    hints: [
+      'Mona has Arcane Ride-Along unlocked — move Mona onto Tilly to combine them!',
+      'Once combined, Tilly+Mona ride 5 tiles down the road to (6,2) and strike Garrick twice!',
+    ],
+    maxTurns: 1,
+    objective: { type: 'assassinate', targetUnitId: 'e_garrick' },
+    solariaHero: 'tilly',
+    ironholdHero: 'garrick',
+    unlockedMasteries: ['mona_ride_along'],
+    grid: [
+      '..........',
+      '..........',
+      'CRRRRRRRE.',
+      '..........',
+      '..........',
+    ],
+    units: [
+      { id: 's_tilly', type: 'hero_paladin', owner: 'solaria', heroId: 'tilly', x: 2, y: 2, hp: 100, acted: false },
+      { id: 's_mona', type: 'hero_stormmage', owner: 'solaria', heroId: 'mona', x: 1, y: 1, hp: 100, acted: false },
+      { id: 'e_garrick', type: 'hero_warlord', owner: 'ironhold', heroId: 'garrick', x: 7, y: 2, hp: 70, acted: false },
+      { id: 'e_pike', type: 'pikemen', owner: 'ironhold', x: 8, y: 3, hp: 100, acted: false },
+    ],
+    solutionActions: [
+      { type: 'MOUNT_TANDEM', unitId: 's_mona', carrierId: 's_tilly' },
+      { type: 'MOVE_AND_ATTACK', unitId: 's_tilly', to: { x: 6, y: 2 }, targetUnitId: 'e_garrick' },
+    ],
+  }),
+
+  // INTENT: Teach Percy's Gale Swoop Mastery (hitting two lined-up enemies in a single attack). Percy only gets 1 attack in 1 turn, so lining up horizontally from (4,2) through (5,2) into (6,2) is the only way to rout both enemies.
+  defineAsciiPuzzle({
+    id: 'puzzle_10_gale_swoop',
+    number: 10,
+    wing: 'heroic',
+    stars: 2,
+    title: 'Trial X: Gale Swoop',
+    subtitle: 'Defeat BOTH lined-up enemies in 1 strike with Percy’s Gale Swoop Mastery',
+    conceptTag: '✦ Gale Swoop',
+    hint: 'Percy’s Gale Swoop strikes an enemy AND the enemy directly behind it! Line up horizontally from (4,2) against (5,2) to hit (6,2) too!',
+    hints: [
+      'Gale Swoop triggers when another enemy stands directly behind your target.',
+      'Fly Percy to (4,2) and attack the Swordsman at (5,2) — the blast hits the Ballista at (6,2)!',
+    ],
+    maxTurns: 1,
+    objective: { type: 'rout' },
+    solariaHero: 'percy',
+    ironholdHero: 'vespera',
+    unlockedMasteries: ['percy_gale_swoop'],
+    grid: [
+      '..........',
+      '..........',
+      '.C......E.',
+      '..........',
+      '..........',
+    ],
+    units: [
+      { id: 's_percy', type: 'hero_gryphon', owner: 'solaria', heroId: 'percy', x: 1, y: 2, hp: 100, acted: false },
+      { id: 'e_swd', type: 'swordsmen', owner: 'ironhold', x: 5, y: 2, hp: 50, acted: false },
+      { id: 'e_bal', type: 'ballista', owner: 'ironhold', x: 6, y: 2, hp: 20, acted: false },
+    ],
+    solutionActions: [
+      { type: 'MOVE_AND_ATTACK', unitId: 's_percy', to: { x: 4, y: 2 }, targetUnitId: 'e_swd' },
+    ],
+  }),
+
+  // INTENT: Teach Tilly's Relentless Charge Mastery (free full refresh on KO). Two distant enemies cannot be reached in one move, so Tilly must KO the nearer Outrider first to refresh and reach the Ballista.
+  defineAsciiPuzzle({
+    id: 'puzzle_11_relentless_charge',
+    number: 11,
+    wing: 'heroic',
+    stars: 2,
+    title: 'Trial XI: Relentless Charge',
+    subtitle: 'Clear 2 distant enemies in 1 Turn with Tilly’s Relentless Charge Mastery',
+    conceptTag: '✦ KO Refresh',
+    hint: 'Tilly’s Relentless Charge refreshes her full move & attack once per turn after a KO! Crush the first Scout at (4,2), then charge the Ballista at (7,2)!',
+    hints: [
+      'Score a clean KO on the wounded Outrider at (4,2) first.',
+      'Tilly immediately refreshes! Ride from (3,2) to (6,2) and finish the Ballista at (7,2).',
+    ],
+    maxTurns: 1,
+    objective: { type: 'rout' },
+    solariaHero: 'tilly',
+    ironholdHero: 'garrick',
+    unlockedMasteries: ['tilly_relentless_charge'],
+    grid: [
+      '..........',
+      '..........',
+      'CRRRRRRRE.',
+      '..........',
+      '..........',
+    ],
+    units: [
+      { id: 's_tilly', type: 'hero_paladin', owner: 'solaria', heroId: 'tilly', x: 1, y: 2, hp: 100, acted: false },
+      { id: 'e_out', type: 'outriders', owner: 'ironhold', x: 4, y: 2, hp: 35, acted: false },
+      { id: 'e_bal', type: 'ballista', owner: 'ironhold', x: 7, y: 2, hp: 35, acted: false },
+    ],
+    solutionActions: [
+      { type: 'MOVE_AND_ATTACK', unitId: 's_tilly', to: { x: 3, y: 2 }, targetUnitId: 'e_out' },
+      { type: 'MOVE_AND_ATTACK', unitId: 's_tilly', to: { x: 6, y: 2 }, targetUnitId: 'e_bal' },
+    ],
+  }),
+
+  // INTENT: Teach Wren's Royal Aegis Mastery (-20% incoming damage to adjacent allies) + Sun Cleric sustain over 2 turns. River prevents routing the Ironhold Trebuchet on Turn 1; the VIP Swordsman on Woods only survives both volleys if Wren stands adjacent for Royal Aegis AND Sun Cleric heals on Turns 1 & 2.
+  defineAsciiPuzzle({
+    id: 'puzzle_12_royal_aegis_hold',
+    number: 12,
+    wing: 'heroic',
+    stars: 2,
+    title: 'Trial XII: Royal Aegis Hold',
+    subtitle: 'Keep the wounded VIP Swordsman alive for 2 Turns under Ironhold’s Trebuchet siege',
+    conceptTag: '🛡 Royal Aegis + Heal',
+    hint: 'An Ironhold Trebuchet across the river targets your VIP Swordsman! Move Wren directly beside the VIP for Royal Aegis (−20% damage) and heal the VIP with your Sun Cleric on BOTH turns!',
+    hints: [
+      'Turn 1: Move Wren adjacent to the VIP at (2,3) for Royal Aegis (−20% dmg) and heal the VIP with Sun Cleric.',
+      'Turn 2: Heal the VIP again with Sun Cleric and end turn — Royal Aegis keeps them alive!',
+    ],
+    maxTurns: 2,
+    objective: { type: 'escort_survive', vipUnitId: 's_vip' },
+    solariaHero: 'wren',
+    ironholdHero: 'garrick',
+    unlockedMasteries: ['wren_royal_aegis'],
+    grid: [
+      '....~.....',
+      '....~.....',
+      '.CW.~...E.',
+      '....~.....',
+      '....~.....',
+    ],
+    units: [
+      { id: 's_vip', type: 'swordsmen', owner: 'solaria', x: 2, y: 2, hp: 30, acted: false },
+      { id: 's_cleric', type: 'sun_cleric', owner: 'solaria', x: 1, y: 1, hp: 100, acted: false },
+      { id: 's_wren', type: 'hero_paladin', owner: 'solaria', heroId: 'wren', x: 1, y: 4, hp: 100, acted: false },
+      { id: 'e_treb', type: 'trebuchet', owner: 'ironhold', x: 6, y: 2, hp: 100, acted: false },
+    ],
+    enemyTurnScripts: {
+      1: [{ type: 'MOVE_AND_ATTACK', unitId: 'e_treb', to: { x: 6, y: 2 }, targetUnitId: 's_vip' }],
+      2: [{ type: 'MOVE_AND_ATTACK', unitId: 'e_treb', to: { x: 6, y: 2 }, targetUnitId: 's_vip' }],
+    },
+    solutionActions: [
+      { type: 'MOVE_AND_HEAL', unitId: 's_cleric', to: { x: 2, y: 1 }, targetUnitId: 's_vip' },
+      { type: 'MOVE_AND_WAIT', unitId: 's_wren', to: { x: 2, y: 3 } },
+      { type: 'END_TURN' },
+      { type: 'MOVE_AND_HEAL', unitId: 's_cleric', to: { x: 2, y: 1 }, targetUnitId: 's_vip' },
+      { type: 'END_TURN' },
+    ],
+  }),
+];
