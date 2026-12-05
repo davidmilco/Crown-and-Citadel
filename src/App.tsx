@@ -63,10 +63,18 @@ import {
   getLocalizedUnitName,
   useI18n,
 } from '@/i18n';
+import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
+import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
+import { RecruitModal } from '@/ui/RecruitModal';
 import { SettingsModal } from '@/ui/SettingsModal';
+import { SpriteLabBar } from '@/ui/SpriteLabBar';
 import { TitleScreen } from '@/ui/TitleScreen';
+import { TutorialCoachBar } from '@/ui/TutorialCoachBar';
+import { VictoryRankModal } from '@/ui/VictoryRankModal';
 
-// Heavy hub / battle overlays — deferred so the Title Screen cold path stays lean.
+// Hub-only surfaces — deferred so the Title Screen cold path stays lean.
+// Battle action overlays stay eager: wrapping them in the battle Suspense caused
+// full-screen flicker the first time a cutscene/recruit/victory UI mounted.
 const RealmMapScreen = lazy(() =>
   import('@/ui/RealmMapScreen').then((m) => ({ default: m.RealmMapScreen }))
 );
@@ -76,24 +84,6 @@ const WarRoomModal = lazy(() =>
 );
 const PuzzleModal = lazy(() =>
   import('@/ui/PuzzleModal').then((m) => ({ default: m.PuzzleModal }))
-);
-const CombatCutsceneOverlay = lazy(() =>
-  import('@/ui/CombatCutsceneOverlay').then((m) => ({ default: m.CombatCutsceneOverlay }))
-);
-const HeroPowerCutIn = lazy(() =>
-  import('@/ui/HeroPowerCutIn').then((m) => ({ default: m.HeroPowerCutIn }))
-);
-const RecruitModal = lazy(() =>
-  import('@/ui/RecruitModal').then((m) => ({ default: m.RecruitModal }))
-);
-const SpriteLabBar = lazy(() =>
-  import('@/ui/SpriteLabBar').then((m) => ({ default: m.SpriteLabBar }))
-);
-const TutorialCoachBar = lazy(() =>
-  import('@/ui/TutorialCoachBar').then((m) => ({ default: m.TutorialCoachBar }))
-);
-const VictoryRankModal = lazy(() =>
-  import('@/ui/VictoryRankModal').then((m) => ({ default: m.VictoryRankModal }))
 );
 
 const MINI_W = 284;
@@ -1105,7 +1095,6 @@ export function App() {
   );
 
   return (
-    <Suspense fallback={<div className="app-loading-shell" aria-busy="true" />}>
     <div className="app-shell">
       <header className={`top-bar battle-top-bar ${activePuzzleId ? 'puzzle-mode' : ''}`}>
         <div className="battle-nav">
@@ -1652,22 +1641,24 @@ export function App() {
             />
           )}
 
-          {puzzlesOpen && (
-          <PuzzleModal
-            solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
-            onStartPuzzle={(pid) => {
-              setPuzzleHintOpen(false);
-              startPuzzle(pid);
-            }}
-            onClose={() => setPuzzlesOpen(false)}
-          />
-        )}
-        {codexOpen && (
-          <CodexModal
-            progress={campaignProgress}
-            onClose={() => setCodexOpen(false)}
-          />
-        )}
+          <Suspense fallback={null}>
+            {puzzlesOpen && (
+              <PuzzleModal
+                solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
+                onStartPuzzle={(pid) => {
+                  setPuzzleHintOpen(false);
+                  startPuzzle(pid);
+                }}
+                onClose={() => setPuzzlesOpen(false)}
+              />
+            )}
+            {codexOpen && (
+              <CodexModal
+                progress={campaignProgress}
+                onClose={() => setCodexOpen(false)}
+              />
+            )}
+          </Suspense>
 
           {controlsOpen && (
             <div
@@ -2317,6 +2308,5 @@ export function App() {
         </aside>
       </main>
     </div>
-    </Suspense>
   );
 }
