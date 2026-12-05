@@ -96,6 +96,10 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
   const { lang, t } = useI18n();
   const [tab, setTab] = useState<CodexTab>('units');
   const [unitSub, setUnitSub] = useState<UnitSubTab>('land');
+  const recruitableUnitCount =
+    RECRUITABLE_BY_DOMAIN.land.length +
+    RECRUITABLE_BY_DOMAIN.air.length +
+    RECRUITABLE_BY_DOMAIN.naval.length;
   const [heroSub, setHeroSub] = useState<FactionSubTab>('solaria');
   const [terrainSub, setTerrainSub] = useState<TerrainSubTab>('terrains');
   const [chronicleSub, setChronicleSub] = useState<ChronicleSubTab>('solaria');
@@ -137,7 +141,7 @@ export function CodexModal({ progress, onClose }: CodexModalProps) {
                 className={`map-chip ${tab === 'units' ? 'active' : ''}`}
                 onClick={() => setTab('units')}
               >
-                ⚔ {t('codex.tabUnits')} (18)
+                ⚔ {t('codex.tabUnits')} ({recruitableUnitCount})
               </button>
               <button
                 className={`map-chip ${tab === 'heroes' ? 'active' : ''}`}

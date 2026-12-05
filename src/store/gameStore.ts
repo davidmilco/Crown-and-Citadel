@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { createSpriteLabState } from '@/data/maps/spriteLabMap';
 import type { AiDifficulty } from '@/ai/profiles';
 import { requestAiAction } from '@/ai/workerClient';
 import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
@@ -1567,8 +1566,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     startSpriteLab: () => {
-      const nextGame = createSpriteLabState();
-      set((s) => ({
+      void import('@/data/maps/spriteLabMap').then(({ createSpriteLabState }) => {
+        const nextGame = createSpriteLabState();
+        set((s) => ({
         screen: 'battle',
         activeMissionId: null,
         activeTutorialId: null,
@@ -1600,6 +1600,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         focusCoord: { x: 8, y: 4 },
         focusSeq: s.focusSeq + 1,
       }));
+      });
     },
 
     startTutorial: (lessonId) => {

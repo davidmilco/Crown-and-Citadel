@@ -1,14 +1,8 @@
-import titleScreenThemeUrl from './TitleScreenTheme.mp3';
-import livelyMeadowUrl from './Lively Meadow (Song Loop).mp3';
-import battleWinterUrl from './Battle in the winter.mp3';
-import littleTownUrl from './little town - orchestral.ogg';
-import darkDescentUrl from './Dark Descent.mp3';
-import blackmoorTidesUrl from './Blackmoor Tides Loop (No Chants).mp3';
 import type { MapId } from '@/data/maps';
 
 /**
  * Hybrid Fantasy Soundtrack Engine:
- * - Plays custom MP3/OGG/WAV tracks whenever mapped in CUSTOM_AUDIO_URLS (looped cleanly).
+ * - Lazily loads custom MP3/OGG tracks on demand (never on cold start).
  * - Seamlessly falls back to our warm low-pass filtered 64-step WebAudio synthesizer
  *   for any track that does not yet have a custom audio file!
  */
@@ -24,23 +18,43 @@ export type BgmTrack =
   | 'ironhold_turn'
   | 'hero_power';
 
+type AudioModule = { default: string };
+
 /**
- * Custom audio files mapped to each track:
- * - Title Screen: TitleScreenTheme.mp3
- * - Act I (Solaria): Lively Meadow
- * - Act II-A (Vanguard): Blackmoor Tides Loop (No Chants)
- * - Act III-A (Vanguard): Battle in the Winter
- * - Act II-B (Bulwark): Little Town
- * - Act III-B (Bulwark): Dark Descent
+ * Dynamic importers — Vite emits separate hashed assets fetched only when a track plays.
+ * Title Screen: TitleScreenTheme.mp3
+ * Act I (Solaria): Lively Meadow
+ * Act II-A (Vanguard): Blackmoor Tides Loop (No Chants)
+ * Act III-A (Vanguard): Battle in the Winter
+ * Act II-B (Bulwark): Little Town
+ * Act III-B (Bulwark): Dark Descent
  */
-const CUSTOM_AUDIO_URLS: Partial<Record<BgmTrack, string>> = {
-  title_screen: titleScreenThemeUrl,
-  battle_solaria: livelyMeadowUrl,
-  battle_archipelago: blackmoorTidesUrl,
-  battle_alpine: battleWinterUrl,
-  battle_cinder: littleTownUrl,
-  battle_obsidian: darkDescentUrl,
+const TRACK_AUDIO_LOADERS: Partial<Record<BgmTrack, () => Promise<AudioModule>>> = {
+  title_screen: () => import('./TitleScreenTheme.mp3'),
+  battle_solaria: () => import('./Lively Meadow (Song Loop).mp3'),
+  battle_archipelago: () => import('./Blackmoor Tides Loop (No Chants).mp3'),
+  battle_alpine: () => import('./Battle in the winter.mp3'),
+  battle_cinder: () => import('./little town - orchestral.ogg'),
+  battle_obsidian: () => import('./Dark Descent.mp3'),
 };
+
+/** Resolved URL cache after a track's first successful lazy load. */
+const resolvedAudioUrls: Partial<Record<BgmTrack, string>> = {};
+let audioLoadToken = 0;
+
+function hasCustomAudio(track: BgmTrack): boolean {
+  return track in TRACK_AUDIO_LOADERS || track in resolvedAudioUrls;
+}
+
+async function resolveCustomAudioUrl(track: BgmTrack): Promise<string | undefined> {
+  const cached = resolvedAudioUrls[track];
+  if (cached) return cached;
+  const loader = TRACK_AUDIO_LOADERS[track];
+  if (!loader) return undefined;
+  const mod = await loader();
+  resolvedAudioUrls[track] = mod.default;
+  return mod.default;
+}
 
 export const BATTLE_TRACKS: BgmTrack[] = [
   'battle_solaria',
@@ -537,7 +551,7 @@ function playVoice(
 
 function tickStep(): void {
   if (!bgmEnabled || !activeTrack || activeTrack === 'title_screen') return;
-  if (CUSTOM_AUDIO_URLS[activeTrack]) return;
+  if (hasCustomAudio(activeTrack)) return;
   const audio = ensureCtx();
   if (!audio || audio.ctx.state !== 'running') return;
 
@@ -592,6 +606,13 @@ function tickStep(): void {
   stepIndex = (stepIndex + 1) % len;
 }
 
+function startSynthLoop(track: Exclude<BgmTrack, 'title_screen'>): void {
+  stopHtmlAudio();
+  const def = TRACKS[track];
+  tickStep();
+  timerId = window.setInterval(tickStep, def.tempoMs);
+}
+
 function restartLoop(): void {
   if (timerId !== null) {
     window.clearInterval(timerId);
@@ -601,21 +622,46 @@ function restartLoop(): void {
     stopHtmlAudio();
     return;
   }
-  const customUrl = CUSTOM_AUDIO_URLS[activeTrack];
-  if (customUrl) {
-    playHtmlAudio(customUrl);
+
+  const track = activeTrack;
+  if (hasCustomAudio(track)) {
+    const token = ++audioLoadToken;
+    const cached = resolvedAudioUrls[track];
+    if (cached) {
+      playHtmlAudio(cached);
+      return;
+    }
+    // Hold silence (no synth flash) while the scene track downloads.
+    stopHtmlAudio(false);
+    void resolveCustomAudioUrl(track)
+      .then((url) => {
+        if (token !== audioLoadToken || activeTrack !== track || !bgmEnabled) return;
+        if (url) playHtmlAudio(url);
+        else if (track !== 'title_screen') startSynthLoop(track);
+      })
+      .catch(() => {
+        if (token !== audioLoadToken || activeTrack !== track || !bgmEnabled) return;
+        if (track !== 'title_screen') startSynthLoop(track);
+      });
     return;
   }
+
   stopHtmlAudio();
-  if (activeTrack === 'title_screen') return;
-  const track = TRACKS[activeTrack];
-  tickStep();
-  timerId = window.setInterval(tickStep, track.tempoMs);
+  if (track === 'title_screen') return;
+  startSynthLoop(track);
 }
 
 export function unlockBgmAudio(): void {
-  if (bgmEnabled && activeTrack && CUSTOM_AUDIO_URLS[activeTrack]) {
-    playHtmlAudio(CUSTOM_AUDIO_URLS[activeTrack]!);
+  if (bgmEnabled && activeTrack && hasCustomAudio(activeTrack)) {
+    const track = activeTrack;
+    const cached = resolvedAudioUrls[track];
+    if (cached) {
+      playHtmlAudio(cached);
+    } else {
+      void resolveCustomAudioUrl(track).then((url) => {
+        if (url && bgmEnabled && activeTrack === track) playHtmlAudio(url);
+      });
+    }
   }
   const audio = ensureCtx();
   if (!audio) return;
@@ -623,7 +669,7 @@ export function unlockBgmAudio(): void {
     audio.ctx
       .resume()
       .then(() => {
-        if (bgmEnabled && activeTrack && !CUSTOM_AUDIO_URLS[activeTrack] && timerId === null) {
+        if (bgmEnabled && activeTrack && !hasCustomAudio(activeTrack) && timerId === null) {
           restartLoop();
         }
       })

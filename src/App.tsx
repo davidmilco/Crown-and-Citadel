@@ -1,10 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AI_PROFILES } from '@/ai/profiles';
-import {
-  computeSageAdvice,
-  isSageModeEligible,
-  type SageRecommendation,
-} from '@/ai/sageAdvisor';
+import { isSageModeEligible, type SageRecommendation } from '@/ai/sageTypes';
 import {
   BATTLE_TRACKS,
   getBgmVolume,
@@ -54,15 +50,11 @@ import {
   type Camera,
 } from '@/renderer/camera';
 import { minimapPointToTile, renderMinimap } from '@/renderer/minimap';
-import { renderBattleCanvas } from '@/renderer/pixelRenderer';
 import { useGameStore } from '@/store/gameStore';
-import { CodexModal } from '@/ui/CodexModal';
+
+type BattleRenderer = typeof import('@/renderer/pixelRenderer').renderBattleCanvas;
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
-import { CombatCutsceneOverlay } from '@/ui/CombatCutsceneOverlay';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
-import { HeroPowerCutIn } from '@/ui/HeroPowerCutIn';
-import { PuzzleModal } from '@/ui/PuzzleModal';
-import { RealmMapScreen } from '@/ui/RealmMapScreen';
 import {
   getLocalizedMission,
   getLocalizedPuzzle,
@@ -71,13 +63,38 @@ import {
   getLocalizedUnitName,
   useI18n,
 } from '@/i18n';
-import { RecruitModal } from '@/ui/RecruitModal';
 import { SettingsModal } from '@/ui/SettingsModal';
-import { SpriteLabBar } from '@/ui/SpriteLabBar';
 import { TitleScreen } from '@/ui/TitleScreen';
-import { TutorialCoachBar } from '@/ui/TutorialCoachBar';
-import { VictoryRankModal } from '@/ui/VictoryRankModal';
-import { WarRoomModal } from '@/ui/WarRoomModal';
+
+// Heavy hub / battle overlays — deferred so the Title Screen cold path stays lean.
+const RealmMapScreen = lazy(() =>
+  import('@/ui/RealmMapScreen').then((m) => ({ default: m.RealmMapScreen }))
+);
+const CodexModal = lazy(() => import('@/ui/CodexModal').then((m) => ({ default: m.CodexModal })));
+const WarRoomModal = lazy(() =>
+  import('@/ui/WarRoomModal').then((m) => ({ default: m.WarRoomModal }))
+);
+const PuzzleModal = lazy(() =>
+  import('@/ui/PuzzleModal').then((m) => ({ default: m.PuzzleModal }))
+);
+const CombatCutsceneOverlay = lazy(() =>
+  import('@/ui/CombatCutsceneOverlay').then((m) => ({ default: m.CombatCutsceneOverlay }))
+);
+const HeroPowerCutIn = lazy(() =>
+  import('@/ui/HeroPowerCutIn').then((m) => ({ default: m.HeroPowerCutIn }))
+);
+const RecruitModal = lazy(() =>
+  import('@/ui/RecruitModal').then((m) => ({ default: m.RecruitModal }))
+);
+const SpriteLabBar = lazy(() =>
+  import('@/ui/SpriteLabBar').then((m) => ({ default: m.SpriteLabBar }))
+);
+const TutorialCoachBar = lazy(() =>
+  import('@/ui/TutorialCoachBar').then((m) => ({ default: m.TutorialCoachBar }))
+);
+const VictoryRankModal = lazy(() =>
+  import('@/ui/VictoryRankModal').then((m) => ({ default: m.VictoryRankModal }))
+);
 
 const MINI_W = 284;
 const MINI_H = 160;
@@ -91,6 +108,7 @@ export function App() {
 
   const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
   const cameraTargetRef = useRef<Camera | null>(null);
+  const renderBattleCanvasRef = useRef<BattleRenderer | null>(null);
   const keysPressedRef = useRef<Set<string>>(new Set());
   const dragRef = useRef<{
     active: boolean;
@@ -300,6 +318,18 @@ export function App() {
     setCustomBattleTrackIdx((curIdx + 1) % BATTLE_TRACKS.length);
   }
 
+  // Lazy-load the heavy HD-2D battle renderer only when entering a battle.
+  useEffect(() => {
+    if (screen !== 'battle') return;
+    let cancelled = false;
+    void import('@/renderer/pixelRenderer').then((m) => {
+      if (!cancelled) renderBattleCanvasRef.current = m.renderBattleCanvas;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [screen]);
+
   // Dynamically size battle canvas to fill exact available viewport height (zero page scroll)
   useEffect(() => {
     if (screen !== 'battle') return;
@@ -419,10 +449,11 @@ export function App() {
       }
 
       const canvas = canvasRef.current;
-      if (canvas) {
+      const renderBattle = renderBattleCanvasRef.current;
+      if (canvas && renderBattle) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          renderBattleCanvas(ctx, {
+          renderBattle(ctx, {
             game: store.game,
             mapId: store.mapId,
             camera: cameraRef.current,
@@ -543,32 +574,34 @@ export function App() {
           onOpenCodex={() => setCodexOpen(true)}
           onOpenSpriteLab={startSpriteLab}
         />
-        {warRoomOpen && (
-          <WarRoomModal
-            initialMapId={mapId}
-            initialSolariaHero={solariaHeroId}
-            initialIronholdHero={ironholdHeroId}
-            initialDifficulty={cpuDifficulty}
-            onLaunch={startSkirmish}
-            onClose={() => setWarRoomOpen(false)}
-          />
-        )}
-        {puzzlesOpen && (
-          <PuzzleModal
-            solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
-            onStartPuzzle={(pid) => {
-              setPuzzleHintOpen(false);
-              startPuzzle(pid);
-            }}
-            onClose={() => setPuzzlesOpen(false)}
-          />
-        )}
-        {codexOpen && (
-          <CodexModal
-            progress={campaignProgress}
-            onClose={() => setCodexOpen(false)}
-          />
-        )}
+        <Suspense fallback={null}>
+          {warRoomOpen && (
+            <WarRoomModal
+              initialMapId={mapId}
+              initialSolariaHero={solariaHeroId}
+              initialIronholdHero={ironholdHeroId}
+              initialDifficulty={cpuDifficulty}
+              onLaunch={startSkirmish}
+              onClose={() => setWarRoomOpen(false)}
+            />
+          )}
+          {puzzlesOpen && (
+            <PuzzleModal
+              solvedPuzzles={campaignProgress.solvedPuzzles ?? []}
+              onStartPuzzle={(pid) => {
+                setPuzzleHintOpen(false);
+                startPuzzle(pid);
+              }}
+              onClose={() => setPuzzlesOpen(false)}
+            />
+          )}
+          {codexOpen && (
+            <CodexModal
+              progress={campaignProgress}
+              onClose={() => setCodexOpen(false)}
+            />
+          )}
+        </Suspense>
       </>
     );
   }
@@ -576,7 +609,7 @@ export function App() {
   // --- SCREEN 1: CAMPAIGN REALM MAP HUB ---
   if (screen === 'realm_map') {
     return (
-      <>
+      <Suspense fallback={<div className="app-loading-shell" aria-busy="true" />}>
         <RealmMapScreen
           returnTarget={realmReturnTarget}
           activeProfileId={activeProfileId}
@@ -640,7 +673,7 @@ export function App() {
             onClose={() => setCodexOpen(false)}
           />
         )}
-      </>
+      </Suspense>
     );
   }
 
@@ -934,9 +967,11 @@ export function App() {
   }
 
   function askSageForAdvice() {
-    const advice = computeSageAdvice(game, undefined, activeMission?.objective);
-    setSageAdvice(advice);
-    focusSageTarget(advice);
+    void import('@/ai/sageAdvisor').then(({ computeSageAdvice }) => {
+      const advice = computeSageAdvice(game, undefined, activeMission?.objective);
+      setSageAdvice(advice);
+      focusSageTarget(advice);
+    });
   }
 
   function formatSageMessage(advice: SageRecommendation): string {
@@ -1070,6 +1105,7 @@ export function App() {
   );
 
   return (
+    <Suspense fallback={<div className="app-loading-shell" aria-busy="true" />}>
     <div className="app-shell">
       <header className={`top-bar battle-top-bar ${activePuzzleId ? 'puzzle-mode' : ''}`}>
         <div className="battle-nav">
@@ -2281,5 +2317,6 @@ export function App() {
         </aside>
       </main>
     </div>
+    </Suspense>
   );
 }

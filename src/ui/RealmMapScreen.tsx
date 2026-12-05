@@ -746,7 +746,7 @@ export function RealmMapScreen({
                       ))}
                     </optgroup>
                   ))}
-                  <optgroup label="All 25 Skirmish Battlefields">
+                  <optgroup label={`All ${MAP_LIST.length} Skirmish Battlefields`}>
                     {MAP_LIST.map((mp) => (
                       <option key={mp.id} value={`map:${mp.id}`}>
                         {mp.name} ({mp.sizeLabel})

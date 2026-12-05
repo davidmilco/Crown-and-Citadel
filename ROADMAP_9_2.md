@@ -60,5 +60,5 @@
 | :---: | :--- | :---: |
 | **9.2.1** | Complete Codex / War Room / Battle Chrome i18n + Parity Tests | ✅ Complete |
 | **9.2.2** | Accessibility Settings: Motion, Color, Text, Contrast | 🔄 Planned |
-| **9.2.3** | Load-Time: Code-Split UI, Lazy Audio, Compress Tracks | 🔄 Planned |
+| **9.2.3** | Load-Time: Code-Split UI, Lazy Audio, Compress Tracks | ✅ Done |
 | **9.2.4** | Thin Playwright (or Equivalent) Menu→Battle Smoke Tests | 🔄 Planned |

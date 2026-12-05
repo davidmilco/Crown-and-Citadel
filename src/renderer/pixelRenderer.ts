@@ -27,6 +27,7 @@ import type { MapId } from '@/data/maps';
 import type { Coord, GameState, HeroId, RealmId, Tile, Unit, UnitTypeId } from '@/engine/types';
 import { getBiomeForMap, type BiomePalette } from '@/renderer/biomes';
 import type { Camera } from '@/renderer/camera';
+import { TILE_SIZE } from '@/renderer/constants';
 import {
   getScreenShakeOffset,
   updateAndRenderBiomeAtmosphere,
@@ -50,7 +51,7 @@ import {
 } from '@/renderer/spritePolish';
 import type { CombatClash, FloatingFx } from '@/store/gameStore';
 
-export const TILE_SIZE = 48;
+export { TILE_SIZE } from '@/renderer/constants';
 
 interface SpriteScratch {
   rawCanvas: HTMLCanvasElement;

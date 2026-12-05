@@ -157,7 +157,7 @@ export const EN_UI = {
   'crit.high_ground': 'High Ground',
   'crit.flank_dive': 'Flank Dive',
 
-  // Units (16 + 4 Hero chassis)
+  // Units (18 recruitable + 4 Hero chassis)
   'unit.swordsmen': 'Swordsmen',
   'unit.pikemen': 'Pikemen',
   'unit.outriders': 'Outriders',

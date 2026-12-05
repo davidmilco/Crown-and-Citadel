@@ -1,5 +1,5 @@
 import type { Coord } from '@/engine/types';
-import { TILE_SIZE } from '@/renderer/pixelRenderer';
+import { TILE_SIZE } from '@/renderer/constants';
 
 export interface Camera {
   /** World-pixel X at the left edge of the viewport */

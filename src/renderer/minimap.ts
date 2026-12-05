@@ -1,6 +1,6 @@
 import type { Coord, GameState, TerrainType } from '@/engine/types';
 import type { Camera } from '@/renderer/camera';
-import { TILE_SIZE } from '@/renderer/pixelRenderer';
+import { TILE_SIZE } from '@/renderer/constants';
 
 const TERRAIN_MINI_COLORS: Record<TerrainType, string> = {
   plains: '#65a30d',

@@ -1,6 +1,6 @@
 import type { Coord, HeroId, RealmId, UnitTypeId, WeatherType } from '@/engine/types';
 import type { BiomeId } from '@/renderer/biomes';
-import { TILE_SIZE } from '@/renderer/pixelRenderer';
+import { TILE_SIZE } from '@/renderer/constants';
 
 interface Particle {
   x: number;

@@ -1,5 +1,11 @@
 # Changelog — Crown & Citadel
 
+## v7.9.0 — Documentation Truth-Sync & Load-Time (9.0.1 / 9.2.3)
+- **Current product inventory (live registries):** **18** recruitable army units (10 land / 4 air / 4 naval) + 4 hero chassis, **30** War Room / campaign battlefields (`MAP_LIST`), **30** War Academy puzzle trials (5 wings), **35** authored campaign/secret/epilogue missions, and **95** Vitest cases passing (`2` optional Sage benches skipped).
+- **Docs & hub sync:** Updated `README.md` Highlights and test-suite wording; Realm Map Dev Tools skirmish optgroup now uses `MAP_LIST.length` (no more hardcoded “25”); War Room filter already reports `All ({count})` from live map count.
+- **Load-time (9.2.3):** React.lazy hub/battle overlays, deferred HD-2D `pixelRenderer` until battle, on-demand BGM `import()` per track, Sprite Lab / Sage Advisor dynamic imports, `react-vendor` + `renderer-battle` chunks — main JS ~**1.13 MB → ~627 KB** (gzip ~313 → ~172 KB). Re-encoded large BGM assets (winter battle ~10.3 MB → ~3.9 MB; soundtrack total roughly halved).
+- Historical changelog entries below keep the counts that were true at those releases (e.g. earlier 16-unit / 25-map / 6-puzzle milestones).
+
 ## v7.7.0 — Multi-Language Localization (English, Spanish & Brazilian Portuguese)
 - **7.7.1 Core i18n Engine & Live Switcher:** Zero-dependency, type-safe `src/i18n/` localization system with `localStorage` persistence, automatic browser-locale detection (`es*` → Español, `pt*` → Português BR), and an instant live **`🌐 EN | ES | PT`** pill switcher on the Title Screen, Realm Map, and Battle Menu.
 - **7.7.2 Full Gameplay UI & Tactical Data:** Complete Neutral Latin American Spanish (`es`) and Brazilian Portuguese (`pt-BR`) translations for core screens, Recruitment Modal, Combat Forecast, Victory/Defeat modals, all 16 Army Units + 4 Hero chassis, 19 Terrains, 8 Hero Titles, 5 Sister Masteries, Difficulties, Weather, and Positional Crits.

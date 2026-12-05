@@ -4,7 +4,7 @@ import type { GameState, TerrainType, Tile, Unit, UnitTypeId } from '@/engine/ty
 
 /**
  * Dedicated 16×10 Sprite Polish Lab showcase map:
- * Displays all 8 Heroes (4 Solaria Sisters + 4 Ironhold Commanders) and all 16 Army Units
+ * Displays all 8 Heroes (4 Solaria Sisters + 4 Ironhold Commanders) and all 18 Army Units
  * across Plains, Roads, Woods, Mountains, and Sea so every polish pass can be compared live.
  */
 const LAB_ROWS: string[] = [
@@ -192,7 +192,7 @@ export function createSpriteLabState(): GameState {
     winReason: null,
     nextUnitSeq: seq + 10,
     log: [
-      'Sprite Polish Lab loaded — all 8 Heroes & 16 Army Units across both realms. Use [ / ] or the Pass Bar above to compare Passes 0–6 live!',
+      'Sprite Polish Lab loaded — all 8 Heroes & 18 Army Units across both realms. Use [ / ] or the Pass Bar above to compare Passes 0–6 live!',
     ],
   };
 }

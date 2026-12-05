@@ -52,6 +52,6 @@
 
 | Phase | Milestone | Status |
 | :---: | :--- | :---: |
-| **9.0.1** | Truth-Sync: README, Changelog & War Room Counts | 🔄 Planned |
+| **9.0.1** | Truth-Sync: README, Changelog & War Room Counts | ✅ Done |
 | **9.0.2** | Advanced Teaching: Coach Prompts & Academy Wing | 🔄 Planned |
 | **9.0.3** | Fair AI Look-Ahead: Sequencing, Capture Threat & Transports | 🔄 Planned |
