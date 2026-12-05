@@ -1445,6 +1445,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         screen: 'battle',
         activeMissionId: mission.id,
         activeTutorialId: null,
+        activePuzzleId: null,
+        spriteLabMode: false,
         tutorialStepIndex: 0,
         firedTriggerIds: [],
         missionStats: { enemiesDefeated: 0, alliesLost: 0 },
@@ -1469,7 +1471,14 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    enterRealmMap: () => set({ screen: 'realm_map', realmReturnTarget: null }),
+    enterRealmMap: () =>
+      set({
+        screen: 'realm_map',
+        realmReturnTarget: null,
+        activeTutorialId: null,
+        activePuzzleId: null,
+        spriteLabMode: false,
+      }),
 
     returnToRealmMap: () => {
       const { activeMissionId, game } = get();
@@ -1601,6 +1610,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         screen: 'battle',
         activeMissionId: null,
         activeTutorialId: lesson.id,
+        activePuzzleId: null,
+        spriteLabMode: false,
         tutorialStepIndex: 0,
         firedTriggerIds: [],
         missionStats: { enemiesDefeated: 0, alliesLost: 0 },
@@ -1674,6 +1685,9 @@ export const useGameStore = create<GameStore>((set, get) => {
       set((s) => ({
         screen: 'battle',
         activeMissionId: qs.missionId,
+        activeTutorialId: null,
+        activePuzzleId: null,
+        spriteLabMode: false,
         firedTriggerIds: qs.firedTriggerIds,
         missionStats: qs.missionStats,
         dialogueQueue: [],
@@ -2581,6 +2595,9 @@ export const useGameStore = create<GameStore>((set, get) => {
       set((s) => ({
         screen: 'battle',
         activeMissionId: null,
+        activeTutorialId: null,
+        activePuzzleId: null,
+        spriteLabMode: false,
         firedTriggerIds: [],
         missionStats: { enemiesDefeated: 0, alliesLost: 0 },
         dialogueQueue: [],
@@ -2611,6 +2628,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         screen: 'title',
         realmReturnTarget: null,
         activeTutorialId: null,
+        activePuzzleId: null,
+        spriteLabMode: false,
         tutorialStepIndex: 0,
         selectedUnitId: null,
         inspectedEnemyId: null,
