@@ -520,4 +520,15 @@ export const ES_UI: Record<UiKey, string> = {
   'battle.captureProgress': 'Progreso de Captura',
   'battle.unitsSummary': '{count} uds.',
   'battle.yourHpRange': 'Rango {min}–{max} · Tus PV {before}→{after}',
+
+  // War Academy & Tutorial Outcome Popups (9.2.1)
+  'puzzles.solvedTitle': '¡Prueba Superada!',
+  'puzzles.tryAgainTitle': 'Inténtalo de Nuevo',
+  'puzzles.masteredTag': '¡Dominaste {tag}!',
+  'puzzles.notQuiteFallback': 'Casi — reinicia y prueba otra secuencia.',
+  'puzzles.tacticalHint': 'Pista Táctica',
+  'puzzles.retryTrial': 'Reintentar Prueba',
+  'tutorial.lessonComplete': '¡Lección {n} Completada!',
+  'tutorial.nextLesson': 'Siguiente Lección →',
+  'tutorial.startMission1': '¡Iniciar Misión 1: Fuerte Fronterizo!',
 };

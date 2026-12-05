@@ -518,6 +518,17 @@ export const EN_UI = {
   'battle.captureProgress': 'Capture Progress',
   'battle.unitsSummary': '{count} units',
   'battle.yourHpRange': 'Range {min}–{max} · Your HP {before}→{after}',
+
+  // War Academy & Tutorial Outcome Popups (9.2.1)
+  'puzzles.solvedTitle': 'Trial Solved!',
+  'puzzles.tryAgainTitle': 'Try Again',
+  'puzzles.masteredTag': 'Mastered {tag}!',
+  'puzzles.notQuiteFallback': 'Not quite—reset and try another sequence!',
+  'puzzles.tacticalHint': 'Tactical Hint',
+  'puzzles.retryTrial': 'Retry Trial',
+  'tutorial.lessonComplete': 'Lesson {n} Complete!',
+  'tutorial.nextLesson': 'Next Lesson →',
+  'tutorial.startMission1': 'Start Mission 1: Border Keep!',
 } as const;
 
 export type UiKey = keyof typeof EN_UI;

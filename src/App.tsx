@@ -1825,25 +1825,25 @@ export function App() {
           {game.winner && !isCutsceneActive && dialogueQueue.length === 0 && activeTutorial && (
             <div className="victory-overlay">
               <div className="victory-card">
-                <h2>🎓 Lesson {activeTutorial.number} Complete!</h2>
+                <h2>🎓 {t('tutorial.lessonComplete', { n: activeTutorial.number })}</h2>
                 <p className="muted">{activeTutorial.title} — {activeTutorial.subtitle}</p>
                 <div className="confirm-actions" style={{ justifyContent: 'center', marginTop: 14 }}>
                   <button className="btn ghost" onClick={returnToRealmMap}>
-                    ← Realm Map
+                    ← {t('battle.realmMap')}
                   </button>
                   {activeTutorial.nextLessonId ? (
                     <button
                       className="btn gold"
                       onClick={() => startTutorial(activeTutorial.nextLessonId!)}
                     >
-                      Next Lesson →
+                      {t('tutorial.nextLesson')}
                     </button>
                   ) : (
                     <button
                       className="btn gold"
                       onClick={() => startMission(ALL_CAMPAIGN_MISSIONS[0])}
                     >
-                      ⚔ Start Mission 1: Border Keep!
+                      ⚔ {t('tutorial.startMission1')}
                     </button>
                   )}
                 </div>
@@ -1852,9 +1852,10 @@ export function App() {
           )}
 
           {game.winner && !isCutsceneActive && dialogueQueue.length === 0 && activePuzzleId && (() => {
-            const puz = getPuzzleById(activePuzzleId);
-            const nextPuz = puz
-              ? PUZZLE_TRIALS.find((x) => x.number === puz.number + 1)
+            const rawPuz = getPuzzleById(activePuzzleId);
+            const puz = rawPuz ? getLocalizedPuzzle(rawPuz, lang) : undefined;
+            const nextPuz = rawPuz
+              ? PUZZLE_TRIALS.find((x) => x.number === rawPuz.number + 1)
               : undefined;
             const solved = game.winner === 'solaria';
             return (
@@ -1863,16 +1864,16 @@ export function App() {
                   <div className={`outcome-crest ${solved ? 'victory' : 'defeat'}`}>
                     {solved ? '🧩' : '↻'}
                   </div>
-                  <h2>{solved ? 'Trial Solved!' : 'Try Again'}</h2>
+                  <h2>{solved ? t('puzzles.solvedTitle') : t('puzzles.tryAgainTitle')}</h2>
                   {puz && <p className="muted small">{puz.title}</p>}
                   <p className="outcome-reason">
                     {solved
-                      ? `Mastered ${puz?.conceptTag ?? 'the tactical puzzle'}!`
-                      : game.winReason ?? 'Not quite—reset and try another sequence!'}
+                      ? t('puzzles.masteredTag', { tag: puz?.conceptTag ?? '' })
+                      : t('puzzles.notQuiteFallback')}
                   </p>
                   {!solved && puz && (
                     <div className="defeat-tip-box">
-                      <div className="defeat-tip-label">Tactical Hint</div>
+                      <div className="defeat-tip-label">{t('puzzles.tacticalHint')}</div>
                       <p className="defeat-tip-text">{puz.hint}</p>
                     </div>
                   )}
@@ -1884,7 +1885,7 @@ export function App() {
                         resetBattle();
                       }}
                     >
-                      ↻ Retry Trial
+                      ↻ {t('puzzles.retryTrial')}
                     </button>
                     {solved && nextPuz ? (
                       <button
@@ -1894,7 +1895,7 @@ export function App() {
                           startPuzzle(nextPuz.id);
                         }}
                       >
-                        Next Trial →
+                        {t('puzzles.nextTrial')}
                       </button>
                     ) : (
                       <button
