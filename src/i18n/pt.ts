@@ -66,8 +66,18 @@ export const PT_UI: Record<UiKey, string> = {
   'realm.deployBtn': 'Mobilizar — {title}',
   'realm.lockedBtn': 'Conclua a Missão Anterior',
   'realm.bestRecord': 'Melhor: {rank} • {score} pts • {turns}t',
+  'realm.bestRankFull': 'Melhor Rank: {rank} • Pontos {score} • {turns} Turnos',
   'realm.rebelCouncil': 'Conselho Rebelde',
   'realm.replayStory': 'Rever História',
+  'realm.deployBriefing': 'Briefing de Mobilização',
+  'realm.factionSolaria': 'Solaria',
+  'realm.factionIronhold': 'Ironhold',
+  'realm.parTurns': 'Par ≤ {turns} Turnos',
+  'realm.parTurnsShort': 'Par ≤ {turns}t',
+  'realm.cpuDifficultyDefault': 'Dificuldade da CPU (Padrão: {diff}):',
+  'realm.choosePartner': 'Escolha a Irmã Aliada (Vínculo de 2 Heróis):',
+  'realm.finaleLead': 'Final — As 4 Irmãs Mobilizam Juntas! Escolha o Poder da Líder:',
+  'realm.armoryRelicFull': 'Relíquia do Arsenal Real ({count}/8 desbloqueadas):',
 
   // Battle HUD & Orders
   'battle.yourTurn': 'Seu Turno',

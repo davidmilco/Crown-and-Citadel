@@ -360,7 +360,12 @@ export function RealmMapScreen({
     visibleChapters.find((c) => c.id === chapterId) ?? visibleChapters[0];
   const selectedMission =
     chapter.missions.find((m) => m.id === selectedId) ?? chapter.missions[0];
+  const localizedMission = getLocalizedMission(selectedMission, lang);
   const effectiveDifficulty = difficultyOverride ?? selectedMission.difficulty;
+  const defaultDifficultyLabel = getLocalizedDifficultyName(
+    selectedMission.difficulty,
+    lang
+  );
 
   function isUnlocked(mission: MissionDef): boolean {
     if (devMode && unlockAll) return true;
@@ -980,11 +985,11 @@ export function RealmMapScreen({
               <aside className="panel briefing-card compact-briefing">
                 <div className="briefing-scroll-body">
                   <div className="briefing-head compact">
-                    <span className="wr-tag">{getLocalizedMission(selectedMission, lang).subtitle}</span>
+                    <span className="wr-tag">{localizedMission.subtitle}</span>
                     <h2>
                       {selectedMission.isSecret
-                        ? `★ ${t('realm.secretMission')}: ${getLocalizedMission(selectedMission, lang).title}`
-                        : `${t('realm.missionPrefix', { num: selectedMission.number })}: ${getLocalizedMission(selectedMission, lang).title}`}
+                        ? `★ ${t('realm.secretMission')}: ${localizedMission.title}`
+                        : `${t('realm.missionPrefix', { num: selectedMission.number })}: ${localizedMission.title}`}
                     </h2>
                   </div>
 
@@ -992,14 +997,14 @@ export function RealmMapScreen({
                     <div className="briefing-vs-side solaria">
                       <BriefingPortrait heroId={displayLeadHero} />
                       <div>
-                        <span className="vs-label">Solaria</span>
+                        <span className="vs-label">{t('realm.factionSolaria')}</span>
                         <strong>{HERO_DEFS[displayLeadHero].name}</strong>
                       </div>
                     </div>
                     <span className="briefing-vs-badge">VS</span>
                     <div className="briefing-vs-side ironhold">
                       <div style={{ textAlign: 'right' }}>
-                        <span className="vs-label">Ironhold</span>
+                        <span className="vs-label">{t('realm.factionIronhold')}</span>
                         <strong>{HERO_DEFS[selectedMission.ironholdHero].name}</strong>
                       </div>
                       <BriefingPortrait heroId={selectedMission.ironholdHero} />
@@ -1015,15 +1020,15 @@ export function RealmMapScreen({
                     <div className="briefing-map-caption">
                       <span>{MAP_REGISTRY[selectedMission.mapId].name}</span>
                       <span>
-                        {MAP_REGISTRY[selectedMission.mapId].sizeLabel} • Par ≤{' '}
-                        {selectedMission.parTurns}t
+                        {MAP_REGISTRY[selectedMission.mapId].sizeLabel} •{' '}
+                        {t('realm.parTurnsShort', { turns: selectedMission.parTurns })}
                       </span>
                     </div>
                   </div>
 
                   <p className="briefing-obj-inline">
                     <strong>{t('common.objective')}:</strong>{' '}
-                    {getLocalizedMission(selectedMission, lang).objective.summary}
+                    {localizedMission.objective.summary}
                   </p>
 
                   <div className="briefing-compact-row">
@@ -1034,7 +1039,7 @@ export function RealmMapScreen({
                           key={p.id}
                           className={`seg-pill ${effectiveDifficulty === p.id ? 'active' : ''}`}
                           onClick={() => setDifficultyOverride(p.id)}
-                          title={p.description}
+                          title={getLocalizedDifficultyName(p.id, lang)}
                         >
                           {getLocalizedDifficultyName(p.id, lang)}
                         </button>
@@ -1044,7 +1049,7 @@ export function RealmMapScreen({
 
                   {hasPartnerPicker && (
                     <div className="briefing-compact-row">
-                      <span className="muted small">✦ Partner</span>
+                      <span className="muted small">✦ {t('realm.partner')}</span>
                       <div className="segmented-pills">
                         {partnerChoices.map((hid) => (
                           <button
@@ -1066,7 +1071,7 @@ export function RealmMapScreen({
 
                   {selectedMission.allowHeroChoice && (
                     <div className="briefing-compact-row">
-                      <span className="muted small">♛ Lead Sister (All 4 Deploy!)</span>
+                      <span className="muted small">♛ {t('realm.leadSister')}</span>
                       <div className="segmented-pills">
                         {SOLARIA_HEROES.map((hid) => (
                           <button
@@ -1084,7 +1089,7 @@ export function RealmMapScreen({
                   {unlockedRelics.length > 0 && (
                     <div className="briefing-compact-row">
                       <span className="muted small">
-                        🛡 Armory Relic ({unlockedRelics.length}/8)
+                        🛡 {t('realm.armoryRelic', { count: unlockedRelics.length })}
                       </span>
                       <select
                         className="relic-select"
@@ -1095,10 +1100,10 @@ export function RealmMapScreen({
                         title={
                           equippedRelicId
                             ? RELIC_DEFS[equippedRelicId].description
-                            : 'Equip a balanced Tactical Relic for this battle'
+                            : t('realm.relicNone')
                         }
                       >
-                        <option value="">None (Standard Rules)</option>
+                        <option value="">{t('realm.relicNone')}</option>
                         {unlockedRelics.map((r) => (
                           <option key={r.id} value={r.id}>
                             {r.icon} {r.name} — {r.shortEffect}
@@ -1110,11 +1115,11 @@ export function RealmMapScreen({
 
                   {record && (
                     <div className="briefing-record compact">
-                      Best:{' '}
-                      <strong className={`rank-text-${record.bestRank}`}>
-                        {record.bestRank}
-                      </strong>{' '}
-                      • {record.bestScore} pts • {record.bestTurns}t
+                      {t('realm.bestRecord', {
+                        rank: record.bestRank,
+                        score: record.bestScore,
+                        turns: record.bestTurns,
+                      })}
                     </div>
                   )}
                 </div>
@@ -1126,7 +1131,7 @@ export function RealmMapScreen({
                     onClick={deploySelectedMission}
                   >
                     {unlocked
-                      ? `⚔ ${t('realm.deployBtn', { title: getLocalizedMission(selectedMission, lang).title })}`
+                      ? `⚔ ${t('realm.deployBtn', { title: localizedMission.title })}`
                       : `🔒 ${t('realm.lockedBtn')}`}
                   </button>
                 </div>
@@ -1145,22 +1150,22 @@ export function RealmMapScreen({
               <div
                 className="deploy-modal-card"
                 role="dialog"
-                aria-label="Mission Deployment Briefing"
+                aria-label={t('realm.deployBriefing')}
               >
                 <div className="modal-header">
                   <div>
-                    <span className="wr-tag">{selectedMission.subtitle}</span>
+                    <span className="wr-tag">{localizedMission.subtitle}</span>
                     <h2>
                       {selectedMission.isSecret
-                        ? `★ ${t('realm.secretMission')}: ${selectedMission.title}`
-                        : `${t('realm.missionPrefix', { num: selectedMission.number })}: ${selectedMission.title}`}
+                        ? `★ ${t('realm.secretMission')}: ${localizedMission.title}`
+                        : `${t('realm.missionPrefix', { num: selectedMission.number })}: ${localizedMission.title}`}
                     </h2>
                   </div>
                   <button
                     className="btn ghost"
                     onClick={() => setMissionModalOpen(false)}
                   >
-                    ✕ Close
+                    ✕ {t('common.close')}
                   </button>
                 </div>
 
@@ -1171,14 +1176,14 @@ export function RealmMapScreen({
                       <div className="briefing-vs-side solaria">
                         <BriefingPortrait heroId={displayLeadHero} />
                         <div>
-                          <span className="vs-label">Solaria</span>
+                          <span className="vs-label">{t('realm.factionSolaria')}</span>
                           <strong>{HERO_DEFS[displayLeadHero].name}</strong>
                         </div>
                       </div>
                       <span className="briefing-vs-badge">VS</span>
                       <div className="briefing-vs-side ironhold">
                         <div style={{ textAlign: 'right' }}>
-                          <span className="vs-label">Ironhold</span>
+                          <span className="vs-label">{t('realm.factionIronhold')}</span>
                           <strong>{HERO_DEFS[selectedMission.ironholdHero].name}</strong>
                         </div>
                         <BriefingPortrait heroId={selectedMission.ironholdHero} />
@@ -1194,15 +1199,15 @@ export function RealmMapScreen({
                       <div className="briefing-map-caption">
                         <span>{MAP_REGISTRY[selectedMission.mapId].name}</span>
                         <span>
-                          {MAP_REGISTRY[selectedMission.mapId].sizeLabel} • Par ≤{' '}
-                          {selectedMission.parTurns} Turns
+                          {MAP_REGISTRY[selectedMission.mapId].sizeLabel} •{' '}
+                          {t('realm.parTurns', { turns: selectedMission.parTurns })}
                         </span>
                       </div>
                     </div>
 
                     <div className="briefing-objective">
-                      <strong>Objective</strong>
-                      <p>{selectedMission.objective.summary}</p>
+                      <strong>{t('common.objective')}</strong>
+                      <p>{localizedMission.objective.summary}</p>
                     </div>
                   </div>
 
@@ -1210,7 +1215,7 @@ export function RealmMapScreen({
                   <div className="deploy-col">
                     <div className="finale-hero-pick">
                       <span className="muted small">
-                        CPU Difficulty (Default: {selectedMission.difficulty}):
+                        {t('realm.cpuDifficultyDefault', { diff: defaultDifficultyLabel })}
                       </span>
                       <div className="map-switcher">
                         {AI_DIFFICULTY_LIST.map((p) => (
@@ -1218,9 +1223,9 @@ export function RealmMapScreen({
                             key={p.id}
                             className={`map-chip ${effectiveDifficulty === p.id ? 'active' : ''}`}
                             onClick={() => setDifficultyOverride(p.id)}
-                            title={p.description}
+                            title={getLocalizedDifficultyName(p.id, lang)}
                           >
-                            {p.name}
+                            {getLocalizedDifficultyName(p.id, lang)}
                           </button>
                         ))}
                       </div>
@@ -1228,9 +1233,7 @@ export function RealmMapScreen({
 
                     {hasPartnerPicker && (
                       <div className="finale-hero-pick">
-                        <span className="muted small">
-                          ✦ Choose Partner Sister (2-Hero Bond):
-                        </span>
+                        <span className="muted small">✦ {t('realm.choosePartner')}</span>
                         <div className="map-switcher">
                           {partnerChoices.map((hid) => (
                             <button
@@ -1252,9 +1255,7 @@ export function RealmMapScreen({
 
                     {selectedMission.allowHeroChoice && (
                       <div className="finale-hero-pick">
-                        <span className="muted small">
-                          ♛ Finale — All 4 Sisters Deploy Together! Choose Lead Hero Power:
-                        </span>
+                        <span className="muted small">♛ {t('realm.finaleLead')}</span>
                         <div className="map-switcher">
                           {SOLARIA_HEROES.map((hid) => (
                             <button
@@ -1272,7 +1273,7 @@ export function RealmMapScreen({
                     {unlockedRelics.length > 0 && (
                       <div className="finale-hero-pick">
                         <span className="muted small">
-                          🛡 Royal Armory Relic ({unlockedRelics.length}/8 unlocked):
+                          🛡 {t('realm.armoryRelicFull', { count: unlockedRelics.length })}
                         </span>
                         <select
                           className="relic-select"
@@ -1281,7 +1282,7 @@ export function RealmMapScreen({
                             onEquipRelic((e.target.value || null) as RelicId | null)
                           }
                         >
-                          <option value="">None (Standard Rules)</option>
+                          <option value="">{t('realm.relicNone')}</option>
                           {unlockedRelics.map((r) => (
                             <option key={r.id} value={r.id}>
                               {r.icon} {r.name} — {r.shortEffect}
@@ -1293,11 +1294,11 @@ export function RealmMapScreen({
 
                     {record && (
                       <div className="briefing-record">
-                        Best Rank:{' '}
-                        <strong className={`rank-text-${record.bestRank}`}>
-                          {record.bestRank}
-                        </strong>{' '}
-                        • Score {record.bestScore} • {record.bestTurns} Turns
+                        {t('realm.bestRankFull', {
+                          rank: record.bestRank,
+                          score: record.bestScore,
+                          turns: record.bestTurns,
+                        })}
                       </div>
                     )}
 
@@ -1308,8 +1309,8 @@ export function RealmMapScreen({
                       onClick={deploySelectedMission}
                     >
                       {unlocked
-                        ? `⚔ Deploy — ${selectedMission.title}`
-                        : '🔒 Clear Previous Mission to Unlock'}
+                        ? `⚔ ${t('realm.deployBtn', { title: localizedMission.title })}`
+                        : `🔒 ${t('realm.lockedBtn')}`}
                     </button>
                   </div>
                 </div>

@@ -66,8 +66,18 @@ export const ES_UI: Record<UiKey, string> = {
   'realm.deployBtn': 'Desplegar — {title}',
   'realm.lockedBtn': 'Completa la Misión Anterior',
   'realm.bestRecord': 'Mejor: {rank} • {score} pts • {turns}t',
+  'realm.bestRankFull': 'Mejor Rango: {rank} • Puntos {score} • {turns} Turnos',
   'realm.rebelCouncil': 'Consejo Rebelde',
   'realm.replayStory': 'Ver Historia',
+  'realm.deployBriefing': 'Informe de Despliegue',
+  'realm.factionSolaria': 'Solaria',
+  'realm.factionIronhold': 'Ironhold',
+  'realm.parTurns': 'Par ≤ {turns} Turnos',
+  'realm.parTurnsShort': 'Par ≤ {turns}t',
+  'realm.cpuDifficultyDefault': 'Dificultad de la CPU (Predet.: {diff}):',
+  'realm.choosePartner': 'Elige Hermana Aliada (Vínculo de 2 Héroes):',
+  'realm.finaleLead': 'Final — ¡Despliegan las 4 Hermanas! Elige el Poder de la Líder:',
+  'realm.armoryRelicFull': 'Reliquia de la Armería Real ({count}/8 desbloqueadas):',
 
   // Battle HUD & Orders
   'battle.yourTurn': 'Tu Turno',

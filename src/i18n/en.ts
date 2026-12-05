@@ -64,8 +64,18 @@ export const EN_UI = {
   'realm.deployBtn': 'Deploy — {title}',
   'realm.lockedBtn': 'Clear Previous Mission',
   'realm.bestRecord': 'Best: {rank} • {score} pts • {turns}t',
+  'realm.bestRankFull': 'Best Rank: {rank} • Score {score} • {turns} Turns',
   'realm.rebelCouncil': 'Rebel Council',
   'realm.replayStory': 'Replay Story',
+  'realm.deployBriefing': 'Mission Deployment Briefing',
+  'realm.factionSolaria': 'Solaria',
+  'realm.factionIronhold': 'Ironhold',
+  'realm.parTurns': 'Par ≤ {turns} Turns',
+  'realm.parTurnsShort': 'Par ≤ {turns}t',
+  'realm.cpuDifficultyDefault': 'CPU Difficulty (Default: {diff}):',
+  'realm.choosePartner': 'Choose Partner Sister (2-Hero Bond):',
+  'realm.finaleLead': 'Finale — All 4 Sisters Deploy Together! Choose Lead Hero Power:',
+  'realm.armoryRelicFull': 'Royal Armory Relic ({count}/8 unlocked):',
 
   // Battle HUD & Orders
   'battle.yourTurn': 'Your Turn',
