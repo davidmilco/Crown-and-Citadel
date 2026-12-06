@@ -6,8 +6,9 @@ import { HERO_DEFS } from '@/data/heroes';
 import { PUZZLE_TRIALS } from '@/data/puzzles';
 import { SISTER_SUPPORTS } from '@/data/supports';
 import { TUTORIAL_LESSONS } from '@/data/tutorial';
+import { TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
-import type { HeroId, UnitTypeId, WeatherType } from '@/engine/types';
+import type { HeroId, TerrainType, UnitTypeId, WeatherType } from '@/engine/types';
 import {
   getLanguage,
   getLocalizedAiProfile,
@@ -16,6 +17,7 @@ import {
   getLocalizedMastery,
   getLocalizedMission,
   getLocalizedPuzzle,
+  getLocalizedTerrainDescription,
   getLocalizedTerrainName,
   getLocalizedUnitDescription,
   getLocalizedUnitName,
@@ -120,7 +122,7 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
     }
   });
 
-  it('localizes all 22 unit descriptions, 8 hero powers & dossiers, 4 AI profiles, and 4 weather summaries in ES and PT-BR (9.2.1)', () => {
+  it('localizes all 22 unit descriptions, 19 terrain descriptions, 8 hero powers & dossiers, 4 AI profiles, and 4 weather summaries in ES and PT-BR (9.2.1)', () => {
     const unitIds = Object.keys(UNIT_DEFS) as UnitTypeId[];
     expect(unitIds.length).toBe(22);
     for (const uid of unitIds) {
@@ -131,6 +133,18 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
       expect(pt.trim().length, `Empty PT unit desc: ${uid}`).toBeGreaterThan(10);
       expect(es, `Untranslated ES unit desc: ${uid}`).not.toBe(en);
       expect(pt, `Untranslated PT unit desc: ${uid}`).not.toBe(en);
+    }
+
+    const terrainIds = Object.keys(TERRAIN_DEFS) as TerrainType[];
+    expect(terrainIds.length).toBe(19);
+    for (const tid of terrainIds) {
+      const en = getLocalizedTerrainDescription(tid, 'en');
+      const es = getLocalizedTerrainDescription(tid, 'es');
+      const pt = getLocalizedTerrainDescription(tid, 'pt');
+      expect(es.trim().length, `Empty ES terrain desc: ${tid}`).toBeGreaterThan(10);
+      expect(pt.trim().length, `Empty PT terrain desc: ${tid}`).toBeGreaterThan(10);
+      expect(es, `Untranslated ES terrain desc: ${tid}`).not.toBe(en);
+      expect(pt, `Untranslated PT terrain desc: ${tid}`).not.toBe(en);
     }
 
     const heroIds = Object.keys(HERO_DEFS) as HeroId[];

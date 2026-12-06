@@ -1,4 +1,6 @@
 import { getLanguage, type LanguageId } from '@/i18n/core';
+import { BATTLE_LOG_ES } from '@/i18n/battleLogEs';
+import { BATTLE_LOG_PT } from '@/i18n/battleLogPt';
 import { DIALOGUE_ACTS_ES } from '@/i18n/dialogueActsEs';
 import { DIALOGUE_ACTS_PT } from '@/i18n/dialogueActsPt';
 import { DIALOGUE_BANTER_SUPPORTS_ES } from '@/i18n/dialogueBanterSupportsEs';
@@ -33,6 +35,7 @@ const DIALOGUE_ES: Record<string, string> = {
   ...DIALOGUE_ACTS_ES,
   ...DIALOGUE_BANTER_SUPPORTS_ES,
   ...DIALOGUE_INTERLUDES_ES,
+  ...BATTLE_LOG_ES,
 };
 
 const DIALOGUE_PT: Record<string, string> = {
@@ -40,6 +43,7 @@ const DIALOGUE_PT: Record<string, string> = {
   ...DIALOGUE_ACTS_PT,
   ...DIALOGUE_BANTER_SUPPORTS_PT,
   ...DIALOGUE_INTERLUDES_PT,
+  ...BATTLE_LOG_PT,
 };
 
 export function registerDialogueTranslations(
@@ -62,4 +66,9 @@ export function translateDialogueText(text: string, langOverride?: LanguageId): 
   if (lang === 'en') return text;
   const map = lang === 'es' ? DIALOGUE_ES : DIALOGUE_PT;
   return map[text] ?? text;
+}
+
+/** Localize known battle-log lines (intro blurbs); unknown/dynamic lines pass through. */
+export function getLocalizedBattleLog(entry: string, langOverride?: LanguageId): string {
+  return translateDialogueText(entry, langOverride);
 }

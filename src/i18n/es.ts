@@ -97,6 +97,9 @@ export const ES_UI: Record<UiKey, string> = {
   'battle.orders': 'Órdenes',
   'battle.inspector': 'Inspector Táctico',
   'battle.battleLog': 'Registro de Batalla',
+  'battle.minimapTitle': 'Minimapa Táctico',
+  'battle.minimapHint': 'Clic / arrastra para saltar',
+  'battle.inspectHint': 'Pasa el cursor por casilla o unidad para ver stats y cobertura.',
   'battle.canvasHint':
     'Arrastra / WASD para mover • Rueda para zoom • Clic derecho (o Esc) para cancelar/deshacer • Mantén presionado en táctil para ver alcance enemigo',
   'battle.leaveConfirmTitle': '¿Salir de la Batalla?',
@@ -529,6 +532,12 @@ export const ES_UI: Record<UiKey, string> = {
   'battle.gateIntegrity': 'Integridad de Puerta',
   'battle.captureProgress': 'Progreso de Captura',
   'battle.unitsSummary': '{count} uds.',
+  'battle.intelTitle': 'Comparación de ejército e ingresos en vivo',
+  'battle.intelSide': '{count} uds. · +{income}k/t',
+  'battle.intelSideRev': '+{income}k/t · {count} uds.',
+  'battle.vsCpu': 'CPU {diff}',
+  'battle.hotseatMatch': '2J cara a cara',
+  'battle.cpuBusy': 'CPU…',
   'battle.yourHpRange': 'Rango {min}–{max} · Tus PV {before}→{after}',
 
   // War Academy & Tutorial Outcome Popups (9.2.1)

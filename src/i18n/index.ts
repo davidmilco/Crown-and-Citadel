@@ -13,6 +13,7 @@ import {
   getLocalizedAiProfile,
   getLocalizedHeroDossier,
   getLocalizedHeroPower,
+  getLocalizedTerrainDescription,
   getLocalizedUnitDescription,
   getLocalizedWeatherSummary,
 } from '@/i18n/content';
@@ -27,6 +28,7 @@ export {
   getLocalizedHeroPower,
   getLocalizedMission,
   getLocalizedPuzzle,
+  getLocalizedTerrainDescription,
   getLocalizedUnitDescription,
   getLocalizedWeatherSummary,
   setLanguage,
@@ -36,6 +38,7 @@ export {
   type LanguageId,
   type UiKey,
 };
+export { getLocalizedBattleLog } from '@/i18n/dialogue';
 
 export const UI_DICTIONARIES: Record<LanguageId, Record<UiKey, string>> = {
   en: EN_UI,

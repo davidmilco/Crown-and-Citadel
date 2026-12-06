@@ -2,8 +2,9 @@ import type { AiDifficulty } from '@/ai/profiles';
 import { AI_PROFILES } from '@/ai/profiles';
 import { CHARACTER_DOSSIERS } from '@/data/campaign/banter';
 import { HERO_DEFS } from '@/data/heroes';
+import { TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
-import type { HeroId, UnitTypeId, WeatherType } from '@/engine/types';
+import type { HeroId, TerrainType, UnitTypeId, WeatherType } from '@/engine/types';
 import { WEATHER_INFO } from '@/engine/visibility';
 import { getLanguage, type LanguageId } from '@/i18n/core';
 
@@ -218,11 +219,65 @@ export const WEATHER_SUMMARY_PT: Record<WeatherType, string> = {
   alpine_gale: 'Unidades aéreas −1 Mov. (mín. 2); +5% Def em Florestas, Montanhas e Muralhas.',
 };
 
+export const TERRAIN_DESCRIPTIONS_ES: Record<TerrainType, string> = {
+  plains: 'Pradera abierta. Viaje fácil con cobertura ligera.',
+  woods: 'Bosque denso que ofrece sólida cobertura defensiva.',
+  mountain: 'Picos empinados. Solo tropas a pie y voladores; defensa formidable.',
+  road: 'Camino real pavimentado. Viaje rápido, sin cobertura.',
+  bridge: 'Cruce de madera sobre el río. Cuello de botella táctico crucial.',
+  river: 'Agua torrencial. Solo tropas a pie y unidades aéreas pueden cruzar.',
+  sea: 'Aguas abiertas. Navegables por buques, drakkars y voladores.',
+  shoal: 'Playa arenosa. Los drakkars pueden atracar aquí para desembarcar fuerzas terrestres.',
+  reef: 'Rocas marinas afiladas. Ralentiza barcos y otorga cobertura naval ligera.',
+  wall: 'Almenas fortificadas. Bloquea caballería y asedio; pie, magos y voladores pueden pasar.',
+  gate: 'Portón de fortaleza reforzado. Bloquea el movimiento terrestre enemigo hasta ser derribado.',
+  citadel: 'Cuartel general del reino. Capturar la Ciudadela enemiga gana la batalla.',
+  village: 'Genera 1.000G por turno y cura unidades terrestres aliadas.',
+  barracks: 'Genera 1.000G por turno y recluta unidades de Tierra.',
+  aerie: 'Aguja celestial que genera 1.000G/turno. Invoca y cura unidades Aéreas.',
+  harbor: 'Astillero costero que genera 1.000G/turno. Construye y repara flotas Navales.',
+  war_shrine: 'Altar de batalla antiguo. Otorga +5% de Ofensiva al ejército mientras se controle (hasta +15%).',
+  aegis_shrine: 'Obelisco guardián sagrado. Otorga +5% de Defensa al ejército mientras se controle (hasta +15%).',
+  sun_shrine: 'Santuario solar radiante. Otorga +6 Valor/turno y cura gratuita de +2 PV a cualquier unidad sobre él.',
+};
+
+export const TERRAIN_DESCRIPTIONS_PT: Record<TerrainType, string> = {
+  plains: 'Planície aberta. Deslocamento fácil com cobertura leve.',
+  woods: 'Floresta densa que oferece cobertura defensiva sólida.',
+  mountain: 'Picos íngremes. Só infantaria e voadores; defesa formidável.',
+  road: 'Estrada real pavimentada. Deslocamento rápido, sem cobertura.',
+  bridge: 'Travessia de madeira sobre o rio. Gargalo tático crucial.',
+  river: 'Água corrente. Só infantaria e unidades aéreas podem cruzar.',
+  sea: 'Águas abertas. Navegáveis por navios, dracares e voadores.',
+  shoal: 'Praia arenosa. Dracares podem atracar aqui para desembarcar forças terrestres.',
+  reef: 'Rochas marinhas afiadas. Atrasa navios e concede cobertura naval leve.',
+  wall: 'Ameias fortificadas. Bloqueia cavalaria e cerco; infantaria, magos e voadores podem passar.',
+  gate: 'Portão de fortaleza reforçado. Bloqueia o movimento terrestre inimigo até ser destruído.',
+  citadel: 'Quartel-general do reino. Capturar a Cidadela inimiga vence a batalha.',
+  village: 'Gera 1.000G por turno e cura unidades terrestres aliadas.',
+  barracks: 'Gera 1.000G por turno e recruta unidades de Terra.',
+  aerie: 'Torre celeste que gera 1.000G/turno. Invoca e cura unidades Aéreas.',
+  harbor: 'Estaleiro costeiro que gera 1.000G/turno. Constrói e repara frotas Navais.',
+  war_shrine: 'Altar de batalha antigo. Concede +5% de Ofensa ao exército enquanto controlado (até +15%).',
+  aegis_shrine: 'Obelisco guardião sagrado. Concede +5% de Defesa ao exército enquanto controlado (até +15%).',
+  sun_shrine: 'Santuário solar radiante. Concede +6 Valor/turno e cura gratuita de +2 PV a qualquer unidade sobre ele.',
+};
+
 export function getLocalizedUnitDescription(type: UnitTypeId, langOverride?: LanguageId): string {
   const lang = langOverride ?? getLanguage();
   if (lang === 'es') return UNIT_DESCRIPTIONS_ES[type] ?? UNIT_DEFS[type].description;
   if (lang === 'pt') return UNIT_DESCRIPTIONS_PT[type] ?? UNIT_DEFS[type].description;
   return UNIT_DEFS[type].description;
+}
+
+export function getLocalizedTerrainDescription(
+  terrain: TerrainType,
+  langOverride?: LanguageId
+): string {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'es') return TERRAIN_DESCRIPTIONS_ES[terrain] ?? TERRAIN_DEFS[terrain].description;
+  if (lang === 'pt') return TERRAIN_DESCRIPTIONS_PT[terrain] ?? TERRAIN_DEFS[terrain].description;
+  return TERRAIN_DEFS[terrain].description;
 }
 
 export function getLocalizedHeroPower(

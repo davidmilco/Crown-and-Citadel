@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { AI_PROFILES } from '@/ai/profiles';
 import { isSageModeEligible, type SageRecommendation } from '@/ai/sageTypes';
 import {
   BATTLE_TRACKS,
@@ -56,8 +55,13 @@ type BattleRenderer = typeof import('@/renderer/pixelRenderer').renderBattleCanv
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 import { DialogueOverlay } from '@/ui/DialogueOverlay';
 import {
+  getLocalizedBattleLog,
+  getLocalizedDifficultyName,
+  getLocalizedHeroPower,
   getLocalizedMission,
   getLocalizedPuzzle,
+  getLocalizedRealmName,
+  getLocalizedTerrainDescription,
   getLocalizedTerrainName,
   getLocalizedUnitDescription,
   getLocalizedUnitName,
@@ -928,11 +932,14 @@ export function App() {
   const isHotseatMatch = !ironhold.isCpu;
   const activePlayer = game.players[game.activeRealm];
   const activeIsHuman = !activePlayer.isCpu;
-  const activeHeroDef = HERO_DEFS[activePlayer.heroId];
+  const activeHeroPower = getLocalizedHeroPower(activePlayer.heroId, lang);
   const solHeroDef = HERO_DEFS[solaria.heroId];
   const irnHeroDef = HERO_DEFS[ironhold.heroId];
   const currentMap = MAP_REGISTRY[mapId];
   const activeMission = activeMissionId ? getMissionById(activeMissionId) : undefined;
+  const localizedMission = activeMission
+    ? getLocalizedMission(activeMission, lang)
+    : undefined;
   const activeTutorial = activeTutorialId ? getTutorialLessonById(activeTutorialId) : undefined;
   const activeTutStep = activeTutorial?.steps[tutorialStepIndex];
   const sageModeAvailable = isSageModeEligible(
@@ -941,6 +948,31 @@ export function App() {
     Boolean(activeTutorial),
     Boolean(activePuzzleId)
   );
+  const battleSubtitle = activePuzzleId
+    ? (() => {
+        const rawP = getPuzzleById(activePuzzleId);
+        return rawP
+          ? `${t(`puzzles.obj.${rawP.objective.type}` as const)} • ${t('common.turn')} ${game.turn}/${rawP.maxTurns}`
+          : t('realm.warAcademy');
+      })()
+    : `${
+        isHotseatMatch
+          ? `👥 ${t('battle.hotseatMatch')}`
+          : t('battle.vsCpu', {
+              diff: getLocalizedDifficultyName(cpuDifficulty, lang),
+            })
+      } • ${currentMap.sizeLabel}`;
+  const battleTitle = activeTutorial
+    ? `🎓 Lesson ${activeTutorial.number}: ${activeTutorial.title}`
+    : activePuzzleId
+      ? (() => {
+          const rawP = getPuzzleById(activePuzzleId);
+          const locP = rawP ? getLocalizedPuzzle(rawP, lang) : null;
+          return `🧩 ${t('realm.warAcademy')}: ${locP?.title ?? currentMap.name}`;
+        })()
+      : localizedMission
+        ? `${t('realm.missionPrefix', { num: localizedMission.number })}: ${localizedMission.title}`
+        : currentMap.name;
 
   function focusSageTarget(advice: SageRecommendation) {
     const focusCoord = advice.fromTile ?? advice.toTile ?? advice.targetTile;
@@ -976,7 +1008,9 @@ export function App() {
 
     switch (advice.kind) {
       case 'hero_power':
-        return t('sage.heroPower', { power: advice.heroPowerName ?? activeHeroDef.powerName });
+        return t('sage.heroPower', {
+          power: advice.heroPowerName ?? activeHeroPower.powerName,
+        });
       case 'capture':
         return t('sage.capture', { unit: unitName, terrain: terrainName });
       case 'attack_ko':
@@ -1123,29 +1157,8 @@ export function App() {
             </span>
           </button>
           <div className="brand">
-            <h1>
-              {activeTutorial
-                ? `🎓 Lesson ${activeTutorial.number}: ${activeTutorial.title}`
-                : activePuzzleId
-                  ? (() => {
-                      const rawP = getPuzzleById(activePuzzleId);
-                      const locP = rawP ? getLocalizedPuzzle(rawP, lang) : null;
-                      return `🧩 ${t('realm.warAcademy')}: ${locP?.title ?? currentMap.name}`;
-                    })()
-                  : activeMission
-                    ? `M${activeMission.number}: ${activeMission.title}`
-                    : currentMap.name}
-            </h1>
-            <span className="subtitle desktop-only">
-              {activePuzzleId
-                ? (() => {
-                    const rawP = getPuzzleById(activePuzzleId);
-                    return rawP
-                      ? `${t(`puzzles.obj.${rawP.objective.type}` as const)} • ${t('common.turn')} ${game.turn}/${rawP.maxTurns}`
-                      : t('realm.warAcademy');
-                  })()
-                : `${isHotseatMatch ? '👥 2P Pass & Play' : `${AI_PROFILES[cpuDifficulty].name} CPU`} • ${currentMap.sizeLabel}`}
-            </span>
+            <h1>{battleTitle}</h1>
+            <span className="subtitle desktop-only">{battleSubtitle}</span>
           </div>
         </div>
 
@@ -1155,25 +1168,27 @@ export function App() {
             {t('common.turn')} {game.turn}
           </strong>
           <span className="desktop-only">•</span>
-          <span className="desktop-only">{game.players[game.activeRealm].name}</span>
+          <span className="desktop-only">
+            {getLocalizedRealmName(game.activeRealm, lang)}
+          </span>
           {activeMission && (() => {
             const badge = getObjectiveProgressLabel(game, activeMission.objective);
             return badge ? <span className="objective-hud-pill">{badge}</span> : null;
           })()}
           {activePlayer.heroPowerActive && (
             <span className={`power-active-pill ${game.activeRealm}`}>
-              ⚡ {activeHeroDef.powerName}
+              ⚡ {activeHeroPower.powerName}
             </span>
           )}
-          {cpuBusy && <span className="cpu-tag">CPU…</span>}
+          {cpuBusy && <span className="cpu-tag">{t('battle.cpuBusy')}</span>}
         </div>
 
         <div className="realm-stats">
           <div
             className="stat-pill solaria"
-            title={`Solaria: ${solaria.gold.toLocaleString()}G (+${solIncome.toLocaleString()}G/turn) • ${solUnitCount} units`}
+            title={`${t('realm.factionSolaria')}: ${solaria.gold.toLocaleString()}G (+${solIncome.toLocaleString()}G/${t('common.turn').toLowerCase()}) • ${t('battle.unitsSummary', { count: solUnitCount })}`}
           >
-            <span className="label desktop-only">Solaria</span>
+            <span className="label desktop-only">{t('realm.factionSolaria')}</span>
             <strong>{solaria.gold.toLocaleString()}G</strong>
             <span className="income-tag desktop-only">+{solIncome / 1000}k</span>
             <div className="valor-wrap desktop-only" title={`${solHeroDef.name} Valor: ${solaria.valor}/100`}>
@@ -1182,9 +1197,9 @@ export function App() {
           </div>
           <div
             className="stat-pill ironhold"
-            title={`Ironhold: ${ironhold.gold.toLocaleString()}G (+${irnIncome.toLocaleString()}G/turn) • ${irnUnitCount} units`}
+            title={`${t('realm.factionIronhold')}: ${ironhold.gold.toLocaleString()}G (+${irnIncome.toLocaleString()}G/${t('common.turn').toLowerCase()}) • ${t('battle.unitsSummary', { count: irnUnitCount })}`}
           >
-            <span className="label desktop-only">Ironhold</span>
+            <span className="label desktop-only">{t('realm.factionIronhold')}</span>
             <strong>{ironhold.gold.toLocaleString()}G</strong>
             <span className="income-tag desktop-only">+{irnIncome / 1000}k</span>
             <div className="valor-wrap desktop-only" title={`${irnHeroDef.name} Valor: ${ironhold.valor}/100`}>
@@ -1218,13 +1233,9 @@ export function App() {
             className={`btn power ${canPopPower ? 'ready' : ''} ${activeTutStep?.action.type === 'hero_power' ? 'tutorial-pulse' : ''}`}
             disabled={!canPopPower}
             onClick={activateHeroPower}
-            title={
-              hasSisterResonance(game, game.activeRealm)
-                ? `${activeHeroDef.powerDescription} — ★ 2× SISTER RESONANCE ACTIVE (double power on nearby Sisters!)`
-                : activeHeroDef.powerDescription
-            }
+            title={activeHeroPower.powerDescription}
           >
-            ★ <span className="desktop-only">{activeHeroDef.powerName}</span> ({activePlayer.valor}%)
+            ★ <span className="desktop-only">{activeHeroPower.powerName}</span> ({activePlayer.valor}%)
             {hasSisterResonance(game, game.activeRealm) ? ' 2×' : ''}
           </button>
           {undoSnapshot && (
@@ -1294,7 +1305,9 @@ export function App() {
         <section className="canvas-stage">
           <div className="camera-bar">
             <span className="camera-label">
-              {activeMission ? activeMission.objective.summary : `${currentMap.name} (${currentMap.sizeLabel})`}
+              {localizedMission
+                ? localizedMission.objective.summary
+                : `${currentMap.name} (${currentMap.sizeLabel})`}
               {game.modifiers?.weather && game.modifiers.weather !== 'clear' && (
                 <span
                   className="hud-mod-pill"
@@ -1358,15 +1371,23 @@ export function App() {
             const totalUnits = Math.max(1, solUnits + irnUnits);
             const solPct = Math.round((solUnits / totalUnits) * 100);
             return (
-              <div className="intel-bar" title="Live Army Size & Income Comparison">
+              <div className="intel-bar" title={t('battle.intelTitle')}>
                 <span className="intel-side solaria">
-                  ☀ <strong>{solUnits}</strong> units · +{(solInc / 1000).toFixed(0)}k/t
+                  ☀{' '}
+                  {t('battle.intelSide', {
+                    count: solUnits,
+                    income: (solInc / 1000).toFixed(0),
+                  })}
                 </span>
                 <div className="intel-meter" aria-hidden="true">
                   <div className="intel-fill-solaria" style={{ width: `${solPct}%` }} />
                 </div>
                 <span className="intel-side ironhold">
-                  +{(irnInc / 1000).toFixed(0)}k/t · <strong>{irnUnits}</strong> units ⚔
+                  {t('battle.intelSideRev', {
+                    count: irnUnits,
+                    income: (irnInc / 1000).toFixed(0),
+                  })}{' '}
+                  ⚔
                 </span>
               </div>
             );
@@ -1822,7 +1843,7 @@ export function App() {
                       )}
                       {canPopPower && (
                         <p className="confirm-warn">
-                          ★ {t('battle.heroPowerCharged', { power: activeHeroDef.powerName })}
+                          ★ {t('battle.heroPowerCharged', { power: activeHeroPower.powerName })}
                         </p>
                       )}
                     </div>
@@ -1951,7 +1972,9 @@ export function App() {
               winner={game.winner}
               winReason={game.winReason}
               missionTitle={
-                activeMission ? `Mission ${activeMission.number}: ${activeMission.title}` : currentMap.name
+                localizedMission
+                  ? `${t('realm.missionPrefix', { num: localizedMission.number })}: ${localizedMission.title}`
+                  : currentMap.name
               }
               grade={lastGrade}
               returnLabel={
@@ -1971,8 +1994,8 @@ export function App() {
           {/* Interactive Minimap */}
           <div className="panel minimap-panel">
             <div className="panel-head">
-              <h3>Tactical Minimap</h3>
-              <span className="muted small">Click / drag to jump</span>
+              <h3>{t('battle.minimapTitle')}</h3>
+              <span className="muted small">{t('battle.minimapHint')}</span>
             </div>
             <canvas
               ref={minimapRef}
@@ -2208,7 +2231,9 @@ export function App() {
                   <strong>{getLocalizedTerrainName(inspectTile.terrain, lang)}</strong>
                   <span>{'★'.repeat(TERRAIN_DEFS[inspectTile.terrain].defenseStars) || '0★'}</span>
                 </div>
-                <p className="muted small">{TERRAIN_DEFS[inspectTile.terrain].description}</p>
+                  <p className="muted small">
+                    {getLocalizedTerrainDescription(inspectTile.terrain, lang)}
+                  </p>
                 {inspectTile.terrain === 'gate' && (
                   <p className="gate-hp">
                     {t('battle.gateIntegrity')}: <strong>{inspectTile.gateHp ?? MAX_GATE_HP}/{MAX_GATE_HP}</strong>
@@ -2292,7 +2317,7 @@ export function App() {
                 )}
               </div>
             ) : (
-              <p className="muted small">Hover any tile or unit to inspect stats &amp; terrain cover.</p>
+              <p className="muted small">{t('battle.inspectHint')}</p>
             )}
           </div>
 
@@ -2301,7 +2326,7 @@ export function App() {
             <h3>{t('battle.battleLog')}</h3>
             <ul className="log-list">
               {[...game.log].reverse().slice(0, 8).map((entry, idx) => (
-                <li key={idx}>{entry}</li>
+                <li key={idx}>{getLocalizedBattleLog(entry, lang)}</li>
               ))}
             </ul>
           </div>

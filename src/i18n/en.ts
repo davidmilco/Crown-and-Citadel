@@ -95,6 +95,9 @@ export const EN_UI = {
   'battle.orders': 'Orders',
   'battle.inspector': 'Battlefield Inspector',
   'battle.battleLog': 'Battle Log',
+  'battle.minimapTitle': 'Tactical Minimap',
+  'battle.minimapHint': 'Click / drag to jump',
+  'battle.inspectHint': 'Hover any tile or unit to inspect stats & terrain cover.',
   'battle.canvasHint':
     'Drag / WASD to pan • Wheel to zoom • Right-Click (or Esc) to cancel/undo • Long-press on touch to inspect enemy range',
   'battle.leaveConfirmTitle': 'Leave Battle?',
@@ -527,6 +530,12 @@ export const EN_UI = {
   'battle.gateIntegrity': 'Gate Integrity',
   'battle.captureProgress': 'Capture Progress',
   'battle.unitsSummary': '{count} units',
+  'battle.intelTitle': 'Live Army Size & Income Comparison',
+  'battle.intelSide': '{count} units · +{income}k/t',
+  'battle.intelSideRev': '+{income}k/t · {count} units',
+  'battle.vsCpu': '{diff} CPU',
+  'battle.hotseatMatch': '2P Pass & Play',
+  'battle.cpuBusy': 'CPU…',
   'battle.yourHpRange': 'Range {min}–{max} · Your HP {before}→{after}',
 
   // War Academy & Tutorial Outcome Popups (9.2.1)
