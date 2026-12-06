@@ -161,6 +161,12 @@ const MAP_BIOME: Record<MapId, BiomeId> = {
   high_watch_ruin: 'solaria',
   glacier_basin: 'alpine',
   river_wall_dockyard: 'solaria',
+  // Epilogue Bespoke Battlefields (Phase 8.4)
+  oathkeepers_bastion: 'solaria',
+  horizon_straits: 'archipelago',
+  sunlit_archive: 'obsidian',
+  thunder_highway: 'cinder',
+  crown_arena: 'solaria',
 };
 
 export function getBiomeForMap(mapId?: MapId): BiomePalette {

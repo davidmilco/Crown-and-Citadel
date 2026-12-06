@@ -216,6 +216,8 @@ export const ES_UI: Record<UiKey, string> = {
   'terrain.war_shrine': 'Santuario de Guerra',
   'terrain.aegis_shrine': 'Santuario Égida',
   'terrain.sun_shrine': 'Santuario Solar',
+  'terrain.waygate': 'Portal Arcano',
+  'terrain.cursed_bog': 'Ciénaga Maldita',
 
   // Hero Titles
   'heroTitle.wren': 'Paladín Heredera de Solaria',
@@ -269,6 +271,14 @@ export const ES_UI: Record<UiKey, string> = {
   'settings.controlsRef': 'Controles y Críticos',
   'settings.on': 'SÍ',
   'settings.off': 'NO',
+  'settings.accessibility': 'Accesibilidad y Legibilidad',
+  'settings.reducedMotion': 'Movimiento Reducido',
+  'settings.colorblindSafe': 'Indicadores para Daltonismo',
+  'settings.highContrast': 'Bordes de Alto Contraste',
+  'settings.textScale': 'Tamaño de Texto',
+  'settings.textScaleNormal': '100%',
+  'settings.textScaleLarge': '112%',
+  'settings.textScaleXLarge': '124%',
 
   // Realm Map & Battle Chrome Additions (7.8)
   'realm.missionsCleared': '{cleared} / {total} Misiones Completadas',
@@ -399,6 +409,19 @@ export const ES_UI: Record<UiKey, string> = {
   'warRoom.mode2pTag': '¡Hermana vs. Hermana!',
   'warRoom.mode2pDesc':
     'Dos jugadores se turnan en el mismo dispositivo — ¡el Jugador 2 puede elegir cualquier Hermana o Comandante!',
+  'warRoom.citadelDefense': 'Defensa de la Ciudadela',
+  'warRoom.endlessTag': 'Oleadas Sin Fin',
+  'warRoom.bestWave': 'Récord: Oleada {wave}',
+  'warRoom.citadelDefenseDesc':
+    '¡Defiende el Bastión del Juramento contra oleadas crecientes de Ironhold y supera tu récord!',
+  'warRoom.playlists': 'Listas Rápidas',
+  'warRoom.playlistSiege': 'Noche de Asedio',
+  'warRoom.playlistIsland': 'Salto de Islas',
+  'warRoom.playlistNaval': 'Dominio Naval',
+  'challenge.title': 'Desafíos Post-Victoria',
+  'challenge.forcedFog': 'Niebla Forzada',
+  'challenge.lowGold': 'Oro Reducido',
+  'challenge.ironman': 'Hombre de Hierro',
   'warRoom.selectBattlefield': '1. Elegir Campo de Batalla ({count})',
   'warRoom.filterAll': 'Todos ({count})',
   'warRoom.filterLand': 'Tierra',

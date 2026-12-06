@@ -116,6 +116,37 @@ export function computeReachableTiles(state: GameState, unit: Unit): ReachableMa
         queue.push({ x: nx, y: ny, cost: newCost });
       }
     }
+
+    // Phase 8.5 — Paired Waygate teleport edge (1 move cost to linked portal for land units)
+    const curTile = state.tiles[current.y][current.x];
+    if (
+      curTile.terrain === 'waygate' &&
+      curTile.waygatePairId &&
+      def.domain === 'land'
+    ) {
+      const warpCost = current.cost + 1;
+      if (warpCost <= maxMove) {
+        for (let py = 0; py < state.height; py++) {
+          for (let px = 0; px < state.width; px++) {
+            if (px === current.x && py === current.y) continue;
+            const partner = state.tiles[py][px];
+            if (
+              partner.terrain === 'waygate' &&
+              partner.waygatePairId === curTile.waygatePairId
+            ) {
+              const occupant = getUnitAt(state, px, py);
+              if (occupant && occupant.owner !== unit.owner) continue;
+              const pKey = `${px},${py}`;
+              if (warpCost < (costByKey.get(pKey) ?? Infinity)) {
+                costByKey.set(pKey, warpCost);
+                parentByKey.set(pKey, currentKey);
+                queue.push({ x: px, y: py, cost: warpCost });
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   const destinations: Coord[] = [];

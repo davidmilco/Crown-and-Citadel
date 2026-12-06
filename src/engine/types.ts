@@ -31,7 +31,9 @@ export type TerrainType =
   | 'harbor'
   | 'war_shrine'
   | 'aegis_shrine'
-  | 'sun_shrine';
+  | 'sun_shrine'
+  | 'waygate'
+  | 'cursed_bog';
 
 export type UnitTypeId =
   | 'swordsmen'
@@ -81,6 +83,8 @@ export interface Tile {
   gateHp?: number;
   /** Optional one-time Gold Supply Cache chest on this tile */
   supplyGold?: number;
+  /** Optional portal pair link for Paired Waygates (Phase 8.5) */
+  waygatePairId?: 'alpha' | 'beta';
 }
 
 export interface Unit {

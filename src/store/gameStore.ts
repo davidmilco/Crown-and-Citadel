@@ -48,6 +48,11 @@ import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
 import { executeAction } from '@/engine/actions';
 import {
+  createCitadelDefenseState,
+  spawnNextDefenseWave,
+  type MissionChallengeFlags,
+} from '@/engine/citadelDefense';
+import {
   computeMissionGrade,
   evaluateMissionTriggers,
   type DialogueLine,
@@ -65,6 +70,7 @@ import {
   markInterludeSeen,
   markSupportRead,
   recordMissionCompletion,
+  recordDefenseWave,
   recordPairDeployments,
   recordPuzzleSolved,
   resetSeenInterludes,
@@ -210,6 +216,9 @@ interface GameStore {
   campaignProgress: CampaignProgress;
   quicksave: QuicksaveData | null;
   toastMessage: string | null;
+  activeChallengeFlags: MissionChallengeFlags | null;
+  citadelDefenseWave: number | null;
+  devMode: boolean;
 
   mapId: MapId;
   solariaHeroId: HeroId;
@@ -255,13 +264,18 @@ interface GameStore {
   markMapInterludeSeen: (interludeId: string) => Promise<void>;
   devMarkMissionCleared: (missionId: string) => Promise<void>;
   devResetSeenInterludes: () => Promise<void>;
+  toggleDevMode: () => void;
+  devCompleteCurrentBattle: () => void;
+  devUnlockActiveMissionSecrets: () => void;
   equipRelic: (relicId: RelicId | null) => Promise<void>;
   startMission: (
     mission: MissionDef,
     heroOverride?: HeroId,
     difficultyOverride?: AiDifficulty,
-    partnerHeroIds?: HeroId[]
+    partnerHeroIds?: HeroId[],
+    challengeFlags?: MissionChallengeFlags
   ) => void;
+  startCitadelDefense: (solariaHeroId: HeroId, cpuDifficulty: AiDifficulty) => void;
   startTutorial: (lessonId: string) => void;
   startPuzzle: (puzzleId: string) => void;
   startSpriteLab: () => void;
@@ -870,7 +884,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         const pid = get().activeProfileId;
         for (const sid of trig.unlockedSecretIds) {
           void unlockSecretMission(pid, sid).then((progress) =>
-            set({ campaignProgress: progress })
+            set({
+              campaignProgress: progress,
+              toastMessage: '★ Secret Mission Unlocked!',
+            })
           );
         }
       }
@@ -917,6 +934,29 @@ export const useGameStore = create<GameStore>((set, get) => {
         powerDelta += 1;
       }
     }
+    // Phase 8.6 — Citadel Defense endless wave progression: routing Ironhold spawns the next wave!
+    if (prevStore.citadelDefenseWave !== null && nextState.winner === 'solaria') {
+      const waveCleared = prevStore.citadelDefenseWave;
+      const upcomingWave = waveCleared + 1;
+      nextState.winner = null;
+      nextState.winReason = null;
+      const spawned = spawnNextDefenseWave(nextState, upcomingWave);
+      nextState = spawned.state;
+      const pid = get().activeProfileId;
+      void recordDefenseWave(upcomingWave, pid).then((progress) =>
+        set({ campaignProgress: progress })
+      );
+      set({
+        citadelDefenseWave: upcomingWave,
+        toastMessage: `⚔ Wave ${upcomingWave} incoming! (+${spawned.bonusGold}G)`,
+      });
+    } else if (prevStore.citadelDefenseWave !== null && nextState.winner === 'ironhold') {
+      const pid = get().activeProfileId;
+      void recordDefenseWave(prevStore.citadelDefenseWave, pid).then((progress) =>
+        set({ campaignProgress: progress })
+      );
+    }
+
     const solariaJustWon = Boolean(nextState.winner === 'solaria' && !prev.winner);
     if (solariaJustWon) {
       const pid = get().activeProfileId;
@@ -1284,6 +1324,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     campaignProgress: { completed: {} },
     quicksave: null,
     toastMessage: null,
+    activeChallengeFlags: null,
+    citadelDefenseWave: null,
+    devMode: false,
 
     mapId: 'border_keep',
     solariaHeroId: 'wren',
@@ -1407,13 +1450,95 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ campaignProgress: updated });
     },
 
+    toggleDevMode: () => set((s) => ({ devMode: !s.devMode })),
+
+    devCompleteCurrentBattle: () => {
+      const st = get();
+      if (st.screen !== 'battle' || st.game.winner) return;
+      const activeMission = st.activeMissionId ? getMissionById(st.activeMissionId) : undefined;
+      const nextGame: GameState = {
+        ...st.game,
+        winner: 'solaria',
+        winReason: 'Dev instant victory',
+      };
+      playVictoryFanfare();
+      let grade: MissionGrade | null = st.lastGrade;
+      const newDialogue: DialogueLine[] = [...st.dialogueQueue];
+      const pid = st.activeProfileId;
+
+      if (st.activePuzzleId) {
+        void recordPuzzleSolved(pid, st.activePuzzleId).then((progress) =>
+          set({ campaignProgress: progress })
+        );
+      } else if (activeMission) {
+        grade = computeMissionGrade(nextGame.turn, activeMission.parTurns, st.missionStats);
+        if (activeMission.victoryDialogue.length > 0) {
+          newDialogue.push(...activeMission.victoryDialogue);
+        }
+        const g = grade;
+        void recordMissionCompletion(
+          pid,
+          activeMission.id,
+          g.rank,
+          g.totalScore,
+          g.turnsTaken
+        ).then(async (progress) => {
+          let finalProgress = progress;
+          if (activeMission.unlocksMastery) {
+            finalProgress = await unlockSisterMastery(pid, activeMission.unlocksMastery);
+          }
+          const summaries = await loadAllProfileSummaries();
+          set({ campaignProgress: finalProgress, profileSummaries: summaries });
+        });
+      }
+
+      void clearQuicksave(pid).then(async () => {
+        const summaries = await loadAllProfileSummaries();
+        set({ quicksave: null, profileSummaries: summaries });
+      });
+
+      set({
+        game: nextGame,
+        lastGrade: grade,
+        dialogueQueue: newDialogue,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        cpuBusy: false,
+        toastMessage: '🛠 Dev: Mission Completed!',
+      });
+    },
+
+    devUnlockActiveMissionSecrets: () => {
+      const st = get();
+      const activeMission = st.activeMissionId ? getMissionById(st.activeMissionId) : undefined;
+      if (!activeMission) return;
+      const secretIds: string[] = [];
+      for (const tr of activeMission.triggers) {
+        for (const eff of tr.effects) {
+          if (eff.type === 'unlock_secret') secretIds.push(eff.missionId);
+        }
+      }
+      if (secretIds.length === 0) return;
+      const pid = st.activeProfileId;
+      for (const sid of secretIds) {
+        void unlockSecretMission(pid, sid).then((progress) =>
+          set({
+            campaignProgress: progress,
+            toastMessage: `🛠 Dev: Unlocked Secret (${sid})!`,
+          })
+        );
+      }
+    },
+
     equipRelic: async (relicId) => {
       const pid = get().activeProfileId;
       const updated = await saveEquippedRelic(pid, relicId);
       set({ campaignProgress: updated });
     },
 
-    startMission: (mission, heroOverride, difficultyOverride, partnerHeroIds) => {
+    startMission: (mission, heroOverride, difficultyOverride, partnerHeroIds, challengeFlags) => {
       const chosenHero = heroOverride ?? mission.solariaHero;
       const chosenDiff = difficultyOverride ?? mission.difficulty;
       const nextGame = MAP_REGISTRY[mission.mapId].create(
@@ -1422,6 +1547,13 @@ export const useGameStore = create<GameStore>((set, get) => {
         chosenHero,
         mission.ironholdHero
       );
+      // Phase 8.6 — Post-Clear Challenge Flags (opt-in on cleared missions)
+      if (challengeFlags?.forcedFog) {
+        nextGame.modifiers = { ...(nextGame.modifiers ?? {}), fogOfWar: true };
+      }
+      if (challengeFlags?.lowGold) {
+        nextGame.players.solaria.gold = Math.max(1000, Math.floor(nextGame.players.solaria.gold / 2));
+      }
       // Apply equipped Royal Armory Tactical Relic & unlocked Sister Masteries (forward + retroactive!)
       const progress = get().campaignProgress;
       const equippedRelic = progress.equippedRelicId ?? undefined;
@@ -1454,6 +1586,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         activeMissionId: mission.id,
         activeTutorialId: null,
         activePuzzleId: null,
+        activeChallengeFlags: challengeFlags ?? null,
+        citadelDefenseWave: null,
         spriteLabMode: false,
         tutorialStepIndex: 0,
         firedTriggerIds: [],
@@ -1464,6 +1598,41 @@ export const useGameStore = create<GameStore>((set, get) => {
         solariaHeroId: chosenHero,
         ironholdHeroId: mission.ironholdHero,
         cpuDifficulty: chosenDiff,
+        game: nextGame,
+        selectedUnitId: null,
+        reachable: null,
+        pendingMoveTo: null,
+        unloadCargoId: null,
+        hoveredTile: null,
+        recruitBarracks: null,
+        cpuBusy: false,
+        fxList: [],
+        activeClash: null,
+        focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
+        focusSeq: s.focusSeq + 1,
+      }));
+    },
+
+    startCitadelDefense: (solariaHeroId, cpuDifficulty) => {
+      const nextGame = createCitadelDefenseState(Date.now() & 0x7fffffff, solariaHeroId);
+      const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
+      set((s) => ({
+        screen: 'battle',
+        activeMissionId: null,
+        activeTutorialId: null,
+        activePuzzleId: null,
+        activeChallengeFlags: null,
+        citadelDefenseWave: 1,
+        spriteLabMode: false,
+        tutorialStepIndex: 0,
+        firedTriggerIds: [],
+        missionStats: { enemiesDefeated: 0, alliesLost: 0 },
+        dialogueQueue: [],
+        lastGrade: null,
+        mapId: 'oathkeepers_bastion',
+        solariaHeroId,
+        ironholdHeroId: 'garrick',
+        cpuDifficulty,
         game: nextGame,
         selectedUnitId: null,
         reachable: null,
@@ -1667,6 +1836,10 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     quicksaveBattle: async () => {
       const s = get();
+      if (s.activeChallengeFlags?.ironman) {
+        set({ toastMessage: '⚔ Ironman Mode: Quicksave disabled' });
+        return;
+      }
       const payload: QuicksaveData = {
         savedAt: Date.now(),
         mapId: s.mapId,
@@ -2401,7 +2574,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     undoLastMove: () => {
       const snap = get().undoSnapshot;
-      if (!snap || get().cpuBusy) return;
+      if (!snap || get().cpuBusy || get().activeChallengeFlags?.ironman) return;
       set({
         game: snap.game,
         missionStats: snap.missionStats,
@@ -2607,6 +2780,8 @@ export const useGameStore = create<GameStore>((set, get) => {
         activeMissionId: null,
         activeTutorialId: null,
         activePuzzleId: null,
+        activeChallengeFlags: null,
+        citadelDefenseWave: null,
         spriteLabMode: false,
         firedTriggerIds: [],
         missionStats: { enemiesDefeated: 0, alliesLost: 0 },

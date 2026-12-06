@@ -113,6 +113,12 @@ const MAP_DEFAULT_TRACK: Record<MapId, BgmTrack> = {
   high_watch_ruin: 'battle_cinder',
   glacier_basin: 'battle_alpine',
   river_wall_dockyard: 'battle_obsidian',
+  // Epilogue Bespoke Battlefields (Phase 8.4)
+  oathkeepers_bastion: 'battle_solaria',
+  horizon_straits: 'battle_archipelago',
+  sunlit_archive: 'battle_alpine',
+  thunder_highway: 'battle_cinder',
+  crown_arena: 'battle_solaria',
 };
 
 export function getDefaultBattleTrackForMap(mapId: MapId): BgmTrack {

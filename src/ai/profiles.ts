@@ -27,6 +27,8 @@ export interface AiProfile {
   useCritPositioning: boolean;
   /** Whether AI prioritizes protecting/healing ★ Veteran units and focusing enemy Veterans */
   protectVeterans: boolean;
+  /** Whether AI uses 1-2 turn look-ahead for capture threats & tactical transport unloads (8.3) */
+  useLookAhead: boolean;
 }
 
 export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
@@ -46,6 +48,7 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     smartUnitOrdering: false,
     useCritPositioning: false,
     protectVeterans: false,
+    useLookAhead: false,
   },
   captain: {
     id: 'captain',
@@ -63,6 +66,7 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     smartUnitOrdering: false,
     useCritPositioning: false,
     protectVeterans: true,
+    useLookAhead: false,
   },
   tactician: {
     id: 'tactician',
@@ -80,6 +84,7 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     smartUnitOrdering: false,
     useCritPositioning: true,
     protectVeterans: true,
+    useLookAhead: true,
   },
   grandmaster: {
     id: 'grandmaster',
@@ -97,6 +102,7 @@ export const AI_PROFILES: Record<AiDifficulty, AiProfile> = {
     smartUnitOrdering: true,
     useCritPositioning: true,
     protectVeterans: true,
+    useLookAhead: true,
   },
 };
 

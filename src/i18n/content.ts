@@ -240,6 +240,8 @@ export const TERRAIN_DESCRIPTIONS_ES: Record<TerrainType, string> = {
   war_shrine: 'Altar de batalla antiguo. Otorga +5% de Ofensiva al ejército mientras se controle (hasta +15%).',
   aegis_shrine: 'Obelisco guardián sagrado. Otorga +5% de Defensa al ejército mientras se controle (hasta +15%).',
   sun_shrine: 'Santuario solar radiante. Otorga +6 Valor/turno y cura gratuita de +2 PV a cualquier unidad sobre él.',
+  waygate: 'Portal arcano enlazado. Las unidades terrestres pueden cruzar al Portal emparejado por 1 punto de movimiento.',
+  cursed_bog: 'Ciénaga tóxica que frena tropas terrestres e inflige 10 PV de desgaste al inicio del turno (anulado por Clériga Solar o Égida Real de Wren).',
 };
 
 export const TERRAIN_DESCRIPTIONS_PT: Record<TerrainType, string> = {
@@ -262,6 +264,8 @@ export const TERRAIN_DESCRIPTIONS_PT: Record<TerrainType, string> = {
   war_shrine: 'Altar de batalha antigo. Concede +5% de Ofensa ao exército enquanto controlado (até +15%).',
   aegis_shrine: 'Obelisco guardião sagrado. Concede +5% de Defesa ao exército enquanto controlado (até +15%).',
   sun_shrine: 'Santuário solar radiante. Concede +6 Valor/turno e cura gratuita de +2 PV a qualquer unidade sobre ele.',
+  waygate: 'Portal arcano ligado. Unidades terrestres podem atravessar até o Portal pareado por 1 ponto de movimento.',
+  cursed_bog: 'Pântano tóxico que atrasa tropas terrestres e causa 10 PV de desgaste no início do turno (anulado por Clériga Solar ou Égide Real de Wren).',
 };
 
 export function getLocalizedUnitDescription(type: UnitTypeId, langOverride?: LanguageId): string {

@@ -22,6 +22,8 @@ const TERRAIN_MINI_COLORS: Record<TerrainType, string> = {
   war_shrine: '#fb7185',
   aegis_shrine: '#60a5fa',
   sun_shrine: '#fde047',
+  waygate: '#22d3ee',
+  cursed_bog: '#6b21a8',
 };
 
 export function renderMinimap(

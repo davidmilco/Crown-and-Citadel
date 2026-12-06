@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeSageAdvice, DEFAULT_SAGE_WEIGHTS } from '@/ai/sageAdvisor';
 import { runAiTurn } from '@/ai/tacticalAI';
-import { ALL_CAMPAIGN_MISSIONS } from '@/data/campaign';
+import { ALL_CAMPAIGN_MISSIONS, EPILOGUE_MISSIONS } from '@/data/campaign';
 import { MAP_REGISTRY } from '@/data/maps';
 import { executeAction } from '@/engine/actions';
 import { computeMissionGrade, evaluateMissionTriggers, type MissionDef } from '@/engine/campaign';
@@ -94,5 +94,24 @@ describe.runIf(runCampaignAudit)(
 
       expect(wins).toBeGreaterThanOrEqual(20);
     }, 600000);
+
+    it('simulates all 5 bespoke Epilogue missions on Squire (Phase 8.4/8.5)', () => {
+      const results = EPILOGUE_MISSIONS.map((m) => simulateCampaignMission(m, 101));
+      const wins = results.filter((r) => r.winner === 'solaria').length;
+      const sRanks = results.filter((r) => r.grade === 'S').length;
+      const aRanks = results.filter((r) => r.grade === 'A').length;
+      const avgTurns = (results.reduce((a, r) => a + r.turns, 0) / results.length).toFixed(1);
+      const avgLost = (results.reduce((a, r) => a + r.alliesLost, 0) / results.length).toFixed(1);
+
+      console.log(
+        `\n=== EPILOGUE BESPOKE MAPS SAGE AUDIT (5 MISSIONS) ===\nWins: ${wins}/${results.length} | S:${sRanks} A:${aRanks} | AvgTurns: ${avgTurns} | AvgLost: ${avgLost}`
+      );
+      for (const r of results) {
+        console.log(
+          `  ${r.id.padEnd(20)} | ${r.winner.padEnd(8)} | T${String(r.turns).padStart(2)} | Lost:${r.alliesLost} | Grade:${r.grade}`
+        );
+      }
+      expect(wins).toBe(EPILOGUE_MISSIONS.length);
+    }, 120000);
   }
 );

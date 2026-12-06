@@ -216,6 +216,8 @@ export const PT_UI: Record<UiKey, string> = {
   'terrain.war_shrine': 'Santuário da Guerra',
   'terrain.aegis_shrine': 'Santuário Égide',
   'terrain.sun_shrine': 'Santuário Solar',
+  'terrain.waygate': 'Portal Arcano',
+  'terrain.cursed_bog': 'Pântano Amaldiçoado',
 
   // Hero Titles
   'heroTitle.wren': 'Paladina Herdeira de Solaria',
@@ -269,6 +271,14 @@ export const PT_UI: Record<UiKey, string> = {
   'settings.controlsRef': 'Controles e Críticos',
   'settings.on': 'SIM',
   'settings.off': 'NÃO',
+  'settings.accessibility': 'Acessibilidade e Leitura',
+  'settings.reducedMotion': 'Movimento Reduzido',
+  'settings.colorblindSafe': 'Indicadores para Daltonismo',
+  'settings.highContrast': 'Bordas de Alto Contraste',
+  'settings.textScale': 'Tamanho do Texto',
+  'settings.textScaleNormal': '100%',
+  'settings.textScaleLarge': '112%',
+  'settings.textScaleXLarge': '124%',
 
   // Realm Map & Battle Chrome Additions (7.8)
   'realm.missionsCleared': '{cleared} / {total} Missões Concluídas',
@@ -399,6 +409,19 @@ export const PT_UI: Record<UiKey, string> = {
   'warRoom.mode2pTag': 'Irmã vs. Irmã!',
   'warRoom.mode2pDesc':
     'Dois jogadores se revezam no mesmo dispositivo — o Jogador 2 pode escolher qualquer Irmã ou Comandante!',
+  'warRoom.citadelDefense': 'Defesa da Cidadela',
+  'warRoom.endlessTag': 'Ondas Infinitas',
+  'warRoom.bestWave': 'Recorde: Onda {wave}',
+  'warRoom.citadelDefenseDesc':
+    'Defenda o Bastião do Juramento contra ondas crescentes de Ironhold e bata seu recorde!',
+  'warRoom.playlists': 'Playlists Rápidas',
+  'warRoom.playlistSiege': 'Noite de Cerco',
+  'warRoom.playlistIsland': 'Salto entre Ilhas',
+  'warRoom.playlistNaval': 'Domínio Naval',
+  'challenge.title': 'Desafios Pós-Vitória',
+  'challenge.forcedFog': 'Névoa Forçada',
+  'challenge.lowGold': 'Ouro Reduzido',
+  'challenge.ironman': 'Modo Ferro',
   'warRoom.selectBattlefield': '1. Escolher Campo de Batalha ({count})',
   'warRoom.filterAll': 'Todos ({count})',
   'warRoom.filterLand': 'Terra',

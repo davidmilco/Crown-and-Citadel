@@ -97,6 +97,8 @@ export interface CampaignProgress {
   unlockedSecrets?: string[];
   /** Permanent Sister Mastery abilities unlocked by clearing Secret Missions */
   unlockedMasteries?: SisterMasteryId[];
+  /** Highest Citadel Defense (Endless Wave Survival) wave reached by this profile (8.6) */
+  bestDefenseWave?: number;
 }
 
 export interface QuicksaveData {
@@ -192,6 +194,24 @@ async function idbDelete(key: string): Promise<void> {
 
 const RANK_ORDER: Record<MissionRank, number> = { C: 1, B: 2, A: 3, S: 4 };
 
+/**
+ * Serializes all read-modify-write mutations on `campaign_progress:${profileId}`
+ * so concurrent writes (e.g. `unlockSecretMission` + `addLifetimeStats` on the
+ * same KO, or `recordMissionCompletion` + `recordPairDeployments` on victory)
+ * can never overwrite each other with stale IndexedDB snapshots.
+ */
+const progressLocks = new Map<PlayerProfileId, Promise<unknown>>();
+
+function withProgressLock<T>(
+  profileId: PlayerProfileId,
+  fn: () => Promise<T>
+): Promise<T> {
+  const prev = progressLocks.get(profileId) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  progressLocks.set(profileId, next);
+  return next;
+}
+
 export async function loadActiveProfileId(): Promise<PlayerProfileId> {
   const saved = await idbGet<PlayerProfileId>(KEY_ACTIVE_PROFILE);
   if (saved && PLAYER_PROFILES.some((p) => p.id === saved)) {
@@ -229,155 +249,177 @@ export async function recordMissionCompletion(
   score: number,
   turns: number
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const prev = progress.completed[missionId];
-  const nextRecord: MissionRecord = {
-    missionId,
-    bestRank: prev && RANK_ORDER[prev.bestRank] > RANK_ORDER[rank] ? prev.bestRank : rank,
-    bestScore: prev ? Math.max(prev.bestScore, score) : score,
-    bestTurns: prev ? Math.min(prev.bestTurns, turns) : turns,
-    completedAt: Date.now(),
-  };
-  progress.completed[missionId] = nextRecord;
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const prev = progress.completed[missionId];
+    const nextRecord: MissionRecord = {
+      missionId,
+      bestRank: prev && RANK_ORDER[prev.bestRank] > RANK_ORDER[rank] ? prev.bestRank : rank,
+      bestScore: prev ? Math.max(prev.bestScore, score) : score,
+      bestTurns: prev ? Math.min(prev.bestTurns, turns) : turns,
+      completedAt: Date.now(),
+    };
+    progress.completed[missionId] = nextRecord;
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function saveCampaignBranch(
   profileId: PlayerProfileId,
   branch: CampaignBranch
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  progress.chosenBranch = branch;
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    progress.chosenBranch = branch;
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function recordPairDeployments(
   profileId: PlayerProfileId,
   heroIds: HeroId[]
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const unique = Array.from(new Set(heroIds));
-  if (unique.length < 2) return progress;
-  const nextPairs = { ...(progress.pairDeployments ?? {}) };
-  for (let i = 0; i < unique.length; i++) {
-    for (let j = i + 1; j < unique.length; j++) {
-      const key = [unique[i], unique[j]].sort().join('+');
-      nextPairs[key] = (nextPairs[key] ?? 0) + 1;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const unique = Array.from(new Set(heroIds));
+    if (unique.length < 2) return progress;
+    const nextPairs = { ...(progress.pairDeployments ?? {}) };
+    for (let i = 0; i < unique.length; i++) {
+      for (let j = i + 1; j < unique.length; j++) {
+        const key = [unique[i], unique[j]].sort().join('+');
+        nextPairs[key] = (nextPairs[key] ?? 0) + 1;
+      }
     }
-  }
-  progress.pairDeployments = nextPairs;
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+    progress.pairDeployments = nextPairs;
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function markSupportRead(
   profileId: PlayerProfileId,
   supportId: string
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const set = new Set(progress.readSupports ?? []);
-  set.add(supportId);
-  progress.readSupports = Array.from(set);
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const set = new Set(progress.readSupports ?? []);
+    set.add(supportId);
+    progress.readSupports = Array.from(set);
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function markInterludeSeen(
   profileId: PlayerProfileId,
   interludeId: string
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const set = new Set(progress.seenInterludes ?? []);
-  set.add(interludeId);
-  progress.seenInterludes = Array.from(set);
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const set = new Set(progress.seenInterludes ?? []);
+    set.add(interludeId);
+    progress.seenInterludes = Array.from(set);
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function resetSeenInterludes(
   profileId: PlayerProfileId
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  progress.seenInterludes = [];
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    progress.seenInterludes = [];
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function recordPuzzleSolved(
   profileId: PlayerProfileId,
   puzzleId: string
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const set = new Set(progress.solvedPuzzles ?? []);
-  set.add(puzzleId);
-  progress.solvedPuzzles = Array.from(set);
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const set = new Set(progress.solvedPuzzles ?? []);
+    set.add(puzzleId);
+    progress.solvedPuzzles = Array.from(set);
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function unlockSecretMission(
   profileId: PlayerProfileId,
   secretMissionId: string
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const set = new Set(progress.unlockedSecrets ?? []);
-  set.add(secretMissionId);
-  progress.unlockedSecrets = Array.from(set);
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const set = new Set(progress.unlockedSecrets ?? []);
+    set.add(secretMissionId);
+    progress.unlockedSecrets = Array.from(set);
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function unlockSisterMastery(
   profileId: PlayerProfileId,
   masteryId: SisterMasteryId
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const set = new Set(progress.unlockedMasteries ?? []);
-  set.add(masteryId);
-  progress.unlockedMasteries = Array.from(set);
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const set = new Set(progress.unlockedMasteries ?? []);
+    set.add(masteryId);
+    progress.unlockedMasteries = Array.from(set);
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function saveEquippedRelic(
   profileId: PlayerProfileId,
   relicId: RelicId | null
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  progress.equippedRelicId = relicId;
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    progress.equippedRelicId = relicId;
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function addLifetimeStats(
   profileId: PlayerProfileId,
   delta: Partial<Omit<LifetimeStats, 'winsByHero'>> & { winHeroId?: HeroId }
 ): Promise<CampaignProgress> {
-  const progress = await loadCampaignProgress(profileId);
-  const prev: LifetimeStats = progress.lifetimeStats ?? {
-    battlesWon: 0,
-    enemiesDefeated: 0,
-    dragonsSlain: 0,
-    gatesBreached: 0,
-    heroPowersUsed: 0,
-    winsByHero: {},
-  };
-  const nextWinsByHero = { ...prev.winsByHero };
-  if (delta.winHeroId) {
-    nextWinsByHero[delta.winHeroId] = (nextWinsByHero[delta.winHeroId] ?? 0) + 1;
-  }
-  progress.lifetimeStats = {
-    battlesWon: prev.battlesWon + (delta.battlesWon ?? 0),
-    enemiesDefeated: prev.enemiesDefeated + (delta.enemiesDefeated ?? 0),
-    dragonsSlain: prev.dragonsSlain + (delta.dragonsSlain ?? 0),
-    gatesBreached: prev.gatesBreached + (delta.gatesBreached ?? 0),
-    heroPowersUsed: prev.heroPowersUsed + (delta.heroPowersUsed ?? 0),
-    winsByHero: nextWinsByHero,
-  };
-  await idbSet(progressKey(profileId), progress);
-  return progress;
+  return withProgressLock(profileId, async () => {
+    const progress = await loadCampaignProgress(profileId);
+    const prev: LifetimeStats = progress.lifetimeStats ?? {
+      battlesWon: 0,
+      enemiesDefeated: 0,
+      dragonsSlain: 0,
+      gatesBreached: 0,
+      heroPowersUsed: 0,
+      winsByHero: {},
+    };
+    const nextWinsByHero = { ...prev.winsByHero };
+    if (delta.winHeroId) {
+      nextWinsByHero[delta.winHeroId] = (nextWinsByHero[delta.winHeroId] ?? 0) + 1;
+    }
+    progress.lifetimeStats = {
+      battlesWon: prev.battlesWon + (delta.battlesWon ?? 0),
+      enemiesDefeated: prev.enemiesDefeated + (delta.enemiesDefeated ?? 0),
+      dragonsSlain: prev.dragonsSlain + (delta.dragonsSlain ?? 0),
+      gatesBreached: prev.gatesBreached + (delta.gatesBreached ?? 0),
+      heroPowersUsed: prev.heroPowersUsed + (delta.heroPowersUsed ?? 0),
+      winsByHero: nextWinsByHero,
+    };
+    await idbSet(progressKey(profileId), progress);
+    return progress;
+  });
 }
 
 export async function saveQuicksave(
@@ -533,4 +575,22 @@ export async function importAllProfilesJson(rawJson: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function recordDefenseWave(
+  wave: number,
+  profileId?: PlayerProfileId
+): Promise<CampaignProgress> {
+  const pid = profileId ?? (await loadActiveProfileId());
+  return withProgressLock(pid, async () => {
+    const current = await loadCampaignProgress(pid);
+    const prevBest = current.bestDefenseWave ?? 0;
+    if (wave <= prevBest) return current;
+    const updated: CampaignProgress = {
+      ...current,
+      bestDefenseWave: wave,
+    };
+    await idbSet(progressKey(pid), updated);
+    return updated;
+  });
 }

@@ -1138,6 +1138,19 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
               if (!healedUnitIds.includes(u.id)) healedUnitIds.push(u.id);
             }
           }
+          // Phase 8.5 — Cursed Bog mire attrition (-10 HP at turn start for non-air units,
+          // negated by adjacent allied Sun Cleric or Wren's Royal Aegis; never drops below 1 HP)
+          if (tile.terrain === 'cursed_bog' && UNIT_DEFS[u.type].domain === 'land') {
+            const hasSunClericWard = state.units.some(
+              (ally) =>
+                ally.owner === nextRealm &&
+                ally.type === 'sun_cleric' &&
+                manhattan(ally, u) <= 1
+            );
+            if (!hasSunClericWard && !isProtectedByRoyalAegis(state, u) && u.hp > 1) {
+              u.hp = Math.max(1, u.hp - 10);
+            }
+          }
         }
       }
 

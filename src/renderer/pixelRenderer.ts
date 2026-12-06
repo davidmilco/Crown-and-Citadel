@@ -28,6 +28,7 @@ import type { Coord, GameState, HeroId, RealmId, Tile, Unit, UnitTypeId } from '
 import { getBiomeForMap, type BiomePalette } from '@/renderer/biomes';
 import type { Camera } from '@/renderer/camera';
 import { TILE_SIZE } from '@/renderer/constants';
+import { getAccessibilitySettings } from '@/utils/accessibility';
 import {
   getScreenShakeOffset,
   updateAndRenderBiomeAtmosphere,
@@ -509,20 +510,41 @@ export function renderBattleCanvas(
     }
   }
 
+  const a11y = getAccessibilitySettings();
+  const overlayLineBonus = a11y.highContrast ? 1.5 : 0;
+
   // 3b. Enemy Danger Zone Overlay (all tiles threatened by the opposing realm)
   if (showDangerZone) {
     const enemyRealm: RealmId = game.activeRealm === 'solaria' ? 'ironhold' : 'solaria';
     const dangerSet = computeDangerZone(game, enemyRealm);
-    const pulse = 0.22 + Math.sin(timeMs / 280) * 0.06;
-    ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+    const pulse = a11y.reducedMotion ? 0.24 : 0.22 + Math.sin(timeMs / 280) * 0.06;
+    ctx.fillStyle = a11y.colorblindSafe
+      ? `rgba(245, 158, 11, ${pulse + 0.04})`
+      : `rgba(239, 68, 68, ${pulse})`;
     for (const key of dangerSet) {
       const [xs, ys] = key.split(',');
       const tx = Number(xs);
       const ty = Number(ys);
-      ctx.fillRect(tx * TILE_SIZE + 1, ty * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      const px = tx * TILE_SIZE;
+      const py = ty * TILE_SIZE;
+      ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      if (a11y.colorblindSafe) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(px + 4, py + TILE_SIZE - 4);
+        ctx.lineTo(px + TILE_SIZE - 4, py + 4);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = a11y.colorblindSafe
+      ? 'rgba(251, 191, 36, 0.95)'
+      : a11y.highContrast
+        ? '#fca5a5'
+        : 'rgba(248, 113, 113, 0.78)';
+    ctx.lineWidth = 2 + overlayLineBonus;
     for (const key of dangerSet) {
       const [xs, ys] = key.split(',');
       const tx = Number(xs);
@@ -594,11 +616,19 @@ export function renderBattleCanvas(
 
   if (selectedUnit && reachable && !pendingMoveTo) {
     for (const d of reachable.destinations) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
-      ctx.fillRect(d.x * TILE_SIZE + 2, d.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(d.x * TILE_SIZE + 3, d.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      const dx = d.x * TILE_SIZE;
+      const dy = d.y * TILE_SIZE;
+      ctx.fillStyle = a11y.highContrast
+        ? 'rgba(56, 189, 248, 0.44)'
+        : 'rgba(56, 189, 248, 0.34)';
+      ctx.fillRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.strokeStyle = a11y.highContrast ? '#f0f9ff' : 'rgba(186, 230, 253, 0.75)';
+      ctx.lineWidth = 2 + overlayLineBonus;
+      ctx.strokeRect(dx + 3, dy + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      if (a11y.colorblindSafe) {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.fillRect(dx + 5, dy + 5, 4, 4);
+      }
     }
 
     // Highlight allied transports this unit can board
@@ -1702,6 +1732,62 @@ function drawTile(
     case 'aegis_shrine':
     case 'sun_shrine': {
       drawProperty(ctx, tile, timeMs);
+      break;
+    }
+    case 'waygate': {
+      // Paired Arcane Waygate portal arch (alpha = cyan-gold, beta = violet-gold)
+      const isBeta = tile.waygatePairId === 'beta';
+      const glow = 0.65 + Math.sin(timeMs / 260 + tile.x + tile.y) * 0.25;
+      // Stone plinth
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px + 8, py + 34, 32, 8);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(px + 10, py + 35, 28, 4);
+      // Stone portal arch
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(px + 24, py + 28, 13, Math.PI, 0);
+      ctx.stroke();
+      // Swirling arcane vortex core
+      ctx.fillStyle = isBeta
+        ? `rgba(168, 85, 247, ${glow})`
+        : `rgba(34, 211, 238, ${glow})`;
+      ctx.beginPath();
+      ctx.ellipse(px + 24, py + 26, 9, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isBeta ? '#f5d0fe' : '#e0f2fe';
+      ctx.beginPath();
+      ctx.ellipse(px + 24, py + 26, 4, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Gold keystone rune
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px + 22, py + 12, 4, 4);
+      break;
+    }
+    case 'cursed_bog': {
+      // Toxic purple-emerald mire with bubbling pools & reeds
+      ctx.fillStyle = '#3b2f4a';
+      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+      ctx.fillStyle = '#2d4a3e';
+      ctx.fillRect(px + 3, py + 4, 42, 40);
+      // Bubbling mire pools
+      const bubble = Math.sin(timeMs / 340 + tile.x * 1.7 + tile.y) * 1.5;
+      ctx.fillStyle = '#581c87';
+      ctx.beginPath();
+      ctx.ellipse(px + 16, py + 20, 9, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(px + 33, py + 32, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath();
+      ctx.arc(px + 15, py + 19 + bubble * 0.4, 2.2, 0, Math.PI * 2);
+      ctx.arc(px + 34, py + 31 - bubble * 0.4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Twisted dark reeds
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(px + 7, py + 28, 2, 11);
+      ctx.fillRect(px + 10, py + 31, 2, 8);
+      ctx.fillRect(px + 38, py + 11, 2, 10);
       break;
     }
   }
@@ -4343,14 +4429,34 @@ function drawTargetReticle(
   y: number,
   timeMs: number
 ): void {
+  const a11y = getAccessibilitySettings();
   const px = x * TILE_SIZE;
   const py = y * TILE_SIZE;
-  const pulse = 0.28 + Math.sin(timeMs / 180) * 0.12;
-  ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+  const pulse = a11y.reducedMotion ? 0.32 : 0.28 + Math.sin(timeMs / 180) * 0.12;
+  ctx.fillStyle = a11y.colorblindSafe
+    ? `rgba(249, 115, 22, ${pulse + 0.04})`
+    : `rgba(239, 68, 68, ${pulse})`;
   ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = a11y.colorblindSafe
+    ? '#fb923c'
+    : a11y.highContrast
+      ? '#fef08a'
+      : '#ef4444';
+  ctx.lineWidth = a11y.highContrast ? 4 : 3;
   ctx.strokeRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+  if (a11y.colorblindSafe) {
+    // Corner crosshair ticks so attack targets never rely solely on color
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    const midX = px + TILE_SIZE / 2;
+    const midY = py + TILE_SIZE / 2;
+    ctx.beginPath();
+    ctx.moveTo(midX, py + 3); ctx.lineTo(midX, py + 10);
+    ctx.moveTo(midX, py + TILE_SIZE - 10); ctx.lineTo(midX, py + TILE_SIZE - 3);
+    ctx.moveTo(px + 3, midY); ctx.lineTo(px + 10, midY);
+    ctx.moveTo(px + TILE_SIZE - 10, midY); ctx.lineTo(px + TILE_SIZE - 3, midY);
+    ctx.stroke();
+  }
 }
 
 function drawGaleSwoopIndicator(

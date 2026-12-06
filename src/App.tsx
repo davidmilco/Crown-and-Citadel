@@ -149,6 +149,7 @@ export function App() {
   const { lang, t } = useI18n();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [battleDevMenuOpen, setBattleDevMenuOpen] = useState(false);
   const [sageAdvice, setSageAdvice] = useState<SageRecommendation | null>(null);
   const sageAdviceRef = useRef<SageRecommendation | null>(null);
   useEffect(() => {
@@ -177,6 +178,9 @@ export function App() {
     campaignProgress,
     quicksave,
     toastMessage,
+    activeChallengeFlags,
+    citadelDefenseWave,
+    devMode,
     mapId,
     solariaHeroId,
     ironholdHeroId,
@@ -213,8 +217,12 @@ export function App() {
     markMapInterludeSeen,
     devMarkMissionCleared,
     devResetSeenInterludes,
+    toggleDevMode,
+    devCompleteCurrentBattle,
+    devUnlockActiveMissionSecrets,
     equipRelic,
     startMission,
+    startCitadelDefense,
     startTutorial,
     startPuzzle,
     startSpriteLab,
@@ -475,9 +483,26 @@ export function App() {
             pendingMoveTo: store.pendingMoveTo,
             unloadCargoId: store.unloadCargoId,
             dismountingTandem: store.dismountingTandem,
-            clueTile: store.activeMissionId
-              ? getMissionById(store.activeMissionId)?.clueTile ?? null
-              : null,
+            clueTile: (() => {
+              if (!store.activeMissionId) return null;
+              const m = getMissionById(store.activeMissionId);
+              if (!m) return null;
+              const secretTrig = m.triggers.find((tr) =>
+                tr.effects.some((ef) => ef.type === 'unlock_secret')
+              );
+              if (secretTrig) {
+                if (store.firedTriggerIds.includes(secretTrig.id)) return null;
+                const cond = secretTrig.condition;
+                if (cond.type === 'unit_destroyed') {
+                  if (cond.maxTurn !== undefined && store.game.turn > cond.maxTurn) {
+                    return null;
+                  }
+                  const target = store.game.units.find((u) => u.id === cond.unitId);
+                  return target ? { x: target.x, y: target.y } : null;
+                }
+              }
+              return m.clueTile ?? null;
+            })(),
             hoveredTile: store.hoveredTile,
             showAuras: store.showAuras,
             showDangerZone: store.showDangerZone,
@@ -518,6 +543,11 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (useGameStore.getState().dialogueQueue.length > 0) return;
       const k = e.key.toLowerCase();
+      if (e.ctrlKey && e.shiftKey && k === 'd') {
+        e.preventDefault();
+        toggleDevMode();
+        return;
+      }
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
         keysPressedRef.current.add(k);
         if (k.startsWith('arrow')) e.preventDefault();
@@ -580,6 +610,11 @@ export function App() {
               initialSolariaHero={solariaHeroId}
               initialIronholdHero={ironholdHeroId}
               initialDifficulty={cpuDifficulty}
+              bestDefenseWave={campaignProgress.bestDefenseWave}
+              onStartCitadelDefense={(heroId, diff) => {
+                setWarRoomOpen(false);
+                startCitadelDefense(heroId, diff);
+              }}
               onLaunch={startSkirmish}
               onClose={() => setWarRoomOpen(false)}
             />
@@ -642,6 +677,8 @@ export function App() {
           onMarkInterludeSeen={(iid) => void markMapInterludeSeen(iid)}
           onDevMarkMissionCleared={(mid) => void devMarkMissionCleared(mid)}
           onDevResetSeenInterludes={() => void devResetSeenInterludes()}
+          devMode={devMode}
+          onToggleDevMode={toggleDevMode}
           onEquipRelic={(rid) => void equipRelic(rid)}
           bgmOn={bgmOn}
           onToggleBgm={toggleBgm}
@@ -653,6 +690,11 @@ export function App() {
             initialSolariaHero={solariaHeroId}
             initialIronholdHero={ironholdHeroId}
             initialDifficulty={cpuDifficulty}
+            bestDefenseWave={campaignProgress.bestDefenseWave}
+            onStartCitadelDefense={(heroId, diff) => {
+              setWarRoomOpen(false);
+              startCitadelDefense(heroId, diff);
+            }}
             onLaunch={startSkirmish}
             onClose={() => setWarRoomOpen(false)}
           />
@@ -1182,6 +1224,12 @@ export function App() {
             const badge = getObjectiveProgressLabel(game, activeMission.objective);
             return badge ? <span className="objective-hud-pill">{badge}</span> : null;
           })()}
+          {citadelDefenseWave !== null && (
+            <span className="objective-hud-pill">🛡 Wave {citadelDefenseWave}</span>
+          )}
+          {activeChallengeFlags?.ironman && (
+            <span className="objective-hud-pill">⚔ {t('challenge.ironman')}</span>
+          )}
           {activePlayer.heroPowerActive && (
             <span className={`power-active-pill ${game.activeRealm}`}>
               ⚡ {activeHeroPower.powerName}
@@ -1280,6 +1328,73 @@ export function App() {
           >
             🗺
           </button>
+          {devMode && (
+            <div className="dev-popover-wrap" style={{ position: 'relative' }}>
+              <button
+                className={`btn ghost ${battleDevMenuOpen ? 'dev-active' : ''}`}
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setBattleDevMenuOpen((v) => !v);
+                }}
+                title="Battle Dev Tools (Ctrl+Shift+D toggles Dev Mode)"
+              >
+                🛠 Dev
+              </button>
+              {battleDevMenuOpen && (
+                <div
+                  className="dev-popover"
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 6px)',
+                    zIndex: 60,
+                    minWidth: 220,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    padding: 10,
+                    background: '#0f172a',
+                    border: '1px solid rgba(250,204,21,0.55)',
+                    borderRadius: 10,
+                    boxShadow: '0 10px 28px rgba(0,0,0,0.55)',
+                  }}
+                >
+                  <button
+                    className="btn gold"
+                    disabled={Boolean(game.winner)}
+                    onClick={() => {
+                      setBattleDevMenuOpen(false);
+                      devCompleteCurrentBattle();
+                    }}
+                  >
+                    🏆 Instant Win Mission
+                  </button>
+                  {activeMission?.triggers.some((tr) =>
+                    tr.effects.some((ef) => ef.type === 'unlock_secret')
+                  ) && (
+                    <button
+                      className="btn ghost"
+                      onClick={() => {
+                        setBattleDevMenuOpen(false);
+                        devUnlockActiveMissionSecrets();
+                      }}
+                    >
+                      ★ Unlock Mission Secret
+                    </button>
+                  )}
+                  <button
+                    className="btn ghost"
+                    onClick={() => {
+                      setBattleDevMenuOpen(false);
+                      toggleDevMode();
+                    }}
+                  >
+                    🛠 Dev Mode: OFF
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <button
             className={`btn ghost ${settingsOpen ? 'dev-active' : ''}`}
             onClick={() => {

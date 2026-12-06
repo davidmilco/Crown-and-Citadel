@@ -6442,3 +6442,41 @@ body {
   color: #fde68a;
   font-weight: 600;
 }
+
+/* ============================================================================
+   Phase 8.1 — Accessibility & Readability Settings
+   ============================================================================ */
+:root[data-text-scale="large"] {
+  font-size: 112%;
+}
+
+:root[data-text-scale="xlarge"] {
+  font-size: 124%;
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-high-contrast="true"] .btn,
+:root[data-high-contrast="true"] .settings-modal,
+:root[data-high-contrast="true"] .modal,
+:root[data-high-contrast="true"] .codex-modal,
+:root[data-high-contrast="true"] .warroom-modal,
+:root[data-high-contrast="true"] .hud-bar,
+:root[data-high-contrast="true"] .unit-inspector {
+  border-color: rgba(250, 204, 21, 0.85) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) !important;
+}
+
+:root[data-high-contrast="true"] button:focus-visible,
+:root[data-high-contrast="true"] input:focus-visible,
+:root[data-high-contrast="true"] select:focus-visible {
+  outline: 3px solid #fde047 !important;
+  outline-offset: 2px !important;
+}

@@ -19,6 +19,7 @@ import { getUnlockedRelics, RELIC_DEFS } from '@/data/relics';
 import { PUZZLE_TRIALS } from '@/data/puzzles';
 import { countUnreadSupports } from '@/data/supports';
 import type { MissionDef } from '@/engine/campaign';
+import type { MissionChallengeFlags } from '@/engine/citadelDefense';
 import type { HeroId, RelicId } from '@/engine/types';
 import { renderUnitSpriteIcon, TILE_SIZE } from '@/renderer/pixelRenderer';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
@@ -60,7 +61,8 @@ interface RealmMapScreenProps {
     mission: MissionDef,
     heroOverride?: HeroId,
     difficultyOverride?: AiDifficulty,
-    partnerHeroIds?: HeroId[]
+    partnerHeroIds?: HeroId[],
+    challengeFlags?: MissionChallengeFlags
   ) => void;
   onQuickLaunchMap: (mapId: MapId) => void;
   onResumeQuicksave: () => void;
@@ -73,6 +75,8 @@ interface RealmMapScreenProps {
   onMarkInterludeSeen: (interludeId: string) => void;
   onDevMarkMissionCleared: (missionId: string) => void;
   onDevResetSeenInterludes: () => void;
+  devMode?: boolean;
+  onToggleDevMode?: () => void;
   onEquipRelic: (relicId: RelicId | null) => void;
   bgmOn: boolean;
   onToggleBgm: () => void;
@@ -224,6 +228,8 @@ export function RealmMapScreen({
   onMarkInterludeSeen,
   onDevMarkMissionCleared,
   onDevResetSeenInterludes,
+  devMode: externalDevMode,
+  onToggleDevMode,
   onEquipRelic,
   bgmOn,
   onToggleBgm,
@@ -239,6 +245,7 @@ export function RealmMapScreen({
       : false
   );
   const [missionModalOpen, setMissionModalOpen] = useState(false);
+  const [challengeFlags, setChallengeFlags] = useState<MissionChallengeFlags>({});
   const [chapterId, setChapterId] = useState<RealmArtKey>(
     () => returnTarget?.chapterId ?? 'act1'
   );
@@ -258,7 +265,16 @@ export function RealmMapScreen({
   const [finaleHero, setFinaleHero] = useState<HeroId>('wren');
   const [partnerHero, setPartnerHero] = useState<HeroId | null>(null);
   const [difficultyOverride, setDifficultyOverride] = useState<AiDifficulty | null>(null);
-  const [devMode, setDevMode] = useState(false);
+  const [localDevMode, setLocalDevMode] = useState(false);
+  const devMode = externalDevMode ?? localDevMode;
+  const setDevMode = (updater: boolean | ((v: boolean) => boolean)) => {
+    if (onToggleDevMode) {
+      const next = typeof updater === 'function' ? updater(devMode) : updater;
+      if (next !== devMode) onToggleDevMode();
+    } else {
+      setLocalDevMode(updater);
+    }
+  };
   const [devMenuOpen, setDevMenuOpen] = useState(false);
   const [unlockAll, setUnlockAll] = useState(false);
   const [hubMenuOpen, setHubMenuOpen] = useState(false);
@@ -379,7 +395,7 @@ export function RealmMapScreen({
   function isUnlocked(mission: MissionDef): boolean {
     if (devMode && unlockAll) return true;
     if (mission.isSecret) {
-      return Boolean(devMode || progress.unlockedSecrets?.includes(mission.id));
+      return Boolean(progress.unlockedSecrets?.includes(mission.id));
     }
     if (!mission.requiresMissionId) return true;
     return Boolean(progress.completed[mission.requiresMissionId]);
@@ -488,12 +504,18 @@ export function RealmMapScreen({
 
   function deploySelectedMission() {
     const chosenPartner = hasPartnerPicker ? [activePartner] : undefined;
+    const isCleared = Boolean(progress.completed[selectedMission.id]);
+    const activeFlags =
+      isCleared && (challengeFlags.forcedFog || challengeFlags.lowGold || challengeFlags.ironman)
+        ? challengeFlags
+        : undefined;
     setMissionModalOpen(false);
     onStartMission(
       selectedMission,
       selectedMission.allowHeroChoice ? finaleHero : undefined,
       effectiveDifficulty,
-      chosenPartner
+      chosenPartner,
+      activeFlags
     );
   }
 
@@ -1308,6 +1330,41 @@ export function RealmMapScreen({
                           score: record.bestScore,
                           turns: record.bestTurns,
                         })}
+                      </div>
+                    )}
+
+                    {record && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 8 }}>
+                        <span className="muted small" style={{ width: '100%', fontWeight: 600 }}>
+                          🔥 {t('challenge.title')}
+                        </span>
+                        <button
+                          type="button"
+                          className={`btn small ${challengeFlags.forcedFog ? 'gold' : 'ghost'}`}
+                          onClick={() =>
+                            setChallengeFlags((f) => ({ ...f, forcedFog: !f.forcedFog }))
+                          }
+                        >
+                          🌫 {t('challenge.forcedFog')}
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn small ${challengeFlags.lowGold ? 'gold' : 'ghost'}`}
+                          onClick={() =>
+                            setChallengeFlags((f) => ({ ...f, lowGold: !f.lowGold }))
+                          }
+                        >
+                          🪙 {t('challenge.lowGold')}
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn small ${challengeFlags.ironman ? 'gold' : 'ghost'}`}
+                          onClick={() =>
+                            setChallengeFlags((f) => ({ ...f, ironman: !f.ironman }))
+                          }
+                        >
+                          ⚔ {t('challenge.ironman')}
+                        </button>
                       </div>
                     )}
 

@@ -214,6 +214,8 @@ export const EN_UI = {
   'terrain.war_shrine': 'War Shrine',
   'terrain.aegis_shrine': 'Aegis Shrine',
   'terrain.sun_shrine': 'Sun Shrine',
+  'terrain.waygate': 'Arcane Waygate',
+  'terrain.cursed_bog': 'Cursed Bog',
 
   // Hero Titles & Signature Powers
   'heroTitle.wren': 'Crown-Heir Paladin of Solaria',
@@ -267,6 +269,14 @@ export const EN_UI = {
   'settings.controlsRef': 'Controls & Crits',
   'settings.on': 'ON',
   'settings.off': 'OFF',
+  'settings.accessibility': 'Accessibility & Readability',
+  'settings.reducedMotion': 'Reduced Motion',
+  'settings.colorblindSafe': 'Colorblind-Safe Overlays',
+  'settings.highContrast': 'High-Contrast Borders',
+  'settings.textScale': 'UI Text Size',
+  'settings.textScaleNormal': '100%',
+  'settings.textScaleLarge': '112%',
+  'settings.textScaleXLarge': '124%',
 
   // Realm Map & Battle Chrome Additions (7.8)
   'realm.missionsCleared': '{cleared} / {total} Missions Cleared',
@@ -397,6 +407,19 @@ export const EN_UI = {
   'warRoom.mode2pTag': 'Sister vs. Sister!',
   'warRoom.mode2pDesc':
     'Two human players take turns on the same device — Player 2 can pick any Sister or Commander!',
+  'warRoom.citadelDefense': 'Citadel Defense',
+  'warRoom.endlessTag': 'Endless Waves',
+  'warRoom.bestWave': 'Best: Wave {wave}',
+  'warRoom.citadelDefenseDesc':
+    'Defend Oathkeeper’s Bastion against escalating Ironhold waves and chase a new Best Wave record!',
+  'warRoom.playlists': 'Quick Playlists',
+  'warRoom.playlistSiege': 'Siege Night',
+  'warRoom.playlistIsland': 'Island Hop',
+  'warRoom.playlistNaval': 'Naval Domination',
+  'challenge.title': 'Post-Clear Challenge Flags',
+  'challenge.forcedFog': 'Forced Fog',
+  'challenge.lowGold': 'Low Gold',
+  'challenge.ironman': 'Ironman',
   'warRoom.selectBattlefield': '1. Select Battlefield ({count})',
   'warRoom.filterAll': 'All ({count})',
   'warRoom.filterLand': 'Land',

@@ -122,6 +122,12 @@ export function MapPreviewCanvas({
             case 'sun_shrine':
               color = '#fde047';
               break;
+            case 'waygate':
+              color = '#22d3ee';
+              break;
+            case 'cursed_bog':
+              color = '#6b21a8';
+              break;
             case 'citadel':
               color = '#e2e8f0';
               break;

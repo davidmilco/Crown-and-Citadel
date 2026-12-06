@@ -68,6 +68,8 @@ const CODEX_TERRAINS: TerrainType[] = [
   'war_shrine',
   'aegis_shrine',
   'sun_shrine',
+  'waygate',
+  'cursed_bog',
   'shoal',
   'sea',
   'reef',

@@ -26,6 +26,8 @@ interface WarRoomModalProps {
   initialSolariaHero: HeroId;
   initialIronholdHero: HeroId;
   initialDifficulty: AiDifficulty;
+  bestDefenseWave?: number;
+  onStartCitadelDefense?: (heroId: HeroId, difficulty: AiDifficulty) => void;
   onLaunch: (config: {
     mapId: MapId;
     solariaHeroId: HeroId;
@@ -48,6 +50,8 @@ export function WarRoomModal({
   initialSolariaHero,
   initialIronholdHero,
   initialDifficulty,
+  bestDefenseWave = 0,
+  onStartCitadelDefense,
   onLaunch,
   onClose,
 }: WarRoomModalProps) {
@@ -124,6 +128,79 @@ export function WarRoomModal({
               </div>
               <p className="muted small">{t('warRoom.mode2pDesc')}</p>
             </button>
+            {onStartCitadelDefense && (
+              <button
+                className="wr-card"
+                onClick={() => onStartCitadelDefense(solHero, difficulty)}
+              >
+                <div className="wr-card-top">
+                  <strong>🛡 {t('warRoom.citadelDefense')}</strong>
+                  <span className="wr-size">
+                    {bestDefenseWave > 0
+                      ? t('warRoom.bestWave', { wave: bestDefenseWave })
+                      : t('warRoom.endlessTag')}
+                  </span>
+                </div>
+                <p className="muted small">{t('warRoom.citadelDefenseDesc')}</p>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Phase 8.6 — One-Click Thematic Playlists */}
+        <div className="wr-section">
+          <div className="wr-section-head">
+            <h3>🎯 {t('warRoom.playlists')}</h3>
+            <div className="wr-filter-pills">
+              <button
+                className="wr-filter-pill"
+                onClick={() => {
+                  setIsHotseat(false);
+                  setMapFilter('all');
+                  setMapId('oathkeepers_bastion');
+                  setSolHero('wren');
+                  setIrnHero('garrick');
+                  setDifficulty('tactician');
+                  setWeather('rain');
+                  setStartingGold('standard');
+                  setFogOfWar(false);
+                }}
+              >
+                🏰 {t('warRoom.playlistSiege')}
+              </button>
+              <button
+                className="wr-filter-pill"
+                onClick={() => {
+                  setIsHotseat(false);
+                  setMapFilter('all');
+                  setMapId('horizon_straits');
+                  setSolHero('percy');
+                  setIrnHero('vespera');
+                  setDifficulty('tactician');
+                  setWeather('clear');
+                  setStartingGold('rich');
+                  setFogOfWar(true);
+                }}
+              >
+                🏝 {t('warRoom.playlistIsland')}
+              </button>
+              <button
+                className="wr-filter-pill"
+                onClick={() => {
+                  setIsHotseat(false);
+                  setMapFilter('all');
+                  setMapId('fall_of_armada');
+                  setSolHero('tilly');
+                  setIrnHero('vespera');
+                  setDifficulty('grandmaster');
+                  setWeather('rain');
+                  setStartingGold('rich');
+                  setFogOfWar(false);
+                }}
+              >
+                ⚓ {t('warRoom.playlistNaval')}
+              </button>
+            </div>
           </div>
         </div>
 

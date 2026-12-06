@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runAiTurn } from '@/ai/tacticalAI';
-import { ALL_CAMPAIGN_MISSIONS, CAMPAIGN_CHAPTERS, getMissionById } from '@/data/campaign';
+import { ALL_CAMPAIGN_MISSIONS, CAMPAIGN_CHAPTERS, EPILOGUE_MISSIONS, getMissionById } from '@/data/campaign';
 import { ACT1_STARTER_MISSIONS } from '@/data/campaign/act1Starter';
 import { CAMPAIGN_INTERLUDES } from '@/data/campaign/interludes';
 import { HERO_DEFS, SOLARIA_HEROES } from '@/data/heroes';
@@ -14,12 +14,15 @@ import {
   type MissionDef,
 } from '@/engine/campaign';
 import {
+  addLifetimeStats,
   clearQuicksave,
   loadCampaignProgress,
   loadQuicksave,
   recordMissionCompletion,
+  resetProfileSave,
   saveCampaignBranch,
   saveQuicksave,
+  unlockSecretMission,
 } from '@/store/persistence';
 
 describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', () => {
@@ -160,12 +163,13 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
 
   it('validates all campaign & secret missions and unique maps (dimensions, passable spawns, no overlaps)', () => {
     const mainMissions = ALL_CAMPAIGN_MISSIONS.filter((m) => !m.isSecret);
+    const allWithEpilogue = [...ALL_CAMPAIGN_MISSIONS, ...EPILOGUE_MISSIONS];
     expect(mainMissions.length).toBe(25);
-    expect(MAP_LIST.length).toBe(ALL_CAMPAIGN_MISSIONS.length);
+    expect(MAP_LIST.length).toBe(allWithEpilogue.length);
     expect(CAMPAIGN_CHAPTERS.length).toBe(5);
 
     const uniqueMapIds = new Set<string>();
-    for (const mission of ALL_CAMPAIGN_MISSIONS) {
+    for (const mission of allWithEpilogue) {
       expect(getMissionById(mission.id)).toBeDefined();
       if (mission.requiresMissionId) {
         expect(getMissionById(mission.requiresMissionId)).toBeDefined();
@@ -236,7 +240,7 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
         }
       }
     }
-    expect(uniqueMapIds.size).toBe(ALL_CAMPAIGN_MISSIONS.length);
+    expect(uniqueMapIds.size).toBe(allWithEpilogue.length);
 
     // Smoke-test headless AI turn on both Grand Finale maps
     for (const finaleId of ['obsidian_keep', 'solarias_gates'] as const) {
@@ -281,5 +285,30 @@ describe('Phase 4 — Campaign Triggers, Mission Grading & Save Persistence', ()
         expect(line.text.trim().length).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('unlocks act2a_secret when irn-courier is destroyed on Mission 8A and preserves it under concurrent persistence writes', async () => {
+    const m8 = getMissionById('act2a_m8')!;
+    const state = MAP_REGISTRY[m8.mapId].create(808, true, m8.solariaHero, m8.ironholdHero);
+    expect(state.units.some((u) => u.id === 'irn-courier')).toBe(true);
+
+    const trig = evaluateMissionTriggers(
+      state,
+      m8,
+      [{ type: 'unit_destroyed', unitId: 'irn-courier', coord: { x: 10, y: 7 } }],
+      []
+    );
+    expect(trig.unlockedSecretIds).toContain('act2a_secret');
+
+    // Simulate the exact concurrent writes that fire on the courier KO tick
+    await resetProfileSave('guest');
+    await Promise.all([
+      unlockSecretMission('guest', 'act2a_secret'),
+      addLifetimeStats('guest', { enemiesDefeated: 1 }),
+    ]);
+    const prog = await loadCampaignProgress('guest');
+    expect(prog.unlockedSecrets).toContain('act2a_secret');
+    expect(prog.lifetimeStats?.enemiesDefeated).toBe(1);
+    await resetProfileSave('guest');
   });
 });

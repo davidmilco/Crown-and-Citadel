@@ -1,6 +1,13 @@
 import { HERO_DEFS } from '@/data/heroes';
 import { createBorderKeepState } from '@/data/maps/borderKeep';
 import {
+  createCrownArenaState,
+  createHorizonStraitsState,
+  createOathkeepersBastionState,
+  createSunlitArchiveState,
+  createThunderHighwayState,
+} from '@/data/maps/epilogueMaps';
+import {
   createBorderWatchState,
   createBrokenSiegeState,
   createGarricksDefectionState,
@@ -71,7 +78,13 @@ export type MapId =
   | 'beacon_spire'
   | 'high_watch_ruin'
   | 'glacier_basin'
-  | 'river_wall_dockyard';
+  | 'river_wall_dockyard'
+  // Epilogue Bespoke Battlefields (Phase 8.4)
+  | 'oathkeepers_bastion'
+  | 'horizon_straits'
+  | 'sunlit_archive'
+  | 'thunder_highway'
+  | 'crown_arena';
 
 export interface MapEntry {
   id: MapId;
@@ -418,6 +431,67 @@ export const MAP_REGISTRY: Record<MapId, MapEntry> = {
     description:
       'Defend the sunlit upper-river hamlet & pine-woods crossing powered by the Royal Citadel Blessing (+15 Valor & +10% Pair Bonds).',
     create: createRiverWallDockyardState,
+  },
+  // --- EPILOGUE BESPOKE BATTLEFIELDS (Phase 8.4) ---
+  oathkeepers_bastion: {
+    id: 'oathkeepers_bastion',
+    name: 'Oathkeeper’s Bastion',
+    sizeLabel: '16×10',
+    tags: ['Epilogue', 'Castle Gate', 'Land'],
+    defaultHero: 'wren',
+    defaultEnemyHero: 'garrick',
+    description:
+      'Twin-gate border fortress behind a river moat with a central Aegis Shrine.',
+    create: (seed, cpu = true, sol, irn) =>
+      withHeroes(createOathkeepersBastionState(seed, cpu), sol, irn),
+  },
+  horizon_straits: {
+    id: 'horizon_straits',
+    name: 'Horizon Straits',
+    sizeLabel: '20×12',
+    tags: ['Epilogue', 'Naval', 'Air'],
+    defaultHero: 'percy',
+    defaultEnemyHero: 'vespera',
+    description:
+      'Open-sky archipelago with dual harbors, Aerie peaks, and central island supply relays.',
+    create: (seed, cpu = true, sol, irn) =>
+      withHeroes(createHorizonStraitsState(seed, cpu), sol, irn),
+  },
+  sunlit_archive: {
+    id: 'sunlit_archive',
+    name: 'Sunlit Archive',
+    sizeLabel: '18×12',
+    tags: ['Epilogue', 'Shrines', 'Land'],
+    defaultHero: 'mona',
+    defaultEnemyHero: 'kael',
+    description:
+      'Arcane valley with War, Aegis, and Sun Shrines guarding Kael’s forge courtyard.',
+    create: (seed, cpu = true, sol, irn) =>
+      withHeroes(createSunlitArchiveState(seed, cpu), sol, irn),
+  },
+  thunder_highway: {
+    id: 'thunder_highway',
+    name: 'Thunder Highway',
+    sizeLabel: '18×12',
+    tags: ['Epilogue', 'Cavalry', 'Land'],
+    defaultHero: 'tilly',
+    defaultEnemyHero: 'garrick',
+    description:
+      'Wide twin-lane cavalry highway flanked by wooded ridges and four river crossings.',
+    create: (seed, cpu = true, sol, irn) =>
+      withHeroes(createThunderHighwayState(seed, cpu), sol, irn),
+  },
+  crown_arena: {
+    id: 'crown_arena',
+    name: 'Crown Arena',
+    sizeLabel: '20×14',
+    tags: ['Epilogue', '4-Sister Finale', 'Combined Arms'],
+    defaultHero: 'wren',
+    defaultEnemyHero: 'malakor',
+    description:
+      'Grand Solaria tournament amphitheater featuring all four Sisters together against Malakor.',
+    create: (seed, cpu = true, sol, irn) =>
+      withHeroes(createCrownArenaState(seed, cpu), sol, irn),
   },
 };
 

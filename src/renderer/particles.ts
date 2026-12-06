@@ -1,6 +1,7 @@
 import type { Coord, HeroId, RealmId, UnitTypeId, WeatherType } from '@/engine/types';
 import type { BiomeId } from '@/renderer/biomes';
 import { TILE_SIZE } from '@/renderer/constants';
+import { getAccessibilitySettings } from '@/utils/accessibility';
 
 interface Particle {
   x: number;
@@ -21,6 +22,7 @@ let shakeDuration = 0.2;
 let shakeIntensity = 0;
 
 export function triggerScreenShake(intensityPx = 4, durationSec = 0.22): void {
+  if (getAccessibilitySettings().reducedMotion) return;
   if (intensityPx >= shakeIntensity || shakeTimeLeft <= 0) {
     shakeIntensity = intensityPx;
     shakeDuration = Math.max(0.05, durationSec);
@@ -29,7 +31,10 @@ export function triggerScreenShake(intensityPx = 4, durationSec = 0.22): void {
 }
 
 export function getScreenShakeOffset(dtSec: number): { x: number; y: number } {
-  if (shakeTimeLeft <= 0) return { x: 0, y: 0 };
+  if (shakeTimeLeft <= 0 || getAccessibilitySettings().reducedMotion) {
+    shakeTimeLeft = 0;
+    return { x: 0, y: 0 };
+  }
   shakeTimeLeft = Math.max(0, shakeTimeLeft - dtSec);
   const decay = shakeTimeLeft / shakeDuration;
   const amp = shakeIntensity * decay;
@@ -40,6 +45,9 @@ export function getScreenShakeOffset(dtSec: number): { x: number; y: number } {
 }
 
 function pushParticle(p: Particle): void {
+  if (getAccessibilitySettings().reducedMotion && particles.length > 36) {
+    return;
+  }
   if (particles.length > 360) {
     particles.shift();
   }

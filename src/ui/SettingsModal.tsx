@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useI18n } from '@/i18n';
 import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
+import { useAccessibilitySettings, type TextScaleOption } from '@/utils/accessibility';
 
 export interface SettingsModalProps {
   bgmOn: boolean;
@@ -55,6 +56,20 @@ export function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const { t } = useI18n();
+  const [a11y, setA11y] = useAccessibilitySettings();
+
+  const cycleTextScale = () => {
+    const order: TextScaleOption[] = ['normal', 'large', 'xlarge'];
+    const next = order[(order.indexOf(a11y.textScale) + 1) % order.length];
+    setA11y({ textScale: next });
+  };
+
+  const textScaleLabel =
+    a11y.textScale === 'xlarge'
+      ? t('settings.textScaleXLarge')
+      : a11y.textScale === 'large'
+        ? t('settings.textScaleLarge')
+        : t('settings.textScaleNormal');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -149,6 +164,46 @@ export function SettingsModal({
               </button>
             </div>
           )}
+
+          {/* Accessibility & Readability */}
+          <div className="settings-section-label">{t('settings.accessibility')}</div>
+
+          <div className="settings-row">
+            <span className="settings-label">✨ {t('settings.reducedMotion')}</span>
+            <button
+              className={`btn ${a11y.reducedMotion ? 'gold' : 'ghost'}`}
+              onClick={() => setA11y({ reducedMotion: !a11y.reducedMotion })}
+            >
+              {a11y.reducedMotion ? t('settings.on') : t('settings.off')}
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <span className="settings-label">👁 {t('settings.colorblindSafe')}</span>
+            <button
+              className={`btn ${a11y.colorblindSafe ? 'gold' : 'ghost'}`}
+              onClick={() => setA11y({ colorblindSafe: !a11y.colorblindSafe })}
+            >
+              {a11y.colorblindSafe ? t('settings.on') : t('settings.off')}
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <span className="settings-label">◼ {t('settings.highContrast')}</span>
+            <button
+              className={`btn ${a11y.highContrast ? 'gold' : 'ghost'}`}
+              onClick={() => setA11y({ highContrast: !a11y.highContrast })}
+            >
+              {a11y.highContrast ? t('settings.on') : t('settings.off')}
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <span className="settings-label">Aa {t('settings.textScale')}</span>
+            <button className="btn ghost" onClick={cycleTextScale}>
+              {textScaleLabel}
+            </button>
+          </div>
 
           {/* Battle Display & Tools */}
           {hasBattleSection && (

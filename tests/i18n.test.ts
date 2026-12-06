@@ -137,7 +137,7 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
     }
 
     const terrainIds = Object.keys(TERRAIN_DEFS) as TerrainType[];
-    expect(terrainIds.length).toBe(19);
+    expect(terrainIds.length).toBe(21);
     for (const tid of terrainIds) {
       const en = getLocalizedTerrainDescription(tid, 'en');
       const es = getLocalizedTerrainDescription(tid, 'es');

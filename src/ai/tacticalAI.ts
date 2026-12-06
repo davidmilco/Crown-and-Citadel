@@ -19,7 +19,8 @@ import {
 } from '@/engine/heroes';
 import { computeReachableTiles, getUnloadableTiles } from '@/engine/pathfinding';
 import { nextRandom } from '@/engine/rng';
-import type { ActionEvent, GameAction, GameState, Unit } from '@/engine/types';
+import type { ActionEvent, Coord, GameAction, GameState, RealmId, Unit } from '@/engine/types';
+import { isUnitVisibleToRealm } from '@/engine/visibility';
 
 function shouldPopHeroPower(state: GameState, profile: AiProfile): boolean {
   const realm = state.activeRealm;
@@ -79,6 +80,69 @@ function shouldPopHeroPower(state: GameState, profile: AiProfile): boolean {
   return false;
 }
 
+/**
+ * Fair AI Capture-Threat Look-Ahead (Phase 8.3):
+ * Inspects ONLY visible enemy capturers within 1-2 turns of our own Citadel or
+ * production/economy properties so Tactician & Grandmaster can preemptively
+ * block or neutralize imminent captures without ever peeking through Fog of War.
+ */
+interface CaptureThreatInfo {
+  threatenedKeys: Map<string, number>;
+  threateningEnemyIds: Map<string, number>;
+}
+
+function analyzeCaptureThreats(state: GameState, realm: RealmId): CaptureThreatInfo {
+  const threatenedKeys = new Map<string, number>();
+  const threateningEnemyIds = new Map<string, number>();
+
+  const ownProps: Array<{ coord: Coord; weight: number }> = [];
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      const tile = state.tiles[y][x];
+      if (tile.owner !== realm || !TERRAIN_DEFS[tile.terrain].capturable) continue;
+      const weight =
+        tile.terrain === 'citadel'
+          ? 900
+          : tile.terrain === 'barracks' || tile.terrain === 'aerie' || tile.terrain === 'harbor'
+            ? 240
+            : 110;
+      ownProps.push({ coord: { x, y }, weight });
+    }
+  }
+  if (ownProps.length === 0) return { threatenedKeys, threateningEnemyIds };
+
+  const visibleEnemyCapturers = state.units.filter(
+    (u) =>
+      u.owner !== realm &&
+      UNIT_DEFS[u.type].canCapture &&
+      isUnitVisibleToRealm(state, u, realm)
+  );
+
+  for (const enemy of visibleEnemyCapturers) {
+    const moveRange = UNIT_DEFS[enemy.type].move;
+    let maxThreat = 0;
+    for (const prop of ownProps) {
+      const dist = manhattan(enemy, prop.coord);
+      if (dist <= moveRange) {
+        const urgency = dist === 0 ? prop.weight * 1.5 : prop.weight;
+        const key = `${prop.coord.x},${prop.coord.y}`;
+        threatenedKeys.set(key, Math.max(threatenedKeys.get(key) ?? 0, urgency));
+        if (urgency > maxThreat) maxThreat = urgency;
+      } else if (dist <= moveRange + 2 && prop.weight >= 240) {
+        const urgency = prop.weight * 0.45;
+        const key = `${prop.coord.x},${prop.coord.y}`;
+        threatenedKeys.set(key, Math.max(threatenedKeys.get(key) ?? 0, urgency));
+        if (urgency > maxThreat) maxThreat = urgency;
+      }
+    }
+    if (maxThreat > 0) {
+      threateningEnemyIds.set(enemy.id, maxThreat);
+    }
+  }
+
+  return { threatenedKeys, threateningEnemyIds };
+}
+
 function selectNextUnitToAct(
   state: GameState,
   unacted: Unit[],
@@ -88,16 +152,18 @@ function selectNextUnitToAct(
     return unacted[0];
   }
 
-  // Grandmaster ordering:
-  // 1. Living Hero first (to project Command Aura before allies strike)
+  // Grandmaster multi-action turn sequencing:
+  // 1. Living Hero first (projects Command Aura before allies strike)
   const hero = unacted.find((u) => u.heroId !== undefined);
   if (hero) return hero;
 
   // 2. Indirect siege units next (soften enemies with zero counterattack)
-  const indirect = unacted.find((u) => !UNIT_DEFS[u.type].canMoveAndAttack && UNIT_DEFS[u.type].maxRange > 1);
+  const indirect = unacted.find(
+    (u) => !UNIT_DEFS[u.type].canMoveAndAttack && UNIT_DEFS[u.type].maxRange > 1
+  );
   if (indirect) return indirect;
 
-  // 3. Capturers standing on enemy/neutral properties
+  // 3. Capturers already standing on enemy/neutral properties (finish captures / win Citadel)
   const capReady = unacted.find((u) => {
     if (!UNIT_DEFS[u.type].canCapture) return false;
     const t = state.tiles[u.y][u.x];
@@ -105,8 +171,18 @@ function selectNextUnitToAct(
   });
   if (capReady) return capReady;
 
-  // 4. Highest cost / strongest striker next to secure kills before counterattacks
-  return [...unacted].sort((a, b) => (UNIT_DEFS[b.type].cost || 0) - (UNIT_DEFS[a.type].cost || 0))[0];
+  // 4. Loaded transports before frontline blockers occupy drop zones
+  const loadedTransport = unacted.find((u) => u.cargo && u.cargo.length > 0);
+  if (loadedTransport) return loadedTransport;
+
+  // 5. Support healers after frontline strikes only if no healthy striker is waiting;
+  //    prioritize highest-cost combat strikers to secure kills before counterattacks
+  return [...unacted].sort((a, b) => {
+    const aSupport = a.type === 'sun_cleric' ? 1 : 0;
+    const bSupport = b.type === 'sun_cleric' ? 1 : 0;
+    if (aSupport !== bSupport) return aSupport - bSupport;
+    return (UNIT_DEFS[b.type].cost || 0) - (UNIT_DEFS[a.type].cost || 0);
+  })[0];
 }
 
 export function scoreUnitActions(
@@ -118,7 +194,12 @@ export function scoreUnitActions(
   const realm = state.activeRealm;
   const def = UNIT_DEFS[unit.type];
   const reachable = computeReachableTiles(state, unit);
-  const enemyUnits = state.units.filter((u) => u.owner !== realm);
+  const enemyUnits = state.units.filter(
+    (u) => u.owner !== realm && isUnitVisibleToRealm(state, u, realm)
+  );
+  const captureThreats = profile.useLookAhead
+    ? analyzeCaptureThreats(state, realm)
+    : null;
   const isIndirect = !def.canMoveAndAttack && def.maxRange > 1;
   const ownCost = def.cost || 14000;
 
@@ -170,18 +251,58 @@ export function scoreUnitActions(
     // 0. Unload cargo if transport is carrying units
     if (unit.cargo && unit.cargo.length > 0) {
       const passenger = unit.cargo[0];
+      const passengerDef = UNIT_DEFS[passenger.type];
       const unloadTiles = getUnloadableTiles(state, unit, dest, passenger);
       if (unloadTiles.length > 0) {
-        const unloadScore = 440 - threatPenalty + jitter();
-        if (unloadScore > bestScore) {
-          bestScore = unloadScore;
-          bestAction = {
-            type: 'MOVE_AND_UNLOAD',
-            unitId: unit.id,
-            to: dest,
-            cargoUnitId: passenger.id,
-            unloadTo: unloadTiles[0],
-          };
+        if (profile.useLookAhead) {
+          for (const drop of unloadTiles) {
+            const dropTile = state.tiles[drop.y][drop.x];
+            const dropThreat = influence.enemyThreat[drop.y][drop.x];
+            let dropValue = 380;
+
+            if (passengerDef.canCapture) {
+              // Huge bonus for dropping a capturer right onto or beside an unowned property
+              if (TERRAIN_DEFS[dropTile.terrain].capturable && dropTile.owner !== realm) {
+                dropValue += dropTile.terrain === 'citadel' ? 1200 : 320;
+              } else if (influence.captureTargets.length > 0) {
+                let bestPropDist = 999;
+                for (const ct of influence.captureTargets) {
+                  const d = manhattan(drop, ct.coord);
+                  if (d < bestPropDist) bestPropDist = d;
+                }
+                dropValue += Math.max(0, 180 - bestPropDist * 28);
+              }
+            } else if (influence.enemyCitadel) {
+              const dist = manhattan(drop, influence.enemyCitadel);
+              dropValue += Math.max(0, 120 - dist * 12);
+            }
+
+            dropValue += TERRAIN_DEFS[dropTile.terrain].defenseStars * 16;
+            const unloadScore =
+              dropValue - threatPenalty * 0.6 - dropThreat * profile.threatWeight * 0.45 + jitter();
+            if (unloadScore > bestScore) {
+              bestScore = unloadScore;
+              bestAction = {
+                type: 'MOVE_AND_UNLOAD',
+                unitId: unit.id,
+                to: dest,
+                cargoUnitId: passenger.id,
+                unloadTo: drop,
+              };
+            }
+          }
+        } else {
+          const unloadScore = 440 - threatPenalty + jitter();
+          if (unloadScore > bestScore) {
+            bestScore = unloadScore;
+            bestAction = {
+              type: 'MOVE_AND_UNLOAD',
+              unitId: unit.id,
+              to: dest,
+              cargoUnitId: passenger.id,
+              unloadTo: unloadTiles[0],
+            };
+          }
         }
       }
     }
@@ -251,7 +372,9 @@ export function scoreUnitActions(
         TERRAIN_DEFS[targetTile.terrain].capturable &&
         targetTile.owner !== target.owner &&
         (targetTile.capturePoints ?? MAX_CAPTURE_POINTS) < MAX_CAPTURE_POINTS;
-      const interruptBonus = isEnemyCapturing ? profile.captureInterruptWeight : 0;
+      const imminentCaptureBonus = captureThreats?.threateningEnemyIds.get(target.id) ?? 0;
+      const interruptBonus =
+        (isEnemyCapturing ? profile.captureInterruptWeight : 0) + imminentCaptureBonus * 0.65;
 
       const tradeValue =
         (targetCost * (preview.attackerDamageExpected / 100) * 0.085 -
@@ -328,15 +451,21 @@ export function scoreUnitActions(
     const productionBlockPenalty = blocksOwnProduction ? 160 : 0;
 
     const supplyBonus = destTile.supplyGold && destTile.supplyGold > 0 ? 420 : 0;
+    const bogPenalty =
+      destTile.terrain === 'cursed_bog' && def.domain === 'land' ? 65 : 0;
+    const blockThreatenedBonus =
+      captureThreats?.threatenedKeys.get(`${dest.x},${dest.y}`) ?? 0;
     const posScore =
       110 +
-      supplyBonus -
+      supplyBonus +
+      blockThreatenedBonus * 0.55 -
       nearestDist * 8.5 +
       TERRAIN_DEFS[destTile.terrain].defenseStars * 7 +
       auraBonusHere +
       healBonusHere -
       threatPenalty -
-      productionBlockPenalty +
+      productionBlockPenalty -
+      bogPenalty +
       jitter();
 
     if (posScore > bestScore) {
