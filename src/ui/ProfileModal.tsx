@@ -6,7 +6,11 @@ import {
   exportAllProfilesJson,
   importAllProfilesJson,
   PLAYER_PROFILES,
+  PROFILE_AVATAR_CHOICES,
+  resolveProfilePortrait,
   type PlayerProfileId,
+  type ProfileAvatarChoice,
+  type ProfileCustomization,
   type ProfileSummary,
 } from '@/store/persistence';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
@@ -16,6 +20,7 @@ interface ProfileModalProps {
   summaries: Partial<Record<PlayerProfileId, ProfileSummary>>;
   onSelectProfile: (profileId: PlayerProfileId) => void;
   onResetProfile: (profileId: PlayerProfileId) => void;
+  onUpdateProfile?: (profileId: PlayerProfileId, custom: ProfileCustomization) => void;
   onBackupImported: () => void;
   onClose: () => void;
 }
@@ -32,11 +37,14 @@ export function ProfileModal({
   summaries,
   onSelectProfile,
   onResetProfile,
+  onUpdateProfile,
   onBackupImported,
   onClose,
 }: ProfileModalProps) {
   const { t } = useI18n();
   const [confirmResetId, setConfirmResetId] = useState<PlayerProfileId | null>(null);
+  const [editingId, setEditingId] = useState<PlayerProfileId | null>(null);
+  const [draftName, setDraftName] = useState('');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -66,13 +74,34 @@ export function ProfileModal({
     e.target.value = '';
   }
 
+  function cycleAvatar(profileId: PlayerProfileId, currentPortrait?: PortraitId) {
+    if (!onUpdateProfile) return;
+    const currentChoice: ProfileAvatarChoice = currentPortrait ?? 'crown';
+    const idx = PROFILE_AVATAR_CHOICES.indexOf(currentChoice);
+    const nextChoice = PROFILE_AVATAR_CHOICES[(idx + 1) % PROFILE_AVATAR_CHOICES.length];
+    onUpdateProfile(profileId, { portrait: nextChoice });
+  }
+
+  function commitRename(profileId: PlayerProfileId) {
+    if (onUpdateProfile) {
+      onUpdateProfile(profileId, { name: draftName });
+    }
+    setEditingId(null);
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (editingId) {
+          setEditingId(null);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [editingId, onClose]);
 
   return (
     <div
@@ -99,6 +128,10 @@ export function ProfileModal({
             const cleared = summary?.clearedCount ?? 0;
             const hasData = cleared > 0 || Boolean(summary?.hasQuicksave) || Boolean(summary?.chosenBranch);
             const isConfirming = confirmResetId === profile.id;
+            const isEditing = editingId === profile.id;
+            const displayName =
+              summary?.customName || t('profile.defaultName', { n: profile.slotNumber });
+            const portrait = resolveProfilePortrait(profile, summary);
 
             return (
               <div
@@ -108,20 +141,68 @@ export function ProfileModal({
                 <div
                   className="profile-row-main"
                   onClick={() => {
+                    if (isEditing) return;
                     onSelectProfile(profile.id);
                     onClose();
                   }}
                 >
-                  <ProfilePortrait portrait={profile.portrait} />
+                  <button
+                    type="button"
+                    className="profile-avatar-btn"
+                    title={t('profile.avatarTip')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cycleAvatar(profile.id, portrait);
+                    }}
+                  >
+                    <ProfilePortrait portrait={portrait} />
+                  </button>
                   <div className="profile-info">
                     <div className="profile-name-line">
-                      <strong>{profile.name}</strong>
-                      <span className="muted small">• {profile.subtitle}</span>
-                      {isActive && <span className="profile-active-tag">{t('profile.active')}</span>}
+                      {isEditing ? (
+                        <form
+                          className="profile-rename-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            commitRename(profile.id);
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            className="profile-rename-input"
+                            type="text"
+                            maxLength={22}
+                            autoFocus
+                            value={draftName}
+                            placeholder={t('profile.namePlaceholder')}
+                            onChange={(e) => setDraftName(e.target.value)}
+                          />
+                          <button type="submit" className="btn primary small">
+                            ✓ {t('profile.saveName')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn ghost small"
+                            onClick={() => setEditingId(null)}
+                          >
+                            ✕
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <strong>{displayName}</strong>
+                          <span className="muted small">
+                            • {t('profile.slotLabel', { n: profile.slotNumber })}
+                          </span>
+                          {isActive && <span className="profile-active-tag">{t('profile.active')}</span>}
+                        </>
+                      )}
                     </div>
                     <div className="profile-stats-line">
                       <span>
-                        {t('profile.missionsCleared', { cleared, total: TOTAL_STORY_MISSIONS })}
+                        {hasData
+                          ? t('profile.missionsCleared', { cleared, total: TOTAL_STORY_MISSIONS })
+                          : t('profile.emptySlot')}
                       </span>
                       {summary?.chosenBranch && (
                         <span className="profile-branch-tag">
@@ -140,7 +221,19 @@ export function ProfileModal({
                 </div>
 
                 <div className="profile-row-actions">
-                  {!isActive && (
+                  {!isEditing && onUpdateProfile && !isConfirming && (
+                    <button
+                      className="btn ghost"
+                      onClick={() => {
+                        setDraftName(summary?.customName ?? '');
+                        setEditingId(profile.id);
+                      }}
+                      title={t('profile.rename')}
+                    >
+                      ✎ {t('profile.rename')}
+                    </button>
+                  )}
+                  {!isActive && !isEditing && !isConfirming && (
                     <button
                       className="btn primary"
                       onClick={() => {
@@ -151,11 +244,11 @@ export function ProfileModal({
                       {t('profile.play')}
                     </button>
                   )}
-                  {hasData && !isConfirming && (
+                  {hasData && !isConfirming && !isEditing && (
                     <button
                       className="btn ghost"
                       onClick={() => setConfirmResetId(profile.id)}
-                      title={`${t('profile.reset')} — ${profile.name}`}
+                      title={`${t('profile.reset')} — ${displayName}`}
                     >
                       {t('profile.reset')}
                     </button>

@@ -27,6 +27,7 @@ import {
   type CampaignBranch,
   type CampaignProgress,
   type PlayerProfileId,
+  type ProfileCustomization,
   type ProfileSummary,
   type QuicksaveData,
 } from '@/store/persistence';
@@ -53,6 +54,7 @@ interface RealmMapScreenProps {
   quicksave: QuicksaveData | null;
   onSwitchProfile: (profileId: PlayerProfileId) => void;
   onResetProfile: (profileId: PlayerProfileId) => void;
+  onUpdateProfile?: (profileId: PlayerProfileId, custom: ProfileCustomization) => void;
   onReloadSaves: () => void;
   onStartMission: (
     mission: MissionDef,
@@ -208,6 +210,7 @@ export function RealmMapScreen({
   quicksave,
   onSwitchProfile,
   onResetProfile,
+  onUpdateProfile,
   onReloadSaves,
   onStartMission,
   onQuickLaunchMap,
@@ -267,8 +270,14 @@ export function RealmMapScreen({
   const [trophyOpen, setTrophyOpen] = useState(false);
   const [campfireOpen, setCampfireOpen] = useState(false);
 
-  const activeProfile =
+  const rawActiveProfile =
     PLAYER_PROFILES.find((p) => p.id === activeProfileId) ?? PLAYER_PROFILES[0];
+  const activeProfile = {
+    ...rawActiveProfile,
+    name:
+      profileSummaries[rawActiveProfile.id]?.customName ||
+      t('profile.defaultName', { n: rawActiveProfile.slotNumber }),
+  };
 
   const completedCount = Object.keys(progress.completed).length;
   const act1Cleared = Boolean(progress.completed.act1_m5);
@@ -1341,6 +1350,7 @@ export function RealmMapScreen({
             setViewMode('world');
           }}
           onResetProfile={onResetProfile}
+          onUpdateProfile={onUpdateProfile}
           onBackupImported={onReloadSaves}
           onClose={() => setProfileOpen(false)}
         />

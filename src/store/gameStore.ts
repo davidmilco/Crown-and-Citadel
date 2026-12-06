@@ -72,12 +72,14 @@ import {
   saveActiveProfileId,
   saveCampaignBranch,
   saveEquippedRelic,
+  saveProfileCustomization,
   saveQuicksave,
   unlockSecretMission,
   unlockSisterMastery,
   type CampaignBranch,
   type CampaignProgress,
   type PlayerProfileId,
+  type ProfileCustomization,
   type ProfileSummary,
   type QuicksaveData,
 } from '@/store/persistence';
@@ -247,6 +249,7 @@ interface GameStore {
   hydratePersistence: () => Promise<void>;
   switchProfile: (profileId: PlayerProfileId) => Promise<void>;
   resetProfile: (profileId: PlayerProfileId) => Promise<void>;
+  updateProfileMeta: (profileId: PlayerProfileId, custom: ProfileCustomization) => Promise<void>;
   chooseCampaignBranch: (branch: CampaignBranch) => Promise<void>;
   markSupportSceneRead: (supportId: string) => Promise<void>;
   markMapInterludeSeen: (interludeId: string) => Promise<void>;
@@ -1364,6 +1367,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       } else {
         set({ profileSummaries: summaries });
       }
+    },
+
+    updateProfileMeta: async (profileId, custom) => {
+      await saveProfileCustomization(profileId, custom);
+      const summaries = await loadAllProfileSummaries();
+      set({ profileSummaries: summaries });
     },
 
     chooseCampaignBranch: async (branch) => {

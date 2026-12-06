@@ -3,6 +3,7 @@ import { AI_PROFILES } from '@/ai/profiles';
 import { CHARACTER_DOSSIERS } from '@/data/campaign/banter';
 import { HERO_DEFS } from '@/data/heroes';
 import { TERRAIN_DEFS } from '@/data/terrain';
+import type { TutorialLesson } from '@/data/tutorial';
 import { UNIT_DEFS } from '@/data/units';
 import type { HeroId, TerrainType, UnitTypeId, WeatherType } from '@/engine/types';
 import { WEATHER_INFO } from '@/engine/visibility';
@@ -331,4 +332,109 @@ export function getLocalizedWeatherSummary(
   if (lang === 'es') return WEATHER_SUMMARY_ES[weather];
   if (lang === 'pt') return WEATHER_SUMMARY_PT[weather];
   return WEATHER_INFO[weather].summary;
+}
+
+export interface TutorialLessonTranslation {
+  title: string;
+  subtitle: string;
+  steps: string[];
+}
+
+export const TUTORIAL_ES: Record<'tut_1' | 'tut_2' | 'tut_3', TutorialLessonTranslation> = {
+  tut_1: {
+    title: 'Botas y Estandartes',
+    subtitle: 'Movimiento, Captura de Aldeas e Ingresos de Oro',
+    steps: [
+      'Paso 1: Haz clic en tus Espadachines iluminados para ver hasta dónde pueden moverse.',
+      'Paso 2: Haz clic en la Aldea neutral iluminada para marchar sobre ella.',
+      'Paso 3: Haz clic en "⚑ Capturar" para empezar a reclamar la Aldea (toma 2 turnos).',
+      'Paso 4: ¿Ves la insignia ⚑10? Pulsa "Fin de Turno" para terminar de capturar en el próximo turno.',
+      'Paso 5: ¡Turno 2! Haz clic de nuevo en tus Espadachines sobre la Aldea.',
+      'Paso 6: ¡Haz clic en "⚑ Capturar" una vez más para reclamar la Aldea para Solaria!',
+    ],
+  },
+  tut_2: {
+    title: 'Ventajas y Auras',
+    subtitle: 'Emparejamientos, Auras de Mando y Poderes de Héroe',
+    steps: [
+      'Paso 1: Haz clic en Wren para acercarla — ¡los aliados a 2 casillas reciben su Aura de Mando dorada!',
+      'Paso 2: Mueve a Wren a la casilla iluminada junto a tus Piqueros.',
+      'Paso 3: ¡Ahora haz clic en tus Piqueros! Observa el indicador verde ▲ sobre los Caballeros enemigos.',
+      'Paso 4: Mueve tus Piqueros a la casilla iluminada junto a los Caballeros de práctica.',
+      'Paso 5: ¡Haz clic en "⚔ Atacar a Caballeros" para golpear con Piqueros + Aura de Mando!',
+      'Paso 6: ¡El combate cargó tu Valor al 100%! Pulsa el botón brillante "★ Arenga Égida" arriba.',
+    ],
+  },
+  tut_3: {
+    title: 'Cuarteles y Asedio',
+    subtitle: 'Reclutar Unidades, Derribar Puertas del Castillo y Ganar',
+    steps: [
+      'Paso 1: Haz clic en tu Cuartel iluminado para abrir el menú de Reclutamiento.',
+      'Paso 2: ¡Haz clic en "Caballeros (7,000G)" para reclutar un nuevo escuadrón de caballería!',
+      'Paso 3: ¡Las Puertas enemigas bloquean tropas terrestres! Haz clic en tu Balista para asediarla.',
+      'Paso 4: ¡Haz clic en la Puerta del Castillo iluminada para destrozarla con un virote de Balista!',
+      'Paso 5: ¡La Puerta está abierta! Haz clic en tus Espadachines justo frente a la brecha.',
+      'Paso 6: ¡Marcha a través de la Puerta abierta hacia la Ciudadela iluminada!',
+      'Paso 7: ¡Haz clic en "⚑ Capturar" para tomar la Ciudadela y ganar la batalla!',
+    ],
+  },
+};
+
+export const TUTORIAL_PT: Record<'tut_1' | 'tut_2' | 'tut_3', TutorialLessonTranslation> = {
+  tut_1: {
+    title: 'Botas e Estandartes',
+    subtitle: 'Movimento, Captura de Vilas e Renda de Ouro',
+    steps: [
+      'Passo 1: Clique nos seus Espadachins iluminados para ver até onde podem se mover.',
+      'Passo 2: Clique na Vila neutra iluminada para marchar até ela.',
+      'Passo 3: Clique em "⚑ Capturar" para começar a reivindicar a Vila (leva 2 turnos).',
+      'Passo 4: Viu o emblema ⚑10? Clique em "Fim do Turno" para terminar a captura no próximo turno!',
+      'Passo 5: Turno 2! Clique novamente nos seus Espadachins sobre a Vila.',
+      'Passo 6: Clique em "⚑ Capturar" mais uma vez para conquistar a Vila para Solaria!',
+    ],
+  },
+  tut_2: {
+    title: 'Vantagens e Auras',
+    subtitle: 'Confrontos de Unidades, Auras de Comando e Poderes de Herói',
+    steps: [
+      'Passo 1: Clique em Wren para aproximá-la — aliados a até 2 casas ganham sua Aura de Comando dourada!',
+      'Passo 2: Mova Wren para a casa iluminada logo ao lado dos seus Piqueiros.',
+      'Passo 3: Agora clique nos seus Piqueiros! Note o ícone verde ▲ sobre os Cavaleiros inimigos.',
+      'Passo 4: Mova seus Piqueiros para a casa iluminada ao lado dos Cavaleiros de treino.',
+      'Passo 5: Clique em "⚔ Atacar Cavaleiros" para golpear com Piqueiros + Aura de Comando!',
+      'Passo 6: O combate carregou o Valor em 100%! Clique no botão brilhante "★ Brado da Égide" no topo!',
+    ],
+  },
+  tut_3: {
+    title: 'Quartéis e Cerco',
+    subtitle: 'Recrutar Unidades, Quebrar Portões do Castelo e Vencer',
+    steps: [
+      'Passo 1: Clique no seu Quartel iluminado para abrir o menu de Recrutamento.',
+      'Passo 2: Clique em "Cavaleiros (7,000G)" para recrutar um novo esquadrão de cavalaria!',
+      'Passo 3: Portões inimigos bloqueiam tropas terrestres! Clique na sua Balista para sitiá-lo.',
+      'Passo 4: Clique no Portão do Castelo iluminado para destruí-lo com um disparo de Balista!',
+      'Passo 5: O Portão abriu! Clique nos seus Espadachins logo em frente à brecha.',
+      'Passo 6: Marche pelo Portão aberto até a Cidadela iluminada!',
+      'Passo 7: Clique em "⚑ Capturar" para tomar a Cidadela e vencer a batalha!',
+    ],
+  },
+};
+
+export function getLocalizedTutorialLesson(
+  lesson: TutorialLesson,
+  langOverride?: LanguageId
+): TutorialLesson {
+  const lang = langOverride ?? getLanguage();
+  if (lang === 'en') return lesson;
+  const tr = lang === 'es' ? TUTORIAL_ES[lesson.id] : TUTORIAL_PT[lesson.id];
+  if (!tr) return lesson;
+  return {
+    ...lesson,
+    title: tr.title,
+    subtitle: tr.subtitle,
+    steps: lesson.steps.map((s, idx) => ({
+      ...s,
+      instruction: tr.steps[idx] ?? s.instruction,
+    })),
+  };
 }

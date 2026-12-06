@@ -1,4 +1,5 @@
 import type { TutorialLesson, TutorialStep } from '@/data/tutorial';
+import { getLocalizedTutorialLesson, useI18n } from '@/i18n';
 import { CharacterPortrait } from '@/ui/CharacterPortrait';
 
 interface TutorialCoachBarProps {
@@ -8,6 +9,10 @@ interface TutorialCoachBarProps {
 }
 
 export function TutorialCoachBar({ lesson, step, stepIndex }: TutorialCoachBarProps) {
+  const { lang, t } = useI18n();
+  const locLesson = getLocalizedTutorialLesson(lesson, lang);
+  const locInstruction = locLesson.steps[stepIndex]?.instruction ?? step.instruction;
+
   return (
     <div className="tutorial-coach-bar" role="status" aria-live="polite">
       <CharacterPortrait
@@ -19,10 +24,14 @@ export function TutorialCoachBar({ lesson, step, stepIndex }: TutorialCoachBarPr
         <div className="tutorial-coach-meta">
           <strong>🎓 {step.speaker}</strong>
           <span className="tutorial-step-pill">
-            Lesson {lesson.number} • {stepIndex + 1} / {lesson.steps.length}
+            {t('tutorial.lessonPill', {
+              n: lesson.number,
+              step: stepIndex + 1,
+              total: lesson.steps.length,
+            })}
           </span>
         </div>
-        <p>{step.instruction}</p>
+        <p>{locInstruction}</p>
       </div>
     </div>
   );

@@ -421,7 +421,16 @@ export const EN_UI = {
   // Profile Modal (9.2.1)
   'profile.title': "Who's Playing?",
   'profile.desc':
-    'Every player has their own completely separate campaign progress, high scores, branch choice, and Quicksave.',
+    'Every slot keeps its own separate campaign progress, high scores, branch choice, and Quicksave. Click any portrait to swap avatars or rename a slot.',
+  'profile.defaultName': 'Commander {n}',
+  'profile.slotLabel': 'Slot {n}',
+  'profile.emptySlot': 'Empty Slot',
+  'profile.newSlot': 'New',
+  'profile.rename': 'Rename',
+  'profile.saveName': 'Save',
+  'profile.avatarTip': 'Click portrait to change avatar',
+  'profile.namePlaceholder': 'Enter commander name...',
+  'profile.manageSlots': 'Manage & Rename Slots…',
   'profile.active': 'Active',
   'profile.missionsCleared': '{cleared} / {total} Missions Cleared',
   'profile.vanguard': 'Vanguard',
@@ -434,7 +443,7 @@ export const EN_UI = {
   'profile.exportSaves': 'Export Saves',
   'profile.importSaves': 'Import Saves',
   'profile.savedBackup': 'Saved backup file!',
-  'profile.importOk': 'Imported family saves successfully!',
+  'profile.importOk': 'Imported saves successfully!',
   'profile.importErr': 'Invalid backup file.',
 
   // Trophy Room Modal (9.2.1)
@@ -546,6 +555,7 @@ export const EN_UI = {
   'puzzles.tacticalHint': 'Tactical Hint',
   'puzzles.retryTrial': 'Retry Trial',
   'tutorial.lessonComplete': 'Lesson {n} Complete!',
+  'tutorial.lessonPill': 'Lesson {n} • {step} / {total}',
   'tutorial.nextLesson': 'Next Lesson →',
   'tutorial.startMission1': 'Start Mission 1: Border Keep!',
 } as const;

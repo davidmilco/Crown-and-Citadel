@@ -7,17 +7,37 @@ export type PlayerProfileId = 'wren' | 'percy' | 'mona' | 'tilly' | 'guest';
 
 export interface PlayerProfileMeta {
   id: PlayerProfileId;
+  slotNumber: number;
   name: string;
   subtitle: string;
   portrait?: PortraitId;
 }
 
+export type ProfileAvatarChoice = PortraitId | 'crown';
+
+export const PROFILE_AVATAR_CHOICES: ProfileAvatarChoice[] = [
+  'wren',
+  'percy',
+  'mona',
+  'tilly',
+  'garrick',
+  'vespera',
+  'kael',
+  'malakor',
+  'crown',
+];
+
+export interface ProfileCustomization {
+  name?: string;
+  portrait?: ProfileAvatarChoice;
+}
+
 export const PLAYER_PROFILES: PlayerProfileMeta[] = [
-  { id: 'wren', name: 'Wren', subtitle: 'Paladin-Knight', portrait: 'wren' },
-  { id: 'percy', name: 'Percy', subtitle: 'Gryphon Lord', portrait: 'percy' },
-  { id: 'mona', name: 'Mona', subtitle: 'Sun-Arcane Archmage', portrait: 'mona' },
-  { id: 'tilly', name: 'Tilly', subtitle: 'Storm-Cavalry Champion', portrait: 'tilly' },
-  { id: 'guest', name: 'Dad / Guest', subtitle: 'Shared Bonus Slot' },
+  { id: 'wren', slotNumber: 1, name: 'Commander 1', subtitle: 'Slot 1', portrait: 'wren' },
+  { id: 'percy', slotNumber: 2, name: 'Commander 2', subtitle: 'Slot 2', portrait: 'percy' },
+  { id: 'mona', slotNumber: 3, name: 'Commander 3', subtitle: 'Slot 3', portrait: 'mona' },
+  { id: 'tilly', slotNumber: 4, name: 'Commander 4', subtitle: 'Slot 4', portrait: 'tilly' },
+  { id: 'guest', slotNumber: 5, name: 'Commander 5', subtitle: 'Slot 5' },
 ];
 
 export interface ProfileSummary {
@@ -26,6 +46,18 @@ export interface ProfileSummary {
   chosenBranch?: CampaignBranch;
   hasQuicksave: boolean;
   quicksaveTurn?: number;
+  customName?: string;
+  customPortrait?: ProfileAvatarChoice;
+}
+
+export function resolveProfilePortrait(
+  meta: PlayerProfileMeta,
+  summary?: ProfileSummary
+): PortraitId | undefined {
+  const chosen = summary?.customPortrait;
+  if (chosen === 'crown') return undefined;
+  if (chosen) return chosen;
+  return meta.portrait;
 }
 
 export interface MissionRecord {
@@ -83,6 +115,7 @@ const DB_NAME = 'crown-and-citadel-db';
 const DB_VERSION = 1;
 const STORE_NAME = 'saves';
 const KEY_ACTIVE_PROFILE = 'active_profile_id';
+const KEY_PROFILE_CUSTOMIZATIONS = 'profile_customizations';
 const LEGACY_KEY_PROGRESS = 'campaign_progress';
 const LEGACY_KEY_QUICKSAVE = 'quicksave';
 
@@ -380,21 +413,59 @@ export async function resetProfileSave(profileId: PlayerProfileId): Promise<void
   await idbDelete(quicksaveKey(profileId));
 }
 
+export async function loadProfileCustomizations(): Promise<
+  Partial<Record<PlayerProfileId, ProfileCustomization>>
+> {
+  const saved = await idbGet<Partial<Record<PlayerProfileId, ProfileCustomization>>>(
+    KEY_PROFILE_CUSTOMIZATIONS
+  );
+  return saved && typeof saved === 'object' ? { ...saved } : {};
+}
+
+export async function saveProfileCustomization(
+  profileId: PlayerProfileId,
+  custom: ProfileCustomization
+): Promise<Partial<Record<PlayerProfileId, ProfileCustomization>>> {
+  const all = await loadProfileCustomizations();
+  const prev = all[profileId] ?? {};
+  const trimmedName =
+    custom.name !== undefined ? custom.name.trim().slice(0, 22) : prev.name;
+  const nextEntry: ProfileCustomization = {
+    ...(trimmedName ? { name: trimmedName } : {}),
+    ...(custom.portrait !== undefined
+      ? { portrait: custom.portrait }
+      : prev.portrait !== undefined
+        ? { portrait: prev.portrait }
+        : {}),
+  };
+  if (Object.keys(nextEntry).length === 0) {
+    delete all[profileId];
+  } else {
+    all[profileId] = nextEntry;
+  }
+  await idbSet(KEY_PROFILE_CUSTOMIZATIONS, all);
+  return all;
+}
+
 export async function loadAllProfileSummaries(): Promise<
   Record<PlayerProfileId, ProfileSummary>
 > {
+  const customs = await loadProfileCustomizations();
   const entries = await Promise.all(
     PLAYER_PROFILES.map(async (meta) => {
       const [prog, qs] = await Promise.all([
         loadCampaignProgress(meta.id),
         loadQuicksave(meta.id),
       ]);
+      const c = customs[meta.id];
       const summary: ProfileSummary = {
         profileId: meta.id,
         clearedCount: Object.keys(prog.completed).length,
         chosenBranch: prog.chosenBranch,
         hasQuicksave: Boolean(qs),
         quicksaveTurn: qs?.game.turn,
+        customName: c?.name,
+        customPortrait: c?.portrait,
       };
       return [meta.id, summary] as const;
     })
@@ -405,6 +476,7 @@ export async function loadAllProfileSummaries(): Promise<
 export interface FamilySaveBackup {
   version: 1;
   exportedAt: number;
+  customizations?: Partial<Record<PlayerProfileId, ProfileCustomization>>;
   profiles: Record<
     PlayerProfileId,
     {
@@ -415,18 +487,22 @@ export interface FamilySaveBackup {
 }
 
 export async function exportAllProfilesJson(): Promise<string> {
-  const entries = await Promise.all(
-    PLAYER_PROFILES.map(async (meta) => {
-      const [progress, quicksave] = await Promise.all([
-        loadCampaignProgress(meta.id),
-        loadQuicksave(meta.id),
-      ]);
-      return [meta.id, { progress, quicksave }] as const;
-    })
-  );
+  const [customizations, entries] = await Promise.all([
+    loadProfileCustomizations(),
+    Promise.all(
+      PLAYER_PROFILES.map(async (meta) => {
+        const [progress, quicksave] = await Promise.all([
+          loadCampaignProgress(meta.id),
+          loadQuicksave(meta.id),
+        ]);
+        return [meta.id, { progress, quicksave }] as const;
+      })
+    ),
+  ]);
   const backup: FamilySaveBackup = {
     version: 1,
     exportedAt: Date.now(),
+    customizations,
     profiles: Object.fromEntries(entries) as FamilySaveBackup['profiles'],
   };
   return JSON.stringify(backup, null, 2);
@@ -449,6 +525,9 @@ export async function importAllProfilesJson(rawJson: string): Promise<boolean> {
       } else {
         await idbDelete(quicksaveKey(meta.id));
       }
+    }
+    if (parsed.customizations && typeof parsed.customizations === 'object') {
+      await idbSet(KEY_PROFILE_CUSTOMIZATIONS, parsed.customizations);
     }
     return true;
   } catch {

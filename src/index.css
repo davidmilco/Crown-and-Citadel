@@ -6398,3 +6398,47 @@ body {
   border-bottom: 2px solid rgba(250, 204, 21, 0.65);
   background: linear-gradient(90deg, rgba(30, 58, 138, 0.35) 0%, rgba(15, 23, 42, 0.96) 40%, rgba(15, 23, 42, 0.96) 100%);
 }
+
+/* Custom Save Slot Rename & Avatar Picker */
+.profile-avatar-btn {
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.profile-avatar-btn:hover {
+  transform: scale(1.06);
+  border-color: rgba(250, 204, 21, 0.75);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+}
+.profile-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.profile-rename-input {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  border-radius: 6px;
+  color: #f8fafc;
+  padding: 4px 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  width: 170px;
+  outline: none;
+}
+.profile-rename-input:focus {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+.title-profile-manage-btn {
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  margin-top: 4px;
+  padding-top: 8px;
+  color: #fde68a;
+  font-weight: 600;
+}

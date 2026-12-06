@@ -19,6 +19,7 @@ import {
   getLocalizedPuzzle,
   getLocalizedTerrainDescription,
   getLocalizedTerrainName,
+  getLocalizedTutorialLesson,
   getLocalizedUnitDescription,
   getLocalizedUnitName,
   getLocalizedWeatherSummary,
@@ -178,6 +179,22 @@ describe('Phase 7.7 — Multi-Language Localization (EN / ES / PT-BR)', () => {
       const ptW = getLocalizedWeatherSummary(w, 'pt');
       expect(esW, `Untranslated ES weather: ${w}`).not.toBe(enW);
       expect(ptW, `Untranslated PT weather: ${w}`).not.toBe(enW);
+    }
+
+    expect(TUTORIAL_LESSONS.length).toBe(3);
+    for (const les of TUTORIAL_LESSONS) {
+      const esL = getLocalizedTutorialLesson(les, 'es');
+      const ptL = getLocalizedTutorialLesson(les, 'pt');
+      expect(esL.title, `Untranslated ES tutorial title: ${les.id}`).not.toBe(les.title);
+      expect(ptL.title, `Untranslated PT tutorial title: ${les.id}`).not.toBe(les.title);
+      for (let i = 0; i < les.steps.length; i++) {
+        expect(esL.steps[i].instruction, `Untranslated ES tutorial step ${les.id}#${i}`).not.toBe(
+          les.steps[i].instruction
+        );
+        expect(ptL.steps[i].instruction, `Untranslated PT tutorial step ${les.id}#${i}`).not.toBe(
+          les.steps[i].instruction
+        );
+      }
     }
   });
 });

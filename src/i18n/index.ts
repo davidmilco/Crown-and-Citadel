@@ -14,6 +14,7 @@ import {
   getLocalizedHeroDossier,
   getLocalizedHeroPower,
   getLocalizedTerrainDescription,
+  getLocalizedTutorialLesson,
   getLocalizedUnitDescription,
   getLocalizedWeatherSummary,
 } from '@/i18n/content';
@@ -29,6 +30,7 @@ export {
   getLocalizedMission,
   getLocalizedPuzzle,
   getLocalizedTerrainDescription,
+  getLocalizedTutorialLesson,
   getLocalizedUnitDescription,
   getLocalizedWeatherSummary,
   setLanguage,

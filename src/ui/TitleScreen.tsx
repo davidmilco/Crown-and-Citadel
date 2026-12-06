@@ -3,11 +3,13 @@ import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import { useI18n } from '@/i18n';
 import { updateAndRenderBiomeAtmosphere } from '@/renderer/particles';
 import { LanguageSwitcher } from '@/ui/LanguageSwitcher';
+import { ProfileModal } from '@/ui/ProfileModal';
 import { SettingsModal } from '@/ui/SettingsModal';
 import {
   PLAYER_PROFILES,
   type CampaignProgress,
   type PlayerProfileId,
+  type ProfileCustomization,
   type ProfileSummary,
   type QuicksaveData,
 } from '@/store/persistence';
@@ -19,6 +21,9 @@ interface TitleScreenProps {
   campaignProgress: CampaignProgress;
   quicksave: QuicksaveData | null;
   onSwitchProfile: (profileId: PlayerProfileId) => void;
+  onResetProfile?: (profileId: PlayerProfileId) => void;
+  onUpdateProfile?: (profileId: PlayerProfileId, custom: ProfileCustomization) => void;
+  onReloadSaves?: () => void;
   onToggleBgm: () => void;
   onResumeQuicksave: () => void;
   onEnterCampaign: () => void;
@@ -114,6 +119,9 @@ export function TitleScreen({
   campaignProgress,
   quicksave,
   onSwitchProfile,
+  onResetProfile,
+  onUpdateProfile,
+  onReloadSaves,
   onToggleBgm,
   onResumeQuicksave,
   onEnterCampaign,
@@ -125,6 +133,7 @@ export function TitleScreen({
 }: TitleScreenProps) {
   const { t } = useI18n();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devMode, setDevMode] = useState(false);
@@ -142,6 +151,9 @@ export function TitleScreen({
 
   const activeProfile =
     PLAYER_PROFILES.find((p) => p.id === activeProfileId) ?? PLAYER_PROFILES[0];
+  const activeProfileName =
+    profileSummaries[activeProfile.id]?.customName ||
+    t('profile.defaultName', { n: activeProfile.slotNumber });
   const clearedCount = Object.keys(campaignProgress.completed).length;
 
   return (
@@ -160,9 +172,9 @@ export function TitleScreen({
             onClick={() => setProfileMenuOpen((v) => !v)}
             title="Switch player save profile"
           >
-            <span>👑 {activeProfile.name}</span>
+            <span>👑 {activeProfileName}</span>
             <span className="title-pill-sub">
-              {clearedCount > 0 ? `${clearedCount}/${TOTAL_STORY_MISSIONS}` : 'New'}
+              {clearedCount > 0 ? `${clearedCount}/${TOTAL_STORY_MISSIONS}` : t('profile.newSlot')}
             </span>
             <span>▾</span>
           </button>
@@ -172,6 +184,7 @@ export function TitleScreen({
               {PLAYER_PROFILES.map((p) => {
                 const sum = profileSummaries[p.id];
                 const isCur = p.id === activeProfileId;
+                const slotName = sum?.customName || t('profile.defaultName', { n: p.slotNumber });
                 return (
                   <button
                     key={p.id}
@@ -182,15 +195,26 @@ export function TitleScreen({
                     }}
                   >
                     <span>
-                      <strong>{p.name}</strong>
-                      <small>{p.subtitle}</small>
+                      <strong>{slotName}</strong>
+                      <small>{t('profile.slotLabel', { n: p.slotNumber })}</small>
                     </span>
                     <span className="title-pill-sub">
-                      {sum && sum.clearedCount > 0 ? `${sum.clearedCount}/${TOTAL_STORY_MISSIONS}` : 'New'}
+                      {sum && sum.clearedCount > 0 ? `${sum.clearedCount}/${TOTAL_STORY_MISSIONS}` : t('profile.newSlot')}
                     </span>
                   </button>
                 );
               })}
+              {onUpdateProfile && (
+                <button
+                  className="title-profile-option title-profile-manage-btn"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    setProfileModalOpen(true);
+                  }}
+                >
+                  <span>✎ {t('profile.manageSlots')}</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -319,6 +343,17 @@ export function TitleScreen({
             </div>
           </div>
         </div>
+      )}
+      {profileModalOpen && (
+        <ProfileModal
+          activeProfileId={activeProfileId}
+          summaries={profileSummaries}
+          onSelectProfile={onSwitchProfile}
+          onResetProfile={(pid) => onResetProfile?.(pid)}
+          onUpdateProfile={onUpdateProfile}
+          onBackupImported={() => onReloadSaves?.()}
+          onClose={() => setProfileModalOpen(false)}
+        />
       )}
     </div>
   );

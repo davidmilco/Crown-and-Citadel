@@ -423,7 +423,16 @@ export const ES_UI: Record<UiKey, string> = {
   // Profile Modal (9.2.1)
   'profile.title': '¿Quién Juega?',
   'profile.desc':
-    'Cada jugador tiene su propio progreso de campaña, puntuaciones, rama elegida y Guardado Rápido.',
+    'Cada ranura guarda su propio progreso de campaña, puntuaciones, rama elegida y Guardado Rápido. Haz clic en un retrato para cambiar de avatar o renombra una ranura.',
+  'profile.defaultName': 'Comandante {n}',
+  'profile.slotLabel': 'Ranura {n}',
+  'profile.emptySlot': 'Ranura Vacía',
+  'profile.newSlot': 'Nuevo',
+  'profile.rename': 'Renombrar',
+  'profile.saveName': 'Guardar',
+  'profile.avatarTip': 'Haz clic en el retrato para cambiar de avatar',
+  'profile.namePlaceholder': 'Nombre del comandante...',
+  'profile.manageSlots': 'Administrar y Renombrar…',
   'profile.active': 'Activo',
   'profile.missionsCleared': '{cleared} / {total} Misiones Completadas',
   'profile.vanguard': 'Vanguardia',
@@ -548,6 +557,7 @@ export const ES_UI: Record<UiKey, string> = {
   'puzzles.tacticalHint': 'Pista Táctica',
   'puzzles.retryTrial': 'Reintentar Prueba',
   'tutorial.lessonComplete': '¡Lección {n} Completada!',
+  'tutorial.lessonPill': 'Lección {n} • {step} / {total}',
   'tutorial.nextLesson': 'Siguiente Lección →',
   'tutorial.startMission1': '¡Iniciar Misión 1: Fuerte Fronterizo!',
 };

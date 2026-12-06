@@ -63,6 +63,7 @@ import {
   getLocalizedRealmName,
   getLocalizedTerrainDescription,
   getLocalizedTerrainName,
+  getLocalizedTutorialLesson,
   getLocalizedUnitDescription,
   getLocalizedUnitName,
   useI18n,
@@ -206,6 +207,7 @@ export function App() {
     hydratePersistence,
     switchProfile,
     resetProfile,
+    updateProfileMeta,
     chooseCampaignBranch,
     markSupportSceneRead,
     markMapInterludeSeen,
@@ -556,6 +558,9 @@ export function App() {
           campaignProgress={campaignProgress}
           quicksave={quicksave}
           onSwitchProfile={(pid) => void switchProfile(pid)}
+          onResetProfile={(pid) => void resetProfile(pid)}
+          onUpdateProfile={(pid, c) => void updateProfileMeta(pid, c)}
+          onReloadSaves={() => void hydratePersistence()}
           onToggleBgm={toggleBgm}
           onResumeQuicksave={resumeQuicksave}
           onEnterCampaign={enterRealmMap}
@@ -612,6 +617,7 @@ export function App() {
           quicksave={quicksave}
           onSwitchProfile={(pid) => void switchProfile(pid)}
           onResetProfile={(pid) => void resetProfile(pid)}
+          onUpdateProfile={(pid, c) => void updateProfileMeta(pid, c)}
           onReloadSaves={() => void hydratePersistence()}
           onStartMission={startMission}
           onQuickLaunchMap={(mid) => {
@@ -940,7 +946,8 @@ export function App() {
   const localizedMission = activeMission
     ? getLocalizedMission(activeMission, lang)
     : undefined;
-  const activeTutorial = activeTutorialId ? getTutorialLessonById(activeTutorialId) : undefined;
+  const rawTutorial = activeTutorialId ? getTutorialLessonById(activeTutorialId) : undefined;
+  const activeTutorial = rawTutorial ? getLocalizedTutorialLesson(rawTutorial, lang) : undefined;
   const activeTutStep = activeTutorial?.steps[tutorialStepIndex];
   const sageModeAvailable = isSageModeEligible(
     activeMissionId,

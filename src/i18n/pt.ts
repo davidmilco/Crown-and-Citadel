@@ -423,7 +423,16 @@ export const PT_UI: Record<UiKey, string> = {
   // Profile Modal (9.2.1)
   'profile.title': 'Quem Está Jogando?',
   'profile.desc':
-    'Cada jogador tem seu próprio progresso de campanha, pontuações, escolha de rota e Salvamento Rápido.',
+    'Cada espaço mantém seu próprio progresso de campanha, pontuações, escolha de rota e Salvamento Rápido. Clique no retrato para trocar o avatar ou renomeie um espaço.',
+  'profile.defaultName': 'Comandante {n}',
+  'profile.slotLabel': 'Espaço {n}',
+  'profile.emptySlot': 'Espaço Vazio',
+  'profile.newSlot': 'Novo',
+  'profile.rename': 'Renomear',
+  'profile.saveName': 'Salvar',
+  'profile.avatarTip': 'Clique no retrato para trocar o avatar',
+  'profile.namePlaceholder': 'Nome do comandante...',
+  'profile.manageSlots': 'Gerenciar e Renomear…',
   'profile.active': 'Ativo',
   'profile.missionsCleared': '{cleared} / {total} Missões Concluídas',
   'profile.vanguard': 'Vanguarda',
@@ -548,6 +557,7 @@ export const PT_UI: Record<UiKey, string> = {
   'puzzles.tacticalHint': 'Dica Tática',
   'puzzles.retryTrial': 'Tentar Novamente',
   'tutorial.lessonComplete': 'Lição {n} Concluída!',
+  'tutorial.lessonPill': 'Lição {n} • {step} / {total}',
   'tutorial.nextLesson': 'Próxima Lição →',
   'tutorial.startMission1': 'Iniciar Missão 1: Forte da Fronteira!',
 };
