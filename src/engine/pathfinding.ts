@@ -1,6 +1,7 @@
 import { HERO_DEFS } from '@/data/heroes';
 import { TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
+import { isPursuitActive } from '@/engine/combat';
 import { getActiveBondAt } from '@/engine/heroes';
 import type { Coord, GameState, RealmId, Unit } from '@/engine/types';
 
@@ -56,9 +57,10 @@ export function computeReachableTiles(state: GameState, unit: Unit): ReachableMa
     (weather === 'alpine_gale' && def.moveType === 'air')
       ? -1
       : 0;
+  const pursuitMove = isPursuitActive(state, unit.owner) ? 2 : 0;
   const maxMove = Math.max(
     2,
-    def.move + (bond?.moveBonus ?? 0) + relicMove + heroPowerMove + weatherMovePenalty
+    def.move + (bond?.moveBonus ?? 0) + relicMove + heroPowerMove + pursuitMove + weatherMovePenalty
   );
   const startKey = coordKey(unit);
   const costByKey = new Map<string, number>([[startKey, 0]]);

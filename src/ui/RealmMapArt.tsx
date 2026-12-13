@@ -1,7 +1,7 @@
 import type { CampaignChapterId } from '@/data/campaign';
 import type { MissionDef } from '@/engine/campaign';
 
-export type RealmArtKey = CampaignChapterId | 'epilogue';
+export type RealmArtKey = CampaignChapterId | 'epilogue' | 'iron_crown';
 
 const THEATER_IMAGE_URLS: Record<RealmArtKey, string> = {
   act1: './maps/theater-act1.jpg',
@@ -10,6 +10,7 @@ const THEATER_IMAGE_URLS: Record<RealmArtKey, string> = {
   act2_bulwark: './maps/theater-act2b.jpg',
   act3_bulwark: './maps/theater-act3b.jpg',
   epilogue: './maps/theater-act1.jpg',
+  iron_crown: './maps/theater-act3a.jpg',
 };
 
 interface RealmMapArtProps {

@@ -32,7 +32,12 @@ import {
   spawnHeroPowerShockwave,
   triggerScreenShake,
 } from '@/renderer/particles';
-import { CAMPAIGN_CHAPTERS, EPILOGUE_MISSIONS, getMissionById } from '@/data/campaign';
+import {
+  CAMPAIGN_CHAPTERS,
+  EPILOGUE_MISSIONS,
+  getMissionById,
+  IRON_CROWN_MISSIONS,
+} from '@/data/campaign';
 import type { RealmArtKey } from '@/ui/RealmMapArt';
 import {
   getBossClashBanter,
@@ -48,8 +53,13 @@ import { MAX_GATE_HP, TERRAIN_DEFS } from '@/data/terrain';
 import { UNIT_DEFS } from '@/data/units';
 import { executeAction } from '@/engine/actions';
 import {
+  applyDefenseBoon,
   createCitadelDefenseState,
+  rollDefenseBoonChoices,
   spawnNextDefenseWave,
+  type DefenseBoonDef,
+  type DefenseBoonId,
+  type DefenseFortressId,
   type MissionChallengeFlags,
 } from '@/engine/citadelDefense';
 import {
@@ -218,6 +228,9 @@ interface GameStore {
   toastMessage: string | null;
   activeChallengeFlags: MissionChallengeFlags | null;
   citadelDefenseWave: number | null;
+  citadelDefenseFortress: DefenseFortressId | null;
+  citadelDefenseNextWaveTurn: number | null;
+  pendingDefenseBoons: DefenseBoonDef[] | null;
   devMode: boolean;
 
   mapId: MapId;
@@ -238,7 +251,7 @@ interface GameStore {
   sfxOn: boolean;
   bgmOn: boolean;
   cutsceneMode: CutsceneMode;
-  enemyTurnSpeed: 1 | 2;
+  enemyTurnSpeed: 1 | 2 | 4;
   turnBanner: { id: number; text: string; realm: RealmId } | null;
   heroPowerCutIn: HeroPowerCutInData | null;
   cpuBusy: boolean;
@@ -275,7 +288,12 @@ interface GameStore {
     partnerHeroIds?: HeroId[],
     challengeFlags?: MissionChallengeFlags
   ) => void;
-  startCitadelDefense: (solariaHeroId: HeroId, cpuDifficulty: AiDifficulty) => void;
+  startCitadelDefense: (
+    solariaHeroId: HeroId,
+    cpuDifficulty: AiDifficulty,
+    fortressId?: DefenseFortressId
+  ) => void;
+  pickDefenseBoon: (boonId: DefenseBoonId) => void;
   startTutorial: (lessonId: string) => void;
   startPuzzle: (puzzleId: string) => void;
   startSpriteLab: () => void;
@@ -934,8 +952,20 @@ export const useGameStore = create<GameStore>((set, get) => {
         powerDelta += 1;
       }
     }
-    // Phase 8.6 — Citadel Defense endless wave progression: routing Ironhold spawns the next wave!
-    if (prevStore.citadelDefenseWave !== null && nextState.winner === 'solaria') {
+    // Phase 9.2 — Citadel Defense 2.0 endless wave progression:
+    // Triggers on EITHER routing Ironhold OR every 3rd Solaria turn (anti-stall timer)
+    const defenseTimerDue = Boolean(
+      prevStore.citadelDefenseWave !== null &&
+        prevStore.citadelDefenseNextWaveTurn !== null &&
+        action.type === 'END_TURN' &&
+        nextState.activeRealm === 'solaria' &&
+        !nextState.winner &&
+        nextState.turn >= prevStore.citadelDefenseNextWaveTurn
+    );
+    if (
+      prevStore.citadelDefenseWave !== null &&
+      (nextState.winner === 'solaria' || defenseTimerDue)
+    ) {
       const waveCleared = prevStore.citadelDefenseWave;
       const upcomingWave = waveCleared + 1;
       nextState.winner = null;
@@ -943,16 +973,23 @@ export const useGameStore = create<GameStore>((set, get) => {
       const spawned = spawnNextDefenseWave(nextState, upcomingWave);
       nextState = spawned.state;
       const pid = get().activeProfileId;
-      void recordDefenseWave(upcomingWave, pid).then((progress) =>
+      const fortId = prevStore.citadelDefenseFortress ?? 'oathkeepers_bastion';
+      void recordDefenseWave(upcomingWave, pid, fortId).then((progress) =>
         set({ campaignProgress: progress })
       );
+      const boons = rollDefenseBoonChoices(upcomingWave, nextState.seed + upcomingWave * 31);
       set({
         citadelDefenseWave: upcomingWave,
-        toastMessage: `⚔ Wave ${upcomingWave} incoming! (+${spawned.bonusGold}G)`,
+        citadelDefenseNextWaveTurn: nextState.turn + 3,
+        pendingDefenseBoons: boons,
+        toastMessage: spawned.bossHeroId
+          ? `👑 BOSS WAVE ${upcomingWave} — ${HERO_DEFS[spawned.bossHeroId].name} arrives! (+${spawned.bonusGold}G)`
+          : `⚔ Wave ${upcomingWave} incoming! (+${spawned.bonusGold}G)`,
       });
     } else if (prevStore.citadelDefenseWave !== null && nextState.winner === 'ironhold') {
       const pid = get().activeProfileId;
-      void recordDefenseWave(prevStore.citadelDefenseWave, pid).then((progress) =>
+      const fortId = prevStore.citadelDefenseFortress ?? 'oathkeepers_bastion';
+      void recordDefenseWave(prevStore.citadelDefenseWave, pid, fortId).then((progress) =>
         set({ campaignProgress: progress })
       );
     }
@@ -1326,6 +1363,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     toastMessage: null,
     activeChallengeFlags: null,
     citadelDefenseWave: null,
+    citadelDefenseFortress: null,
+    citadelDefenseNextWaveTurn: null,
+    pendingDefenseBoons: null,
     devMode: false,
 
     mapId: 'border_keep',
@@ -1348,9 +1388,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     cutsceneMode: 'player',
     enemyTurnSpeed: (() => {
       try {
-        if (typeof window !== 'undefined' && window.localStorage?.getItem('cc_enemy_speed_v1') === '2') {
-          return 2 as const;
-        }
+        const raw =
+          typeof window !== 'undefined' ? window.localStorage?.getItem('cc_enemy_speed_v1') : null;
+        if (raw === '4') return 4 as const;
+        if (raw === '2') return 2 as const;
       } catch {
         // ignore
       }
@@ -1613,8 +1654,12 @@ export const useGameStore = create<GameStore>((set, get) => {
       }));
     },
 
-    startCitadelDefense: (solariaHeroId, cpuDifficulty) => {
-      const nextGame = createCitadelDefenseState(Date.now() & 0x7fffffff, solariaHeroId);
+    startCitadelDefense: (solariaHeroId, cpuDifficulty, fortressId = 'oathkeepers_bastion') => {
+      const nextGame = createCitadelDefenseState(
+        Date.now() & 0x7fffffff,
+        solariaHeroId,
+        fortressId
+      );
       const hero = nextGame.units.find((u) => u.owner === 'solaria' && u.heroId !== undefined);
       set((s) => ({
         screen: 'battle',
@@ -1623,15 +1668,18 @@ export const useGameStore = create<GameStore>((set, get) => {
         activePuzzleId: null,
         activeChallengeFlags: null,
         citadelDefenseWave: 1,
+        citadelDefenseFortress: fortressId,
+        citadelDefenseNextWaveTurn: 4,
+        pendingDefenseBoons: null,
         spriteLabMode: false,
         tutorialStepIndex: 0,
         firedTriggerIds: [],
         missionStats: { enemiesDefeated: 0, alliesLost: 0 },
         dialogueQueue: [],
         lastGrade: null,
-        mapId: 'oathkeepers_bastion',
+        mapId: fortressId,
         solariaHeroId,
-        ironholdHeroId: 'garrick',
+        ironholdHeroId: nextGame.players.ironhold.heroId,
         cpuDifficulty,
         game: nextGame,
         selectedUnitId: null,
@@ -1646,6 +1694,17 @@ export const useGameStore = create<GameStore>((set, get) => {
         focusCoord: hero ? { x: hero.x, y: hero.y } : { x: 0, y: 0 },
         focusSeq: s.focusSeq + 1,
       }));
+    },
+
+    pickDefenseBoon: (boonId) => {
+      const st = get();
+      if (!st.pendingDefenseBoons) return;
+      const updated = applyDefenseBoon(st.game, boonId);
+      set({
+        game: updated,
+        pendingDefenseBoons: null,
+        toastMessage: `✨ Boon claimed!`,
+      });
     },
 
     enterRealmMap: () =>
@@ -1664,6 +1723,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         const chapters: Array<{ id: RealmArtKey; missions: MissionDef[] }> = [
           ...CAMPAIGN_CHAPTERS,
           { id: 'epilogue', missions: EPILOGUE_MISSIONS },
+          { id: 'iron_crown', missions: IRON_CROWN_MISSIONS },
         ];
         for (const ch of chapters) {
           const idx = ch.missions.findIndex((m) => m.id === activeMissionId);
@@ -1908,7 +1968,8 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     toggleEnemyTurnSpeed: () =>
       set((s) => {
-        const next: 1 | 2 = s.enemyTurnSpeed === 1 ? 2 : 1;
+        const next: 1 | 2 | 4 =
+          s.enemyTurnSpeed === 1 ? 2 : s.enemyTurnSpeed === 2 ? 4 : 1;
         try {
           if (typeof window !== 'undefined' && window.localStorage) {
             window.localStorage.setItem('cc_enemy_speed_v1', String(next));

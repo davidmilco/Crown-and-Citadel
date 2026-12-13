@@ -23,6 +23,7 @@ import {
   computeCombatPreview,
   computeGateDamage,
   displayedHp,
+  isPursuitActive,
   getAttackableEnemyGates,
   getAttackableEnemyUnits,
   getHealableAllies,
@@ -144,6 +145,7 @@ export function App() {
   const [warRoomOpen, setWarRoomOpen] = useState(false);
   const [puzzlesOpen, setPuzzlesOpen] = useState(false);
   const puzzleOriginRef = useRef<'title' | 'realm'>('title');
+  const battleOriginRef = useRef<'title' | 'realm'>('realm');
   const [puzzleHintOpen, setPuzzleHintOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const { lang, t } = useI18n();
@@ -180,6 +182,8 @@ export function App() {
     toastMessage,
     activeChallengeFlags,
     citadelDefenseWave,
+    citadelDefenseNextWaveTurn,
+    pendingDefenseBoons,
     devMode,
     mapId,
     solariaHeroId,
@@ -223,6 +227,7 @@ export function App() {
     equipRelic,
     startMission,
     startCitadelDefense,
+    pickDefenseBoon,
     startTutorial,
     startPuzzle,
     startSpriteLab,
@@ -611,11 +616,17 @@ export function App() {
               initialIronholdHero={ironholdHeroId}
               initialDifficulty={cpuDifficulty}
               bestDefenseWave={campaignProgress.bestDefenseWave}
-              onStartCitadelDefense={(heroId, diff) => {
+              bestDefenseWaves={campaignProgress.bestDefenseWaves}
+              onStartCitadelDefense={(heroId, diff, fortId) => {
+                battleOriginRef.current = 'title';
                 setWarRoomOpen(false);
-                startCitadelDefense(heroId, diff);
+                startCitadelDefense(heroId, diff, fortId);
               }}
-              onLaunch={startSkirmish}
+              onLaunch={(cfg) => {
+                battleOriginRef.current = 'title';
+                setWarRoomOpen(false);
+                startSkirmish(cfg);
+              }}
               onClose={() => setWarRoomOpen(false)}
             />
           )}
@@ -691,11 +702,17 @@ export function App() {
             initialIronholdHero={ironholdHeroId}
             initialDifficulty={cpuDifficulty}
             bestDefenseWave={campaignProgress.bestDefenseWave}
-            onStartCitadelDefense={(heroId, diff) => {
+            bestDefenseWaves={campaignProgress.bestDefenseWaves}
+            onStartCitadelDefense={(heroId, diff, fortId) => {
+              battleOriginRef.current = 'realm';
               setWarRoomOpen(false);
-              startCitadelDefense(heroId, diff);
+              startCitadelDefense(heroId, diff, fortId);
             }}
-            onLaunch={startSkirmish}
+            onLaunch={(cfg) => {
+              battleOriginRef.current = 'realm';
+              setWarRoomOpen(false);
+              startSkirmish(cfg);
+            }}
             onClose={() => setWarRoomOpen(false)}
           />
         )}
@@ -1193,7 +1210,11 @@ export function App() {
                 }
                 setPuzzlesOpen(true);
               } else if (game.winner) {
-                returnToRealmMap();
+                if (!activeMissionId && battleOriginRef.current === 'title') {
+                  returnToTitle();
+                } else {
+                  returnToRealmMap();
+                }
               } else {
                 setConfirmLeaveOpen(true);
               }
@@ -1225,10 +1246,21 @@ export function App() {
             return badge ? <span className="objective-hud-pill">{badge}</span> : null;
           })()}
           {citadelDefenseWave !== null && (
-            <span className="objective-hud-pill">🛡 Wave {citadelDefenseWave}</span>
+            <span className="objective-hud-pill">
+              🛡 Wave {citadelDefenseWave}
+              {citadelDefenseNextWaveTurn ? ` • T${citadelDefenseNextWaveTurn}` : ''}
+            </span>
           )}
           {activeChallengeFlags?.ironman && (
             <span className="objective-hud-pill">⚔ {t('challenge.ironman')}</span>
+          )}
+          {isPursuitActive(game, game.activeRealm) && (
+            <span
+              className="power-active-pill solaria"
+              title={t('battle.pursuitTip')}
+            >
+              ⚔ {t('battle.pursuit')}
+            </span>
           )}
           {activePlayer.heroPowerActive && (
             <span className={`power-active-pill ${game.activeRealm}`}>
@@ -1450,9 +1482,9 @@ export function App() {
             </span>
             <div className="camera-controls">
               <button
-                className={`btn-cam ${enemyTurnSpeed === 2 ? 'speed-fast' : ''}`}
+                className={`btn-cam ${enemyTurnSpeed > 1 ? 'speed-fast' : ''}`}
                 onClick={toggleEnemyTurnSpeed}
-                title="Toggle Enemy Turn Speed (1× Readable / 2× Fast)"
+                title="Toggle Enemy Turn Speed (1× Readable / 2× Fast / 4× Turbo)"
               >
                 ⏩{enemyTurnSpeed}×
               </button>
@@ -1912,7 +1944,11 @@ export function App() {
                       onClick={async () => {
                         await quicksaveBattle();
                         setConfirmLeaveOpen(false);
-                        returnToRealmMap();
+                        if (!activeMissionId && battleOriginRef.current === 'title') {
+                          returnToTitle();
+                        } else {
+                          returnToRealmMap();
+                        }
                       }}
                     >
                       💾 {t('common.saveAndLeave')}
@@ -1931,7 +1967,11 @@ export function App() {
                     className="btn danger"
                     onClick={() => {
                       setConfirmLeaveOpen(false);
-                      returnToRealmMap();
+                      if (!activeMissionId && battleOriginRef.current === 'title') {
+                        returnToTitle();
+                      } else {
+                        returnToRealmMap();
+                      }
                     }}
                   >
                     {t('common.leave')}
@@ -2106,7 +2146,13 @@ export function App() {
                     : 'Continue Campaign →'
                   : '← Realm Map'
               }
-              onReturnToMap={returnToRealmMap}
+              onReturnToMap={() => {
+                if (!activeMissionId && battleOriginRef.current === 'title') {
+                  returnToTitle();
+                } else {
+                  returnToRealmMap();
+                }
+              }}
               onReplay={resetBattle}
             />
           )}
@@ -2288,6 +2334,23 @@ export function App() {
                       {combatPreview.royalAegisActive && (
                         <span className="vet-pill">🛡 {t('forecast.royalAegis')}</span>
                       )}
+                      {(combatPreview.surroundShredStars ?? 0) > 0 && (
+                        <span className="crit-pill">
+                          ⚔ {t('forecast.surround', { stars: combatPreview.surroundShredStars ?? 0 })}
+                        </span>
+                      )}
+                      {combatPreview.guardExhaustionPct !== undefined &&
+                        combatPreview.guardExhaustionPct < 100 && (
+                          <span className="crit-pill">
+                            💥{' '}
+                            {combatPreview.guardExhaustionPct === 0
+                              ? t('forecast.guardBroken')
+                              : t('forecast.guardHalf')}
+                          </span>
+                        )}
+                      {combatPreview.brokenMoraleActive && (
+                        <span className="crit-pill">🔥 {t('forecast.brokenMorale')}</span>
+                      )}
                       {combatPreview.attackerVeteran && (
                         <span className="vet-pill">★ Vet</span>
                       )}
@@ -2454,6 +2517,36 @@ export function App() {
           </div>
         </aside>
       </main>
+
+      {/* Phase 9.2 — Citadel Defense 2.0 Between-Wave Tactical Boon Picker */}
+      {pendingDefenseBoons && (
+        <div className="modal-backdrop">
+          <div className="settings-modal" role="dialog" style={{ maxWidth: 520 }}>
+            <div className="settings-header">
+              <h2>✨ {t('defense.boonTitle', { wave: citadelDefenseWave ?? 2 })}</h2>
+            </div>
+            <div className="settings-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <p className="muted small">{t('defense.boonSubtitle')}</p>
+              {pendingDefenseBoons.map((boon) => (
+                <button
+                  key={boon.id}
+                  type="button"
+                  className="wr-card"
+                  style={{ textAlign: 'left', width: '100%' }}
+                  onClick={() => pickDefenseBoon(boon.id)}
+                >
+                  <div className="wr-card-top">
+                    <strong>
+                      {boon.icon} {boon.name}
+                    </strong>
+                  </div>
+                  <p className="muted small">{boon.description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

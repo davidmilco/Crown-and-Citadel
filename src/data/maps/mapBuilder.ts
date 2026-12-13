@@ -37,6 +37,8 @@ const FULL_LEGEND: Record<
   'E': { terrain: 'aerie', owner: 'ironhold' },
   'P': { terrain: 'harbor', owner: 'ironhold' },
   '2': { terrain: 'village', owner: 'ironhold' },
+  'X': { terrain: 'waygate' },
+  'c': { terrain: 'cursed_bog' },
 };
 
 export interface UnitPlacement {
@@ -94,6 +96,9 @@ export function buildGridMapState(
       }
       if (entry.terrain === 'gate') {
         tile.gateHp = MAX_GATE_HP;
+      }
+      if (entry.terrain === 'waygate') {
+        tile.waygatePairId = 'alpha';
       }
       return tile;
     })

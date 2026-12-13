@@ -114,6 +114,12 @@ export const EN_UI = {
   'forecast.range': 'Range {min}–{max} · Target HP {before}→{after}',
   'forecast.galeSwoop': 'Gale Swoop (+{dmg} behind, ½ counter!)',
   'forecast.royalAegis': 'Royal Aegis −20%',
+  'forecast.surround': 'Flanked −{stars}★',
+  'forecast.guardBroken': 'Guard Broken (0% Counter)',
+  'forecast.guardHalf': 'Guard Weakened (50% Counter)',
+  'forecast.brokenMorale': 'Broken Morale −25%',
+  'battle.pursuit': 'PURSUIT!',
+  'battle.pursuitTip': 'Enemy line broken! +2 Move, 2× Valor, and enemy −25% Defense.',
 
   // Victory / Defeat / Modals
   'victory.banner': 'Victory for Solaria!',
@@ -290,6 +296,7 @@ export const EN_UI = {
   'realm.act2Tab': 'Act II',
   'realm.act3Tab': 'Act III',
   'realm.epilogueTab': 'Epilogue',
+  'realm.ironCrownTab': 'Iron Crown',
   'battle.realmMap': 'Realm Map',
   'battle.nextUnit': 'Next',
   'battle.undoMove': 'Undo',
@@ -327,6 +334,7 @@ export const EN_UI = {
   'world.region.act2_vanguard': 'Shattered Archipelago',
   'world.region.act3_vanguard': 'Obsidian Frontier',
   'world.region.epilogue': 'After the Crown',
+  'world.region.iron_crown': 'The Iron Crown',
 
   // Sage Mode — Elder Aldric Royal Advisor (7.8.5)
   'sage.btnLabel': 'Ask Sage',
@@ -412,6 +420,11 @@ export const EN_UI = {
   'warRoom.bestWave': 'Best: Wave {wave}',
   'warRoom.citadelDefenseDesc':
     'Defend Oathkeeper’s Bastion against escalating Ironhold waves and chase a new Best Wave record!',
+  'warRoom.selectFortress': '1. Select Fortress (3)',
+  'warRoom.defenseRules':
+    'Survive endless waves (new wave every 3 turns or on full rout) • Boss Commanders arrive every 5th wave • Pick 1 of 3 Tactical Boons between waves.',
+  'warRoom.bossRotation': 'Incoming Boss Waves',
+  'warRoom.launchDefense': 'Launch Citadel Defense',
   'warRoom.playlists': 'Quick Playlists',
   'warRoom.playlistSiege': 'Siege Night',
   'warRoom.playlistIsland': 'Island Hop',
@@ -420,6 +433,8 @@ export const EN_UI = {
   'challenge.forcedFog': 'Forced Fog',
   'challenge.lowGold': 'Low Gold',
   'challenge.ironman': 'Ironman',
+  'defense.boonTitle': 'Wave {wave} — Choose a Tactical Boon',
+  'defense.boonSubtitle': 'Select one reinforcement or blessing before the next Ironhold assault:',
   'warRoom.selectBattlefield': '1. Select Battlefield ({count})',
   'warRoom.filterAll': 'All ({count})',
   'warRoom.filterLand': 'Land',

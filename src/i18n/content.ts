@@ -93,7 +93,7 @@ export const HERO_CONTENT_ES: Record<HeroId, HeroContentEntry> = {
   },
   garrick: {
     powerName: 'Fortaleza de Hierro',
-    powerDescription: 'Ejército +25% Atq/Def y +25% Def Baluarte de Hierro dentro del aura de Garrick durante el turno enemigo.',
+    powerDescription: 'Ejército +25% Atq (turno propio), +15% Def y +15% Def Baluarte de Hierro dentro del aura de Garrick.',
     role: 'Guardián de la Marca de Hierro',
     bio: 'Un honorable general veterano ligado por juramento a la Corona de Hierro. Aunque defiende con fiereza las fortalezas fronterizas, Garrick desprecia la crueldad de Malakor hacia los civiles.',
   },
@@ -144,7 +144,7 @@ export const HERO_CONTENT_PT: Record<HeroId, HeroContentEntry> = {
   },
   garrick: {
     powerName: 'Fortaleza de Ferro',
-    powerDescription: 'Exército +25% Atq/Def e +25% Def Baluarte de Ferro dentro da aura de Garrick durante o turno inimigo!',
+    powerDescription: 'Exército +25% Atq (turno próprio), +15% Def e +15% Def Baluarte de Ferro dentro da aura de Garrick!',
     role: 'Guardião da Marca de Ferro',
     bio: 'Um honrado general veterano preso por juramento à Coroa de Ferro. Embora defenda ferozmente as fortalezas fronteiriças, Garrick despreza a crueldade de Malakor contra civis.',
   },

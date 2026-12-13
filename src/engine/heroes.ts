@@ -200,7 +200,13 @@ export function getCombatModifiers(
   state: GameState,
   realm: RealmId,
   coord: Coord
-): { offense: number; defense: number; inAura: boolean; bondName?: string } {
+): {
+  offense: number;
+  defense: number;
+  inAura: boolean;
+  bondName?: string;
+  powerDefenseAdded: number;
+} {
   const player = state.players[realm];
   const leadDef = HERO_DEFS[player.heroId];
   const covering = getCoveringHeroes(state, realm, coord);
@@ -237,6 +243,7 @@ export function getCombatModifiers(
     }
   }
 
+  let powerDefenseAdded = 0;
   if (player.heroPowerActive) {
     // 2× Sister Resonance: if a Hero is fighting while another Sister is inside the aura, double the Hero Power buff!
     const unitHere = state.units.find(
@@ -245,11 +252,15 @@ export function getCombatModifiers(
     const isResonantSister =
       Boolean(unitHere?.heroId) && covering.length >= 2;
     const mult = isResonantSister ? 2 : 1;
-    offense += leadDef.powerOffenseBonus * mult;
-    defense += leadDef.powerDefenseBonus * mult;
-    if (inAura && leadDef.powerAuraDefenseBonus) {
-      defense += leadDef.powerAuraDefenseBonus;
+    // Hero Power Offense applies on the caster's own turn only (prevents oppressive boosted counterattacks!)
+    if (state.activeRealm === realm) {
+      offense += leadDef.powerOffenseBonus * mult;
     }
+    const pDef =
+      leadDef.powerDefenseBonus * mult +
+      (inAura && leadDef.powerAuraDefenseBonus ? leadDef.powerAuraDefenseBonus : 0);
+    defense += pDef;
+    powerDefenseAdded = pDef;
   }
 
   // Royal Armory Relic combat modifiers
@@ -286,7 +297,9 @@ export function getCombatModifiers(
     }
   }
 
-  return { offense, defense, inAura, bondName };
+  // Global Defense Soft-Cap (145% max before terrain) so stacked shields never freeze combat
+  defense = Math.min(145, defense);
+  return { offense, defense, inAura, bondName, powerDefenseAdded };
 }
 
 /**

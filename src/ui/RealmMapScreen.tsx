@@ -4,6 +4,7 @@ import {
   ALL_CAMPAIGN_MISSIONS,
   CAMPAIGN_CHAPTERS,
   EPILOGUE_MISSIONS,
+  IRON_CROWN_MISSIONS,
   TOTAL_STORY_MISSIONS,
 } from '@/data/campaign';
 import {
@@ -121,6 +122,12 @@ const WORLD_REGION_POS: Record<
     x: 52,
     y: 34,
     regionTitle: 'After the Crown',
+    lockHint: 'Clear Act III Finale',
+  },
+  iron_crown: {
+    x: 84,
+    y: 56,
+    regionTitle: 'The Iron Crown',
     lockHint: 'Clear Act III Finale',
   },
 };
@@ -367,6 +374,13 @@ export function RealmMapScreen({
       branch: 'shared',
       missions: EPILOGUE_MISSIONS,
     },
+    {
+      id: 'iron_crown',
+      label: 'The Iron Crown — Villain Mini-Campaign',
+      shortLabel: 'Iron Crown',
+      branch: 'shared',
+      missions: IRON_CROWN_MISSIONS,
+    },
   ];
 
   function isChapterUnlocked(id: RealmArtKey): boolean {
@@ -376,7 +390,7 @@ export function RealmMapScreen({
     if (id === 'act3_vanguard') return act2ACleared && progress.chosenBranch === 'vanguard';
     if (id === 'act2_bulwark') return act1Cleared && progress.chosenBranch === 'bulwark';
     if (id === 'act3_bulwark') return act2BCleared && progress.chosenBranch === 'bulwark';
-    if (id === 'epilogue') return finaleCleared;
+    if (id === 'epilogue' || id === 'iron_crown') return finaleCleared;
     return false;
   }
 
@@ -760,9 +774,11 @@ export function RealmMapScreen({
                     if (!val) return;
                     setDevMenuOpen(false);
                     if (val.startsWith('mission:')) {
-                      const m = [...ALL_CAMPAIGN_MISSIONS, ...EPILOGUE_MISSIONS].find(
-                        (x) => x.id === val.slice(8)
-                      );
+                      const m = [
+                        ...ALL_CAMPAIGN_MISSIONS,
+                        ...EPILOGUE_MISSIONS,
+                        ...IRON_CROWN_MISSIONS,
+                      ].find((x) => x.id === val.slice(8));
                       if (m) onStartMission(m, undefined, effectiveDifficulty);
                     } else if (val.startsWith('map:')) {
                       onQuickLaunchMap(val.slice(4) as MapId);
@@ -849,7 +865,9 @@ export function RealmMapScreen({
                         ? `${t('realm.act2Tab')} • ${t('realm.bulwark')}`
                         : ch.id === 'act3_bulwark'
                           ? `${t('realm.act3Tab')} • ${t('realm.bulwark')}`
-                          : t('realm.epilogueTab');
+                          : ch.id === 'iron_crown'
+                            ? t('realm.ironCrownTab')
+                            : t('realm.epilogueTab');
               const localizedRegionName = t(`world.region.${ch.id}` as const);
 
               return (
@@ -909,7 +927,9 @@ export function RealmMapScreen({
                         ? `${t('realm.act2Tab')} • ${t('realm.bulwark')}`
                         : ch.id === 'act3_bulwark'
                           ? `${t('realm.act3Tab')} • ${t('realm.bulwark')}`
-                          : t('realm.epilogueTab');
+                          : ch.id === 'iron_crown'
+                            ? t('realm.ironCrownTab')
+                            : t('realm.epilogueTab');
               return (
                 <button
                   key={ch.id}

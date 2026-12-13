@@ -116,6 +116,12 @@ export const ES_UI: Record<UiKey, string> = {
   'forecast.range': 'Rango {min}–{max} · PV Objetivo {before}→{after}',
   'forecast.galeSwoop': 'Picada Vendaval (+{dmg} atrás, ½ contra!)',
   'forecast.royalAegis': 'Égida Real −20%',
+  'forecast.surround': 'Rodeado −{stars}★',
+  'forecast.guardBroken': 'Guardia Rota (0% Contra)',
+  'forecast.guardHalf': 'Guardia Debilitada (50% Contra)',
+  'forecast.brokenMorale': 'Moral Rota −25%',
+  'battle.pursuit': '¡PERSECUCIÓN!',
+  'battle.pursuitTip': '¡Línea enemiga rota! +2 Mov, 2× Valor y −25% Defensa enemiga.',
 
   // Victory / Defeat / Modals
   'victory.banner': '¡Victoria para Solaria!',
@@ -292,6 +298,7 @@ export const ES_UI: Record<UiKey, string> = {
   'realm.act2Tab': 'Acto II',
   'realm.act3Tab': 'Acto III',
   'realm.epilogueTab': 'Epílogo',
+  'realm.ironCrownTab': 'Corona de Hierro',
   'battle.realmMap': 'Mapa del Reino',
   'battle.nextUnit': 'Sig.',
   'battle.undoMove': 'Deshacer',
@@ -329,6 +336,7 @@ export const ES_UI: Record<UiKey, string> = {
   'world.region.act2_vanguard': 'Archipiélago Quebrado',
   'world.region.act3_vanguard': 'Frontera Obsidiana',
   'world.region.epilogue': 'Tras la Corona',
+  'world.region.iron_crown': 'La Corona de Hierro',
 
   // Sage Mode — Elder Aldric Royal Advisor (7.8.5)
   'sage.btnLabel': 'Sabio',
@@ -414,6 +422,11 @@ export const ES_UI: Record<UiKey, string> = {
   'warRoom.bestWave': 'Récord: Oleada {wave}',
   'warRoom.citadelDefenseDesc':
     '¡Defiende el Bastión del Juramento contra oleadas crecientes de Ironhold y supera tu récord!',
+  'warRoom.selectFortress': '1. Elegir Fortaleza (3)',
+  'warRoom.defenseRules':
+    'Sobrevive a oleadas infinitas (nueva oleada cada 3 turnos o al derrotar la actual) • Jefes cada 5 oleadas • Elige 1 de 3 Bendiciones Tácticas entre oleadas.',
+  'warRoom.bossRotation': 'Oleadas de Jefes',
+  'warRoom.launchDefense': 'Iniciar Defensa de la Ciudadela',
   'warRoom.playlists': 'Listas Rápidas',
   'warRoom.playlistSiege': 'Noche de Asedio',
   'warRoom.playlistIsland': 'Salto de Islas',
@@ -422,6 +435,8 @@ export const ES_UI: Record<UiKey, string> = {
   'challenge.forcedFog': 'Niebla Forzada',
   'challenge.lowGold': 'Oro Reducido',
   'challenge.ironman': 'Hombre de Hierro',
+  'defense.boonTitle': 'Oleada {wave} — Elige una Bendición Táctica',
+  'defense.boonSubtitle': 'Selecciona un refuerzo o bendición antes del siguiente asalto de Ironhold:',
   'warRoom.selectBattlefield': '1. Elegir Campo de Batalla ({count})',
   'warRoom.filterAll': 'Todos ({count})',
   'warRoom.filterLand': 'Tierra',

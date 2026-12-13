@@ -116,6 +116,12 @@ export const PT_UI: Record<UiKey, string> = {
   'forecast.range': 'Dano {min}–{max} · PV Alvo {before}→{after}',
   'forecast.galeSwoop': 'Rasante Vendaval (+{dmg} atrás, ½ contra!)',
   'forecast.royalAegis': 'Égide Real −20%',
+  'forecast.surround': 'Cercado −{stars}★',
+  'forecast.guardBroken': 'Guarda Quebrada (0% Contra)',
+  'forecast.guardHalf': 'Guarda Enfraquecida (50% Contra)',
+  'forecast.brokenMorale': 'Moral Quebrada −25%',
+  'battle.pursuit': 'PERSEGUIÇÃO!',
+  'battle.pursuitTip': 'Linha inimiga rompida! +2 Mov, 2× Valor e −25% Defesa inimiga.',
 
   // Victory / Defeat / Modals
   'victory.banner': 'Vitória de Solaria!',
@@ -292,6 +298,7 @@ export const PT_UI: Record<UiKey, string> = {
   'realm.act2Tab': 'Ato II',
   'realm.act3Tab': 'Ato III',
   'realm.epilogueTab': 'Epílogo',
+  'realm.ironCrownTab': 'Coroa de Ferro',
   'battle.realmMap': 'Mapa do Reino',
   'battle.nextUnit': 'Próx.',
   'battle.undoMove': 'Desfazer',
@@ -329,6 +336,7 @@ export const PT_UI: Record<UiKey, string> = {
   'world.region.act2_vanguard': 'Arquipélago Partido',
   'world.region.act3_vanguard': 'Fronteira Obsidiana',
   'world.region.epilogue': 'Após a Coroa',
+  'world.region.iron_crown': 'A Coroa de Ferro',
 
   // Sage Mode — Elder Aldric Royal Advisor (7.8.5)
   'sage.btnLabel': 'Sábio',
@@ -414,6 +422,11 @@ export const PT_UI: Record<UiKey, string> = {
   'warRoom.bestWave': 'Recorde: Onda {wave}',
   'warRoom.citadelDefenseDesc':
     'Defenda o Bastião do Juramento contra ondas crescentes de Ironhold e bata seu recorde!',
+  'warRoom.selectFortress': '1. Escolher Fortaleza (3)',
+  'warRoom.defenseRules':
+    'Sobreviva a ondas infinitas (nova onda a cada 3 turnos ou ao eliminar a atual) • Chefes a cada 5 ondas • Escolha 1 de 3 Bênçãos Táticas entre ondas.',
+  'warRoom.bossRotation': 'Ondas de Chefes',
+  'warRoom.launchDefense': 'Iniciar Defesa da Cidadela',
   'warRoom.playlists': 'Playlists Rápidas',
   'warRoom.playlistSiege': 'Noite de Cerco',
   'warRoom.playlistIsland': 'Salto entre Ilhas',
@@ -422,6 +435,8 @@ export const PT_UI: Record<UiKey, string> = {
   'challenge.forcedFog': 'Névoa Forçada',
   'challenge.lowGold': 'Ouro Reduzido',
   'challenge.ironman': 'Modo Ferro',
+  'defense.boonTitle': 'Onda {wave} — Escolha uma Bênção Tática',
+  'defense.boonSubtitle': 'Selecione um reforço ou bênção antes do próximo ataque de Ironhold:',
   'warRoom.selectBattlefield': '1. Escolher Campo de Batalha ({count})',
   'warRoom.filterAll': 'Todos ({count})',
   'warRoom.filterLand': 'Terra',

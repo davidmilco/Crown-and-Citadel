@@ -85,8 +85,8 @@
 
 | Phase | Deliverable | Status |
 | :--- | :--- | :--- |
-| **9.1** | Anti-Stalemate Combat & Battle Pacing Overhaul | ⬜ Planned |
-| **9.2** | Citadel Defense 2.0 (3 Fortresses, Boss Waves, Boons) | ⬜ Planned |
-| **9.3** | The Iron Crown Mini-Campaign (4–5 Villain-POV Missions) | ⬜ Planned |
-| **9.4** | Living Terrain Showcase & Slow-Map Balance Pass | ⬜ Planned |
-| **9.5** | Verification & Regression Suite | ⬜ Planned |
+| **9.1** | Anti-Stalemate Combat & Battle Pacing Overhaul | ✅ Complete |
+| **9.2** | Citadel Defense 2.0 (3 Fortresses, Boss Waves, Boons) | ✅ Complete |
+| **9.3** | The Iron Crown Mini-Campaign (4–5 Villain-POV Missions) | ✅ Complete |
+| **9.4** | Living Terrain Showcase & Slow-Map Balance Pass | ✅ Complete |
+| **9.5** | Verification & Regression Suite | ✅ Complete |

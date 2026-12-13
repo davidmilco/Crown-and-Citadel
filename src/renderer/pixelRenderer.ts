@@ -903,13 +903,57 @@ export function renderBattleCanvas(
   }
   updateAndRenderParticles(ctx, dtSec);
 
-  // 7. Hover Cursor
+  // 7. Hover Cursor + Phase 9.1 Waygate Pair Link & Cursed Bog Hazard Preview
   if (hoveredTile) {
     const px = hoveredTile.x * TILE_SIZE;
     const py = hoveredTile.y * TILE_SIZE;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
     ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+    const hTile = game.tiles[hoveredTile.y]?.[hoveredTile.x];
+    if (hTile?.terrain === 'waygate' && hTile.waygatePairId) {
+      for (let wy = 0; wy < game.height; wy++) {
+        for (let wx = 0; wx < game.width; wx++) {
+          if (wx === hTile.x && wy === hTile.y) continue;
+          const partner = game.tiles[wy][wx];
+          if (partner.terrain === 'waygate' && partner.waygatePairId === hTile.waygatePairId) {
+            ctx.save();
+            ctx.strokeStyle = hTile.waygatePairId === 'beta' ? '#e879f9' : '#22d3ee';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([7, 5]);
+            ctx.lineDashOffset = -(timeMs / 40);
+            ctx.beginPath();
+            ctx.moveTo(px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+            ctx.lineTo(wx * TILE_SIZE + TILE_SIZE / 2, wy * TILE_SIZE + TILE_SIZE / 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    if (
+      hTile?.terrain === 'cursed_bog' &&
+      selectedUnit &&
+      reachable?.costByKey.has(`${hTile.x},${hTile.y}`) &&
+      !pendingMoveTo
+    ) {
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px + TILE_SIZE - 10, py + 10, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('☠', px + TILE_SIZE - 10, py + 10.5);
+      ctx.restore();
+    }
   }
 
   // 7b. Guided Tutorial Pulsing Golden Target Ring + Bouncing Arrow

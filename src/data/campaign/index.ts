@@ -1,6 +1,7 @@
 import { ACT1_STARTER_MISSIONS } from '@/data/campaign/act1Starter';
 import { BULWARK_MISSIONS } from '@/data/campaign/bulwarkCampaign';
 import { EPILOGUE_MISSIONS } from '@/data/campaign/epilogue';
+import { IRON_CROWN_MISSIONS } from '@/data/campaign/ironCrown';
 import { VANGUARD_MISSIONS } from '@/data/campaign/vanguardCampaign';
 import type { MissionDef } from '@/engine/campaign';
 
@@ -66,11 +67,12 @@ export const ALL_CAMPAIGN_MISSIONS: MissionDef[] = [
 export const TOTAL_STORY_MISSIONS =
   ALL_CAMPAIGN_MISSIONS.length + EPILOGUE_MISSIONS.length;
 
-export { EPILOGUE_MISSIONS };
+export { EPILOGUE_MISSIONS, IRON_CROWN_MISSIONS };
 
 export function getMissionById(id: string): MissionDef | undefined {
   return (
     ALL_CAMPAIGN_MISSIONS.find((m) => m.id === id) ??
-    EPILOGUE_MISSIONS.find((m) => m.id === id)
+    EPILOGUE_MISSIONS.find((m) => m.id === id) ??
+    IRON_CROWN_MISSIONS.find((m) => m.id === id)
   );
 }

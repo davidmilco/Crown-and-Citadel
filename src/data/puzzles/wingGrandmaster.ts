@@ -22,7 +22,7 @@ export const WING_GRANDMASTER_PUZZLES: PuzzleTrial[] = [
     grid: [
       '..........',
       '..........',
-      '.C......E.',
+      '.C....R.E.',
       '..........',
       '..........',
     ],
@@ -30,7 +30,7 @@ export const WING_GRANDMASTER_PUZZLES: PuzzleTrial[] = [
       { id: 's_gryph1', type: 'gryphon_riders', owner: 'solaria', x: 2, y: 1, hp: 100, acted: false },
       { id: 's_gryph2', type: 'gryphon_riders', owner: 'solaria', x: 2, y: 2, hp: 100, acted: false },
       { id: 's_knt', type: 'knights', owner: 'solaria', x: 1, y: 3, hp: 100, acted: false },
-      { id: 'e_boss', type: 'hero_stormmage', owner: 'ironhold', heroId: 'vespera', x: 6, y: 2, hp: 80, acted: false },
+      { id: 'e_boss', type: 'hero_stormmage', owner: 'ironhold', heroId: 'vespera', x: 6, y: 2, hp: 86, acted: false },
       { id: 'e_bodyguard', type: 'swordsmen', owner: 'ironhold', x: 6, y: 3, hp: 50, acted: false },
       { id: 'e_guard', type: 'war_golem', owner: 'ironhold', x: 8, y: 4, hp: 100, acted: false },
     ],

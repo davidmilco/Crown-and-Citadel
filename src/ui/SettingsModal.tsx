@@ -19,7 +19,7 @@ export interface SettingsModalProps {
   onCycleCutsceneMode?: () => void;
   showAuras?: boolean;
   onToggleAuras?: () => void;
-  enemyTurnSpeed?: 1 | 2;
+  enemyTurnSpeed?: 1 | 2 | 4;
   onToggleEnemyTurnSpeed?: () => void;
   /** Optional enemy turn replay (battle) */
   canReplayEnemy?: boolean;

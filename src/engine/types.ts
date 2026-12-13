@@ -104,6 +104,8 @@ export interface Unit {
   tandemPartnerUnitType?: UnitTypeId;
   /** Units currently carried inside a transport (War Wagon, Pegasus Skiff, Longship) */
   cargo?: Unit[];
+  /** Phase 9.1 — Melee defenses taken this turn (Guard Exhaustion: 100% -> 50% -> 0% counter) */
+  defendedCountThisTurn?: number;
 }
 
 export type SisterMasteryId =
@@ -295,4 +297,10 @@ export interface CombatPreview {
   galeSwoopActive?: boolean;
   galeSwoopSecondaryDamage?: number;
   royalAegisActive?: boolean;
+  /** Phase 9.1 — Terrain defense stars stripped by flanking/surrounding allies */
+  surroundShredStars?: number;
+  /** Phase 9.1 — Defender's counterattack strength % after Guard Exhaustion (100 | 50 | 0) */
+  guardExhaustionPct?: number;
+  /** Phase 9.1 — True when defender is suffering Broken Morale (-25% Def) under Pursuit */
+  brokenMoraleActive?: boolean;
 }

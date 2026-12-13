@@ -223,6 +223,26 @@ export const CAMPAIGN_MISSIONS_PT: Record<string, MissionTranslation> = {
     subtitle: 'O Grande Torneio de Solaria',
     objectiveSummary: 'Lidere todas as quatro Irmãs juntas para vencer o Grande Torneio da Paz!',
   },
+  ic1_garricks_march: {
+    title: 'Coroa de Ferro I: Marcha de Garrick',
+    subtitle: 'Vanguarda de Ironhold • Guardião Garrick',
+    objectiveSummary: 'Lidere a muralha de escudos de Garrick pelas pontes e tome o Forte da Fronteira.',
+  },
+  ic2_vesperas_armada: {
+    title: 'Coroa de Ferro II: Armada de Vespera',
+    subtitle: 'Frota Tempestade • Almirante Vespera',
+    objectiveSummary: 'Comande a frota e os Dragões do Vento de Vespera para dominar o Estreito do Horizonte.',
+  },
+  ic3_kaels_gambit: {
+    title: 'Coroa de Ferro III: Gambito de Kael',
+    subtitle: 'Forja Arcana • Grão-Artífice Kael',
+    objectiveSummary: 'Domine os Portais Arcanos e Golens de Guerra para flanquear a Princesa Mona.',
+  },
+  ic4_malakors_decree: {
+    title: 'Coroa de Ferro IV: Decreto de Malakor',
+    subtitle: 'Trono de Obsidiana • Alto Regente Malakor',
+    objectiveSummary: 'Libere o Domínio de Obsidiana de Malakor e quebre a vanguarda final de Solaria.',
+  },
 };
 
 export const PUZZLES_PT: Record<string, PuzzleTranslation> = {

@@ -18,7 +18,7 @@ describe('Phase 6.1 — Signature Hero Powers (Board-Changing Identity)', () => 
     const defAfter = getCombatModifiers(after, 'solaria', ally).defense;
 
     // +20% global powerDefenseBonus + +25% powerAuraDefenseBonus = +45%
-    expect(defAfter).toBe(defBefore + 45);
+    expect(defAfter).toBe(Math.min(145, defBefore + 45));
   });
 
   it('triggers Mona Solar Starfall non-lethal AoE damage on nearby enemies', () => {

@@ -8,7 +8,7 @@ import {
   manhattan,
 } from '@/engine/heroes';
 import { isUnitVisibleToRealm } from '@/engine/visibility';
-import type { CombatPreview, Coord, GameState, Unit } from '@/engine/types';
+import type { CombatPreview, Coord, GameState, RealmId, Unit } from '@/engine/types';
 
 export function displayedHp(hp: number): number {
   if (hp <= 0) return 0;
@@ -137,6 +137,73 @@ export function computeGateDamage(
 
 export const VETERAN_STAT_BONUS = 10;
 
+/**
+ * Phase 9.1 — Guard Exhaustion:
+ * A unit counters at 100% on its 1st melee defense in a turn, 50% on its 2nd,
+ * and 0% (Guard Broken!) on its 3rd+ defense in the same turn.
+ */
+export function getGuardCounterMultiplier(defender: Unit): number {
+  const count = defender.defendedCountThisTurn ?? 0;
+  if (count <= 0) return 1;
+  if (count === 1) return 0.5;
+  return 0;
+}
+
+/**
+ * Phase 9.1 — Surround / Flanking Defense Shred:
+ * When 2+ units opposing `defender` are orthogonally adjacent to `defender`
+ * (counting `attacker` at `attackerFrom`), each extra surrounder strips -1
+ * Terrain Defense Star (capped at the tile's base stars).
+ */
+export function getSurroundShredStars(
+  state: GameState,
+  defender: Unit,
+  attackerId: string,
+  attackerFrom: Coord
+): number {
+  const baseStars = TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
+  if (baseStars <= 0) return 0;
+  let adjacentEnemies = manhattan(attackerFrom, defender) === 1 ? 1 : 0;
+  for (const u of state.units) {
+    if (u.id === attackerId || u.owner === defender.owner) continue;
+    if (manhattan(u, defender) === 1) {
+      adjacentEnemies += 1;
+    }
+  }
+  return Math.min(baseStars, Math.max(0, adjacentEnemies - 1));
+}
+
+/**
+ * Phase 9.1 — Pursuit / Rout Surge:
+ * Active from Turn 3+ on full battles (maps with production buildings) when the
+ * opposing realm has lost ALL production buildings (Barracks/Aerie/Harbor) and
+ * is down to <= 3 units (or <= 2 units with no living Hero).
+ * Grants the winning realm +2 Move & 2x Valor, and inflicts -25% Def (Broken Morale)
+ * on cornered stragglers so mop-up turns become a fast, heroic victory lap.
+ */
+export function isPursuitActive(state: GameState, attackingRealm: RealmId): boolean {
+  if (state.turn < 3 || state.winner) return false;
+  const enemyRealm: RealmId = attackingRealm === 'solaria' ? 'ironhold' : 'solaria';
+
+  let attackerHasProduction = false;
+  let enemyProductionCount = 0;
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      const t = state.tiles[y][x];
+      if (!TERRAIN_DEFS[t.terrain].recruitsDomain) continue;
+      if (t.owner === attackingRealm) attackerHasProduction = true;
+      else if (t.owner === enemyRealm) enemyProductionCount += 1;
+    }
+  }
+  if (!attackerHasProduction || enemyProductionCount > 0) return false;
+
+  const enemyUnits = state.units.filter((u) => u.owner === enemyRealm);
+  if (enemyUnits.length === 0) return false;
+  if (enemyUnits.length <= 3) return true;
+  const enemyHasHero = enemyUnits.some((u) => u.heroId !== undefined);
+  return !enemyHasHero && enemyUnits.length <= 2;
+}
+
 export interface PositionalCrit {
   label: string;
   bonus: number;
@@ -218,8 +285,19 @@ export function computeCombatPreview(
   const effectiveAtkOff = atkMods.offense + atkVet + (crit?.bonus ?? 0);
   const effectiveAtkDef = atkMods.defense + atkVet;
   const effectiveDefOff = defMods.offense + defVet;
-  const effectiveDefDef = defMods.defense + defVet;
-  const defTerrainStars = TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
+  const brokenMoraleActive = isPursuitActive(state, attacker.owner);
+  const isArmorPiercing =
+    attacker.type === 'battle_mage' ||
+    attacker.type === 'ballista' ||
+    attacker.type === 'trebuchet';
+  const piercedPowerDef = isArmorPiercing ? Math.floor(defMods.powerDefenseAdded * 0.5) : 0;
+  const effectiveDefDef = Math.max(
+    40,
+    defMods.defense + defVet - piercedPowerDef - (brokenMoraleActive ? 25 : 0)
+  );
+  const baseDefStars = TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
+  const surroundShredStars = getSurroundShredStars(state, defender, attacker.id, attackerFrom);
+  const defTerrainStars = Math.max(0, baseDefStars - surroundShredStars);
 
   const effectiveAtkHp = attacker.tandemPartnerHeroId
     ? Math.min(100, Math.ceil(attacker.hp / 2))
@@ -299,8 +377,14 @@ export function computeCombatPreview(
   const defenderIsDirect = defDef.minRange === 1 && defDef.maxRange === 1;
   const defenderCanHitAttacker = BASE_DAMAGE[defender.type][attacker.type] > 0;
   const expectedSurvivingHp = defender.hp - expectedDmg;
+  const guardMult = getGuardCounterMultiplier(defender);
+  const guardExhaustionPct = Math.round(guardMult * 100);
   const canCounter =
-    isDirectAttack && defenderIsDirect && defenderCanHitAttacker && expectedSurvivingHp > 0;
+    isDirectAttack &&
+    defenderIsDirect &&
+    defenderCanHitAttacker &&
+    expectedSurvivingHp > 0 &&
+    guardMult > 0;
 
   let counterMin = 0;
   let counterMax = 0;
@@ -346,6 +430,9 @@ export function computeCombatPreview(
       if (galeSwoopActive) {
         total = Math.floor(total * 0.5);
       }
+      if (guardMult < 1) {
+        total = Math.floor(total * guardMult);
+      }
       return total;
     };
 
@@ -371,5 +458,8 @@ export function computeCombatPreview(
     galeSwoopActive,
     galeSwoopSecondaryDamage,
     royalAegisActive: defHasRoyalAegis,
+    surroundShredStars,
+    guardExhaustionPct,
+    brokenMoraleActive,
   };
 }

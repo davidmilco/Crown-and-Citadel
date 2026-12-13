@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AI_DIFFICULTY_LIST, type AiDifficulty } from '@/ai/profiles';
 import { HERO_DEFS, IRONHOLD_HEROES, SOLARIA_HEROES } from '@/data/heroes';
 import { MAP_LIST, MAP_REGISTRY, type MapId } from '@/data/maps';
+import { DEFENSE_FORTRESSES, type DefenseFortressId } from '@/engine/citadelDefense';
 import type {
   HeroId,
   MatchModifiers,
@@ -27,7 +28,12 @@ interface WarRoomModalProps {
   initialIronholdHero: HeroId;
   initialDifficulty: AiDifficulty;
   bestDefenseWave?: number;
-  onStartCitadelDefense?: (heroId: HeroId, difficulty: AiDifficulty) => void;
+  bestDefenseWaves?: Record<string, number>;
+  onStartCitadelDefense?: (
+    heroId: HeroId,
+    difficulty: AiDifficulty,
+    fortressId?: DefenseFortressId
+  ) => void;
   onLaunch: (config: {
     mapId: MapId;
     solariaHeroId: HeroId;
@@ -51,6 +57,7 @@ export function WarRoomModal({
   initialIronholdHero,
   initialDifficulty,
   bestDefenseWave = 0,
+  bestDefenseWaves,
   onStartCitadelDefense,
   onLaunch,
   onClose,
@@ -61,10 +68,14 @@ export function WarRoomModal({
   const [solHero, setSolHero] = useState<HeroId>(initialSolariaHero);
   const [irnHero, setIrnHero] = useState<HeroId>(initialIronholdHero);
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
-  const [isHotseat, setIsHotseat] = useState(false);
+  const [matchMode, setMatchMode] = useState<'1p' | '2p' | 'defense'>('1p');
+  const [fortressId, setFortressId] = useState<DefenseFortressId>('oathkeepers_bastion');
   const [startingGold, setStartingGold] = useState<StartingGoldPreset>('standard');
   const [weather, setWeather] = useState<WeatherType>('clear');
   const [fogOfWar, setFogOfWar] = useState(false);
+
+  const isHotseat = matchMode === '2p';
+  const isDefense = matchMode === 'defense';
 
   const p2Heroes: HeroId[] = isHotseat
     ? [...SOLARIA_HEROES, ...IRONHOLD_HEROES]
@@ -104,9 +115,9 @@ export function WarRoomModal({
           <h3>{t('warRoom.matchMode')}</h3>
           <div className="wr-grid modes">
             <button
-              className={`wr-card ${!isHotseat ? 'selected' : ''}`}
+              className={`wr-card ${matchMode === '1p' ? 'selected' : ''}`}
               onClick={() => {
-                setIsHotseat(false);
+                setMatchMode('1p');
                 if (!IRONHOLD_HEROES.includes(irnHero)) {
                   setIrnHero('garrick');
                 }
@@ -119,8 +130,8 @@ export function WarRoomModal({
               <p className="muted small">{t('warRoom.mode1pDesc')}</p>
             </button>
             <button
-              className={`wr-card ${isHotseat ? 'selected' : ''}`}
-              onClick={() => setIsHotseat(true)}
+              className={`wr-card ${matchMode === '2p' ? 'selected' : ''}`}
+              onClick={() => setMatchMode('2p')}
             >
               <div className="wr-card-top">
                 <strong>👥 {t('warRoom.mode2p')}</strong>
@@ -130,8 +141,8 @@ export function WarRoomModal({
             </button>
             {onStartCitadelDefense && (
               <button
-                className="wr-card"
-                onClick={() => onStartCitadelDefense(solHero, difficulty)}
+                className={`wr-card ${matchMode === 'defense' ? 'selected' : ''}`}
+                onClick={() => setMatchMode('defense')}
               >
                 <div className="wr-card-top">
                   <strong>🛡 {t('warRoom.citadelDefense')}</strong>
@@ -147,63 +158,109 @@ export function WarRoomModal({
           </div>
         </div>
 
-        {/* Phase 8.6 — One-Click Thematic Playlists */}
-        <div className="wr-section">
-          <div className="wr-section-head">
-            <h3>🎯 {t('warRoom.playlists')}</h3>
-            <div className="wr-filter-pills">
-              <button
-                className="wr-filter-pill"
-                onClick={() => {
-                  setIsHotseat(false);
-                  setMapFilter('all');
-                  setMapId('oathkeepers_bastion');
-                  setSolHero('wren');
-                  setIrnHero('garrick');
-                  setDifficulty('tactician');
-                  setWeather('rain');
-                  setStartingGold('standard');
-                  setFogOfWar(false);
-                }}
-              >
-                🏰 {t('warRoom.playlistSiege')}
-              </button>
-              <button
-                className="wr-filter-pill"
-                onClick={() => {
-                  setIsHotseat(false);
-                  setMapFilter('all');
-                  setMapId('horizon_straits');
-                  setSolHero('percy');
-                  setIrnHero('vespera');
-                  setDifficulty('tactician');
-                  setWeather('clear');
-                  setStartingGold('rich');
-                  setFogOfWar(true);
-                }}
-              >
-                🏝 {t('warRoom.playlistIsland')}
-              </button>
-              <button
-                className="wr-filter-pill"
-                onClick={() => {
-                  setIsHotseat(false);
-                  setMapFilter('all');
-                  setMapId('fall_of_armada');
-                  setSolHero('tilly');
-                  setIrnHero('vespera');
-                  setDifficulty('grandmaster');
-                  setWeather('rain');
-                  setStartingGold('rich');
-                  setFogOfWar(false);
-                }}
-              >
-                ⚓ {t('warRoom.playlistNaval')}
-              </button>
+        {/* Phase 8.6 — One-Click Thematic Playlists (Skirmish modes) */}
+        {!isDefense && (
+          <div className="wr-section">
+            <div className="wr-section-head">
+              <h3>🎯 {t('warRoom.playlists')}</h3>
+              <div className="wr-filter-pills">
+                <button
+                  className="wr-filter-pill"
+                  onClick={() => {
+                    setMatchMode('1p');
+                    setMapFilter('all');
+                    setMapId('oathkeepers_bastion');
+                    setSolHero('wren');
+                    setIrnHero('garrick');
+                    setDifficulty('tactician');
+                    setWeather('rain');
+                    setStartingGold('standard');
+                    setFogOfWar(false);
+                  }}
+                >
+                  🏰 {t('warRoom.playlistSiege')}
+                </button>
+                <button
+                  className="wr-filter-pill"
+                  onClick={() => {
+                    setMatchMode('1p');
+                    setMapFilter('all');
+                    setMapId('horizon_straits');
+                    setSolHero('percy');
+                    setIrnHero('vespera');
+                    setDifficulty('tactician');
+                    setWeather('clear');
+                    setStartingGold('rich');
+                    setFogOfWar(true);
+                  }}
+                >
+                  🏝 {t('warRoom.playlistIsland')}
+                </button>
+                <button
+                  className="wr-filter-pill"
+                  onClick={() => {
+                    setMatchMode('1p');
+                    setMapFilter('all');
+                    setMapId('fall_of_armada');
+                    setSolHero('tilly');
+                    setIrnHero('vespera');
+                    setDifficulty('grandmaster');
+                    setWeather('rain');
+                    setStartingGold('rich');
+                    setFogOfWar(false);
+                  }}
+                >
+                  ⚓ {t('warRoom.playlistNaval')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
+        {isDefense ? (
+          <div className="wr-section">
+            <div className="wr-section-head">
+              <h3>🏰 {t('warRoom.selectFortress')}</h3>
+            </div>
+            <p className="muted small" style={{ marginBottom: 10 }}>
+              {t('warRoom.defenseRules')}
+            </p>
+            <div className="wr-map-spotlight">
+              <MapPreviewCanvas mapId={fortressId} width={260} height={132} />
+              <div className="wr-spotlight-info">
+                <div className="wr-card-top">
+                  <strong>{MAP_REGISTRY[fortressId].name}</strong>
+                  <span className="wr-size">
+                    {MAP_REGISTRY[fortressId].sizeLabel} • {getBiomeForMap(fortressId).name}
+                  </span>
+                </div>
+                <p className="muted small">
+                  {DEFENSE_FORTRESSES.find((f) => f.id === fortressId)?.description}
+                </p>
+              </div>
+            </div>
+            <div className="wr-grid modes" style={{ marginTop: 10 }}>
+              {DEFENSE_FORTRESSES.map((fort) => {
+                const best = bestDefenseWaves?.[fort.id] ?? 0;
+                return (
+                  <button
+                    key={fort.id}
+                    className={`wr-card ${fortressId === fort.id ? 'selected' : ''}`}
+                    onClick={() => setFortressId(fort.id)}
+                  >
+                    <div className="wr-card-top">
+                      <strong>🏰 {fort.name}</strong>
+                      <span className="wr-size">
+                        {best > 0 ? t('warRoom.bestWave', { wave: best }) : fort.tag}
+                      </span>
+                    </div>
+                    <p className="muted small">{fort.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div className="wr-section">
           <div className="wr-section-head">
             <h3>{t('warRoom.selectBattlefield', { count: filteredMaps.length })}</h3>
@@ -275,6 +332,7 @@ export function WarRoomModal({
             ))}
           </div>
         </div>
+        )}
 
         <div className="wr-split">
           <div className="wr-section">
@@ -308,7 +366,35 @@ export function WarRoomModal({
           </div>
 
           <div className="wr-section">
-            <h3>{isHotseat ? t('warRoom.p2Hero') : t('warRoom.enemyHero')}</h3>
+            <h3>
+              {isDefense
+                ? `👑 ${t('warRoom.bossRotation')}`
+                : isHotseat
+                  ? t('warRoom.p2Hero')
+                  : t('warRoom.enemyHero')}
+            </h3>
+            {isDefense ? (
+              <div className="wr-list">
+                {(['garrick', 'vespera', 'kael', 'malakor'] as const).map((hid, idx) => {
+                  const h = HERO_DEFS[hid];
+                  const hp = getLocalizedHeroPower(hid, lang);
+                  return (
+                    <div key={hid} className="wr-card compact hero-row enemy" style={{ cursor: 'default' }}>
+                      <HeroMiniPortrait heroId={hid} />
+                      <div className="wr-hero-copy">
+                        <div className="wr-card-top">
+                          <strong>★ {h.name}</strong>
+                          <span className="wr-size">Wave {(idx + 1) * 5}</span>
+                        </div>
+                        <p className="muted small">
+                          <strong>{hp.powerName}:</strong> {hp.powerDescription}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
             <div className="wr-list">
               {p2Heroes.map((hid) => {
                 const h = HERO_DEFS[hid];
@@ -335,6 +421,7 @@ export function WarRoomModal({
                 );
               })}
             </div>
+            )}
           </div>
         </div>
 
@@ -362,6 +449,7 @@ export function WarRoomModal({
           </div>
         )}
 
+        {!isDefense && (
         <div className="wr-section">
           <h3>{t('warRoom.modifiers', { step: isHotseat ? 4 : 5 })}</h3>
           <div className="wr-mod-grid">
@@ -425,6 +513,7 @@ export function WarRoomModal({
             </div>
           </div>
         </div>
+        )}
 
         <div className="wr-footer">
           <button className="btn ghost" onClick={onClose}>
@@ -433,18 +522,26 @@ export function WarRoomModal({
           <button
             className="btn gold"
             onClick={() => {
-              onLaunch({
-                mapId,
-                solariaHeroId: solHero,
-                ironholdHeroId: irnHero,
-                cpuDifficulty: difficulty,
-                isHotseat,
-                modifiers: { startingGold, weather, fogOfWar },
-              });
+              if (isDefense && onStartCitadelDefense) {
+                onStartCitadelDefense(solHero, difficulty, fortressId);
+              } else {
+                onLaunch({
+                  mapId,
+                  solariaHeroId: solHero,
+                  ironholdHeroId: irnHero,
+                  cpuDifficulty: difficulty,
+                  isHotseat,
+                  modifiers: { startingGold, weather, fogOfWar },
+                });
+              }
               onClose();
             }}
           >
-            {isHotseat ? `👥 ${t('warRoom.launchHotseat')}` : `⚔ ${t('warRoom.launchSkirmish')}`}
+            {isDefense
+              ? `🛡 ${t('warRoom.launchDefense')}`
+              : isHotseat
+                ? `👥 ${t('warRoom.launchHotseat')}`
+                : `⚔ ${t('warRoom.launchSkirmish')}`}
           </button>
         </div>
       </div>

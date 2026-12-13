@@ -6,7 +6,10 @@ import {
   computeGateDamage,
   computeRawDamage,
   displayedHp,
+  getGuardCounterMultiplier,
   getPositionalCrit,
+  getSurroundShredStars,
+  isPursuitActive,
   VETERAN_STAT_BONUS,
 } from '@/engine/combat';
 import {
@@ -211,9 +214,21 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       const effectiveAtkOff = atkMods.offense + atkVet + (crit?.bonus ?? 0);
       const effectiveAtkDef = atkMods.defense + atkVet;
       const effectiveDefOff = defMods.offense + defVet;
-      const effectiveDefDef = defMods.defense + defVet;
-      const defTerrainStars =
+      const brokenMoraleActive = isPursuitActive(state, attacker.owner);
+      const isArmorPiercing =
+        attacker.type === 'battle_mage' ||
+        attacker.type === 'ballista' ||
+        attacker.type === 'trebuchet';
+      const piercedPowerDef = isArmorPiercing ? Math.floor(defMods.powerDefenseAdded * 0.5) : 0;
+      const effectiveDefDef = Math.max(
+        40,
+        defMods.defense + defVet - piercedPowerDef - (brokenMoraleActive ? 25 : 0)
+      );
+      const baseDefStars =
         TERRAIN_DEFS[state.tiles[defender.y][defender.x].terrain].defenseStars;
+      const surroundShredStars = getSurroundShredStars(state, defender, attacker.id, attacker);
+      const defTerrainStars = Math.max(0, baseDefStars - surroundShredStars);
+      const guardMult = getGuardCounterMultiplier(defender);
 
       const effectiveAtkHp = attacker.tandemPartnerHeroId
         ? Math.min(100, Math.ceil(attacker.hp / 2))
@@ -271,8 +286,9 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       const appliedDmg = appliedStrike1 + appliedStrike2;
       defender.hp -= appliedDmg;
 
-      // Valor charge: attacker gains valor for damage dealt; defender gains valor for damage taken
-      addValor(state, attacker.owner, appliedDmg * 0.18 + (atkMods.inAura ? 3 : 0));
+      // Valor charge: attacker gains valor for damage dealt (2x under Pursuit!); defender gains valor for damage taken
+      const pursuitValorMult = brokenMoraleActive ? 2 : 1;
+      addValor(state, attacker.owner, (appliedDmg * 0.18 + (atkMods.inAura ? 3 : 0)) * pursuitValorMult);
       addValor(state, defender.owner, appliedDmg * 0.28);
 
       events.push({
@@ -311,13 +327,16 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
         const atkDef = UNIT_DEFS[attacker.type];
         const defDef = UNIT_DEFS[defender.type];
         const dist = manhattan(attacker, defender);
+        const isDirectAttack = atkDef.minRange === 1 && atkDef.maxRange === 1 && dist === 1;
+        if (isDirectAttack) {
+          defender.defendedCountThisTurn = (defender.defendedCountThisTurn ?? 0) + 1;
+        }
         if (
-          atkDef.minRange === 1 &&
-          atkDef.maxRange === 1 &&
+          isDirectAttack &&
           defDef.minRange === 1 &&
           defDef.maxRange === 1 &&
           BASE_DAMAGE[defender.type][attacker.type] > 0 &&
-          dist === 1
+          guardMult > 0
         ) {
           const counterLuck = rollInt(state.rngState, 0, 9);
           state.rngState = counterLuck.nextState;
@@ -365,6 +384,10 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
           if (galeSwoopActive) {
             cStrike1 = Math.floor(cStrike1 * 0.5);
             cStrike2 = Math.floor(cStrike2 * 0.5);
+          }
+          if (guardMult < 1) {
+            cStrike1 = Math.floor(cStrike1 * guardMult);
+            cStrike2 = Math.floor(cStrike2 * guardMult);
           }
           const appliedC1 = Math.min(attacker.hp, cStrike1);
           const appliedC2 = Math.min(Math.max(0, attacker.hp - appliedC1), cStrike2);
@@ -1102,6 +1125,7 @@ export function executeAction(prevState: GameState, action: GameAction): ActionR
       // Refresh units & heal units standing on matching allied properties or owned Sun Shrines
       const healedUnitIds: string[] = [];
       for (const u of state.units) {
+        u.defendedCountThisTurn = 0;
         if (u.owner === nextRealm) {
           u.acted = false;
           const tile = state.tiles[u.y][u.x];

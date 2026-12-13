@@ -187,7 +187,7 @@ export function createHorizonStraitsState(seed = 8402, cpuOpponent = true): Game
     { id: 'ep2-i-frg1', type: 'war_galley', owner: 'ironhold', x: 15, y: 9, hp: 100, acted: false },
     { id: 'ep2-i-war1', type: 'galleon', owner: 'ironhold', x: 15, y: 2, hp: 100, acted: false },
   ];
-  return buildEpilogueMap(rows, units, seed, cpuOpponent, 'percy', 'vespera', 6000, 5000, { x: 9, y: 5, gold: 3000 });
+  return buildEpilogueMap(rows, units, seed, cpuOpponent, 'percy', 'vespera', 7500, 4500, { x: 9, y: 5, gold: 3500 });
 }
 
 /**

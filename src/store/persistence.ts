@@ -99,6 +99,8 @@ export interface CampaignProgress {
   unlockedMasteries?: SisterMasteryId[];
   /** Highest Citadel Defense (Endless Wave Survival) wave reached by this profile (8.6) */
   bestDefenseWave?: number;
+  /** Per-fortress Best Wave records for Citadel Defense 2.0 (Phase 9.2) */
+  bestDefenseWaves?: Record<string, number>;
 }
 
 export interface QuicksaveData {
@@ -579,16 +581,23 @@ export async function importAllProfilesJson(rawJson: string): Promise<boolean> {
 
 export async function recordDefenseWave(
   wave: number,
-  profileId?: PlayerProfileId
+  profileId?: PlayerProfileId,
+  fortressId?: string
 ): Promise<CampaignProgress> {
   const pid = profileId ?? (await loadActiveProfileId());
   return withProgressLock(pid, async () => {
     const current = await loadCampaignProgress(pid);
     const prevBest = current.bestDefenseWave ?? 0;
-    if (wave <= prevBest) return current;
+    const prevFort = fortressId ? (current.bestDefenseWaves?.[fortressId] ?? 0) : 0;
+    if (wave <= prevBest && (!fortressId || wave <= prevFort)) return current;
+    const nextMap = { ...(current.bestDefenseWaves ?? {}) };
+    if (fortressId && wave > prevFort) {
+      nextMap[fortressId] = wave;
+    }
     const updated: CampaignProgress = {
       ...current,
-      bestDefenseWave: wave,
+      bestDefenseWave: Math.max(prevBest, wave),
+      bestDefenseWaves: nextMap,
     };
     await idbSet(progressKey(pid), updated);
     return updated;
