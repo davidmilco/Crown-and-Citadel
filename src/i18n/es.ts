@@ -5,6 +5,8 @@ export const ES_UI: Record<UiKey, string> = {
   'title.continue': 'Continuar Batalla',
   'title.turn': 'Turno {turn}',
   'title.campaign': 'Campaña',
+  'title.chronicles': 'Crónicas Brillantes',
+  'title.chroniclesMeta': 'RPG de Héroes • 3 Batallas',
   'title.start': 'Iniciar',
   'title.warRoom': 'Sala de Guerra',
   'title.warRoomMeta': 'Escaramuza • 2J',

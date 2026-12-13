@@ -1,0 +1,485 @@
+import { create } from 'zustand';
+import { CHRONICLES_BATTLES, getChroniclesBattleById } from '@/engine/chronicles/battles';
+import {
+  chooseChroniclesEnemyAction,
+  chroniclesManhattan,
+  computeChroniclesReachable,
+  createChroniclesBattleState,
+  executeChroniclesAction,
+  findChroniclesPath,
+} from '@/engine/chronicles/engine';
+import {
+  CHRONICLES_SKILLS,
+  createInitialChroniclesProgress,
+  promoteChroniclesHero,
+} from '@/engine/chronicles/roster';
+import type {
+  ChroniclesBattleDef,
+  ChroniclesBattleState,
+  ChroniclesCoord,
+  ChroniclesCutawayEvent,
+  ChroniclesHeroId,
+  ChroniclesProgress,
+} from '@/engine/chronicles/types';
+
+function storageKey(profileId: string): string {
+  return `cc_chronicles_v1:${profileId}`;
+}
+
+function loadChroniclesProgress(profileId: string): ChroniclesProgress {
+  if (typeof window === 'undefined') return createInitialChroniclesProgress();
+  try {
+    const raw = window.localStorage.getItem(storageKey(profileId));
+    if (!raw) return createInitialChroniclesProgress();
+    const parsed = JSON.parse(raw) as Partial<ChroniclesProgress>;
+    const fallback = createInitialChroniclesProgress();
+    return {
+      roster: { ...fallback.roster, ...(parsed.roster ?? {}) },
+      clearedBattleIds: Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds : [],
+      battlesPlayed: typeof parsed.battlesPlayed === 'number' ? parsed.battlesPlayed : 0,
+    };
+  } catch {
+    return createInitialChroniclesProgress();
+  }
+}
+
+function saveChroniclesProgress(profileId: string, progress: ChroniclesProgress): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(storageKey(profileId), JSON.stringify(progress));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export interface ChroniclesMoveAnim {
+  unitId: string;
+  path: ChroniclesCoord[];
+  startedAt: number;
+  msPerStep: number;
+}
+
+export interface ChroniclesStore {
+  profileId: string;
+  view: 'camp' | 'battle';
+  campTab: 'war_tent' | 'sanctuary' | 'campfire';
+  progress: ChroniclesProgress;
+  battle: ChroniclesBattleState | null;
+  activeBattleDef: ChroniclesBattleDef | null;
+  dialogueQueue: Array<{ speaker: string; portraitUrl: string; text: string }>;
+  stagedMove: ChroniclesCoord | null;
+  moveAnim: ChroniclesMoveAnim | null;
+  actionMode: 'move' | 'menu' | 'attack' | 'skill';
+  selectedSkillId: string | null;
+  cutaway: ChroniclesCutawayEvent | null;
+  enemyBusy: boolean;
+
+  loadForProfile: (profileId: string) => void;
+  setCampTab: (tab: 'war_tent' | 'sanctuary' | 'campfire') => void;
+  startBattle: (battleId: string) => void;
+  dismissDialogue: () => void;
+  clickTile: (coord: ChroniclesCoord) => void;
+  chooseWait: () => void;
+  chooseAttackMode: () => void;
+  chooseSkillMode: (skillId: string) => void;
+  cancelAction: () => void;
+  dismissCutaway: () => void;
+  promoteHero: (heroId: ChroniclesHeroId) => void;
+  returnToCamp: () => void;
+  resetChronicles: () => void;
+}
+
+export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
+  function maybeScheduleEnemyTurn() {
+    const st = get();
+    if (
+      !st.battle ||
+      st.battle.status !== 'active' ||
+      st.cutaway !== null ||
+      st.dialogueQueue.length > 0 ||
+      st.enemyBusy
+    ) {
+      return;
+    }
+    const active = st.battle.units.find((u) => u.id === st.battle!.activeUnitId);
+    if (!active || active.faction !== 'enemy') {
+      if (st.enemyBusy) set({ enemyBusy: false });
+      return;
+    }
+
+    set({ enemyBusy: true });
+    window.setTimeout(() => {
+      const cur = get();
+      if (!cur.battle || cur.battle.status !== 'active' || cur.cutaway !== null) {
+        set({ enemyBusy: false });
+        return;
+      }
+      const actor = cur.battle.units.find((u) => u.id === cur.battle!.activeUnitId);
+      if (!actor || actor.faction !== 'enemy') {
+        set({ enemyBusy: false });
+        return;
+      }
+
+      const enemyAction = chooseChroniclesEnemyAction(cur.battle);
+      const path = findChroniclesPath(cur.battle, actor, enemyAction.moveTo);
+      const msPerStep = 95;
+      const moveMs = path.length > 1 ? (path.length - 1) * msPerStep + 140 : 120;
+
+      if (path.length > 1) {
+        set({
+          moveAnim: {
+            unitId: actor.id,
+            path,
+            startedAt: performance.now(),
+            msPerStep,
+          },
+        });
+      }
+
+      window.setTimeout(() => {
+        const latest = get();
+        if (!latest.battle || latest.battle.status !== 'active') {
+          set({ enemyBusy: false, moveAnim: null });
+          return;
+        }
+        const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
+          latest.battle,
+          latest.progress,
+          enemyAction
+        );
+        saveChroniclesProgress(latest.profileId, nextProgress);
+
+        const victoryLines =
+          nextBattle.status === 'victory' && latest.activeBattleDef
+            ? [...latest.activeBattleDef.victoryLines]
+            : [];
+
+        set({
+          battle: nextBattle,
+          progress: nextProgress,
+          cutaway: nextBattle.lastCutaway,
+          dialogueQueue: victoryLines,
+          enemyBusy: false,
+          stagedMove: null,
+          moveAnim: null,
+          actionMode: 'move',
+          selectedSkillId: null,
+        });
+
+        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+          maybeScheduleEnemyTurn();
+        }
+      }, moveMs);
+    }, 340);
+  }
+
+  return {
+    profileId: 'wren',
+    view: 'camp',
+    campTab: 'war_tent',
+    progress: createInitialChroniclesProgress(),
+    battle: null,
+    activeBattleDef: null,
+    dialogueQueue: [],
+    stagedMove: null,
+    moveAnim: null,
+    actionMode: 'move',
+    selectedSkillId: null,
+    cutaway: null,
+    enemyBusy: false,
+
+    loadForProfile: (profileId) => {
+      const progress = loadChroniclesProgress(profileId);
+      set({
+        profileId,
+        progress,
+        view: 'camp',
+        battle: null,
+        activeBattleDef: null,
+        dialogueQueue: [],
+        stagedMove: null,
+        actionMode: 'move',
+        selectedSkillId: null,
+        cutaway: null,
+        enemyBusy: false,
+      });
+    },
+
+    setCampTab: (campTab) => set({ campTab }),
+
+    startBattle: (battleId) => {
+      const def = getChroniclesBattleById(battleId) ?? CHRONICLES_BATTLES[0];
+      const st = get();
+      const battle = createChroniclesBattleState(def, st.progress, Date.now() & 0x7fffffff);
+      set({
+        view: 'battle',
+        battle,
+        activeBattleDef: def,
+        dialogueQueue: [...def.introLines],
+        stagedMove: null,
+        actionMode: 'move',
+        selectedSkillId: null,
+        cutaway: null,
+        enemyBusy: false,
+      });
+    },
+
+    dismissDialogue: () => {
+      set((s) => ({ dialogueQueue: s.dialogueQueue.slice(1) }));
+      if (get().dialogueQueue.length === 0) {
+        maybeScheduleEnemyTurn();
+      }
+    },
+
+    clickTile: (coord) => {
+      const st = get();
+      if (
+        !st.battle ||
+        st.battle.status !== 'active' ||
+        st.enemyBusy ||
+        st.cutaway ||
+        st.dialogueQueue.length > 0
+      ) {
+        return;
+      }
+      const actor = st.battle.units.find((u) => u.id === st.battle!.activeUnitId);
+      if (!actor || actor.faction !== 'party') return;
+
+      if (st.actionMode === 'move' || st.actionMode === 'menu') {
+        const reachable = computeChroniclesReachable(st.battle, actor);
+        const canReach = reachable.some((c) => c.x === coord.x && c.y === coord.y);
+        if (canReach) {
+          const fromPos = st.stagedMove ?? { x: actor.x, y: actor.y };
+          const tempActor = { ...actor, x: fromPos.x, y: fromPos.y };
+          const path = findChroniclesPath(st.battle, tempActor, coord);
+          set({
+            stagedMove: coord,
+            moveAnim:
+              path.length > 1
+                ? { unitId: actor.id, path, startedAt: performance.now(), msPerStep: 70 }
+                : null,
+            actionMode: 'move',
+            selectedSkillId: null,
+          });
+          return;
+        }
+        // Convenience: clicking an enemy already in weapon range from current/staged tile attacks immediately!
+        const originNow = st.stagedMove ?? { x: actor.x, y: actor.y };
+        const directTarget = st.battle.units.find(
+          (u) => u.hp > 0 && u.faction === 'enemy' && u.x === coord.x && u.y === coord.y
+        );
+        if (directTarget) {
+          const dist = chroniclesManhattan(originNow, directTarget);
+          if (dist >= actor.minRange && dist <= actor.maxRange) {
+            const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
+              st.battle,
+              st.progress,
+              { type: 'ATTACK', moveTo: originNow, targetId: directTarget.id }
+            );
+            saveChroniclesProgress(st.profileId, nextProgress);
+            const victoryLines =
+              nextBattle.status === 'victory' && st.activeBattleDef
+                ? [...st.activeBattleDef.victoryLines]
+                : [];
+            set({
+              battle: nextBattle,
+              progress: nextProgress,
+              stagedMove: null,
+              moveAnim: null,
+              actionMode: 'move',
+              selectedSkillId: null,
+              cutaway: nextBattle.lastCutaway,
+              dialogueQueue: victoryLines,
+            });
+            if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+              maybeScheduleEnemyTurn();
+            }
+          }
+        }
+        return;
+      }
+
+      const origin = st.stagedMove ?? { x: actor.x, y: actor.y };
+
+      if (st.actionMode === 'attack') {
+        const target = st.battle.units.find(
+          (u) => u.hp > 0 && u.faction === 'enemy' && u.x === coord.x && u.y === coord.y
+        );
+        if (!target) return;
+        const dist = chroniclesManhattan(origin, target);
+        if (dist < actor.minRange || dist > actor.maxRange) return;
+
+        const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
+          st.battle,
+          st.progress,
+          { type: 'ATTACK', moveTo: origin, targetId: target.id }
+        );
+        saveChroniclesProgress(st.profileId, nextProgress);
+        const victoryLines =
+          nextBattle.status === 'victory' && st.activeBattleDef
+            ? [...st.activeBattleDef.victoryLines]
+            : [];
+        set({
+          battle: nextBattle,
+          progress: nextProgress,
+          stagedMove: null,
+          moveAnim: null,
+          actionMode: 'move',
+          selectedSkillId: null,
+          cutaway: nextBattle.lastCutaway,
+          dialogueQueue: victoryLines,
+        });
+        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+          maybeScheduleEnemyTurn();
+        }
+        return;
+      }
+
+      if (st.actionMode === 'skill' && st.selectedSkillId) {
+        const skill = CHRONICLES_SKILLS[st.selectedSkillId];
+        if (!skill || actor.mp < skill.mpCost) return;
+        const dist = chroniclesManhattan(origin, coord);
+        if (dist < skill.minRange || dist > skill.maxRange) return;
+
+        const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
+          st.battle,
+          st.progress,
+          { type: 'SKILL', moveTo: origin, skillId: skill.id, targetCoord: coord }
+        );
+        saveChroniclesProgress(st.profileId, nextProgress);
+        const victoryLines =
+          nextBattle.status === 'victory' && st.activeBattleDef
+            ? [...st.activeBattleDef.victoryLines]
+            : [];
+        set({
+          battle: nextBattle,
+          progress: nextProgress,
+          stagedMove: null,
+          moveAnim: null,
+          actionMode: 'move',
+          selectedSkillId: null,
+          cutaway: nextBattle.lastCutaway,
+          dialogueQueue: victoryLines,
+        });
+        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+          maybeScheduleEnemyTurn();
+        }
+      }
+    },
+
+    chooseWait: () => {
+      const st = get();
+      if (!st.battle || st.battle.status !== 'active') return;
+      const actor = st.battle.units.find((u) => u.id === st.battle!.activeUnitId);
+      if (!actor || actor.faction !== 'party') return;
+      const origin = st.stagedMove ?? { x: actor.x, y: actor.y };
+
+      const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
+        st.battle,
+        st.progress,
+        { type: 'WAIT', moveTo: origin }
+      );
+      saveChroniclesProgress(st.profileId, nextProgress);
+      set({
+        battle: nextBattle,
+        progress: nextProgress,
+        stagedMove: null,
+        moveAnim: null,
+        actionMode: 'move',
+        selectedSkillId: null,
+      });
+      maybeScheduleEnemyTurn();
+    },
+
+    chooseAttackMode: () => set({ actionMode: 'attack', selectedSkillId: null }),
+
+    chooseSkillMode: (skillId) => {
+      const st = get();
+      const skill = CHRONICLES_SKILLS[skillId];
+      if (!skill || !st.battle) return;
+      const actor = st.battle.units.find((u) => u.id === st.battle!.activeUnitId);
+      if (!actor || actor.mp < skill.mpCost) return;
+
+      // Instant self-cast skills (Egress, Second Wind) execute immediately!
+      if (skill.targetKind === 'self') {
+        const origin = st.stagedMove ?? { x: actor.x, y: actor.y };
+        const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
+          st.battle,
+          st.progress,
+          { type: 'SKILL', moveTo: origin, skillId, targetCoord: origin }
+        );
+        saveChroniclesProgress(st.profileId, nextProgress);
+        set({
+          battle: nextBattle,
+          progress: nextProgress,
+          stagedMove: null,
+          moveAnim: null,
+          actionMode: 'move',
+          selectedSkillId: null,
+          cutaway: nextBattle.lastCutaway,
+        });
+        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+          maybeScheduleEnemyTurn();
+        }
+        return;
+      }
+
+      set({ actionMode: 'skill', selectedSkillId: skillId });
+    },
+
+    cancelAction: () => {
+      const st = get();
+      if (st.actionMode === 'attack' || st.actionMode === 'skill') {
+        set({ actionMode: 'move', selectedSkillId: null });
+      } else {
+        set({ stagedMove: null, moveAnim: null, actionMode: 'move', selectedSkillId: null });
+      }
+    },
+
+    dismissCutaway: () => {
+      if (!get().cutaway) return;
+      set({ cutaway: null, moveAnim: null });
+      maybeScheduleEnemyTurn();
+    },
+
+    promoteHero: (heroId) => {
+      const st = get();
+      const member = st.progress.roster[heroId];
+      if (!member || member.promoted || member.level < 10) return;
+      const nextProgress: ChroniclesProgress = {
+        ...st.progress,
+        roster: {
+          ...st.progress.roster,
+          [heroId]: promoteChroniclesHero(member),
+        },
+      };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      set({ progress: nextProgress });
+    },
+
+    returnToCamp: () => {
+      set({
+        view: 'camp',
+        battle: null,
+        activeBattleDef: null,
+        dialogueQueue: [],
+        stagedMove: null,
+        actionMode: 'move',
+        selectedSkillId: null,
+        cutaway: null,
+        enemyBusy: false,
+      });
+    },
+
+    resetChronicles: () => {
+      const fresh = createInitialChroniclesProgress();
+      saveChroniclesProgress(get().profileId, fresh);
+      set({
+        progress: fresh,
+        view: 'camp',
+        battle: null,
+        activeBattleDef: null,
+      });
+    },
+  };
+});

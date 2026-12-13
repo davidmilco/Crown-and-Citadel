@@ -91,6 +91,9 @@ const WarRoomModal = lazy(() =>
 const PuzzleModal = lazy(() =>
   import('@/ui/PuzzleModal').then((m) => ({ default: m.PuzzleModal }))
 );
+const ChroniclesApp = lazy(() =>
+  import('@/ui/chronicles/ChroniclesApp').then((m) => ({ default: m.ChroniclesApp }))
+);
 
 const MINI_W = 284;
 const MINI_H = 160;
@@ -143,6 +146,7 @@ export function App() {
   });
   const [zoomPct, setZoomPct] = useState(100);
   const [warRoomOpen, setWarRoomOpen] = useState(false);
+  const [chroniclesOpen, setChroniclesOpen] = useState(false);
   const [puzzlesOpen, setPuzzlesOpen] = useState(false);
   const puzzleOriginRef = useRef<'title' | 'realm'>('title');
   const battleOriginRef = useRef<'title' | 'realm'>('realm');
@@ -582,6 +586,18 @@ export function App() {
     };
   }, [screen, cancelSelection, confirmWait, selectNextReadyUnit, undoLastMove, pendingMoveTo]);
 
+  // --- STANDALONE MODE: SHINING CHRONICLES (v10.0 Hero-Squad Tactical RPG) ---
+  if (chroniclesOpen) {
+    return (
+      <Suspense fallback={null}>
+        <ChroniclesApp
+          profileId={activeProfileId}
+          onExitToTitle={() => setChroniclesOpen(false)}
+        />
+      </Suspense>
+    );
+  }
+
   // --- SCREEN 0: MEDIEVAL TITLE SCREEN ---
   if (screen === 'title') {
     return (
@@ -599,6 +615,7 @@ export function App() {
           onToggleBgm={toggleBgm}
           onResumeQuicksave={resumeQuicksave}
           onEnterCampaign={enterRealmMap}
+          onEnterChronicles={() => setChroniclesOpen(true)}
           onStartTutorial={() => startTutorial('tut_1')}
           onOpenWarRoom={() => setWarRoomOpen(true)}
           onOpenPuzzles={() => {

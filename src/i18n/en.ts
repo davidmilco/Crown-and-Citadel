@@ -3,6 +3,8 @@ export const EN_UI = {
   'title.continue': 'Continue Battle',
   'title.turn': 'Turn {turn}',
   'title.campaign': 'Campaign',
+  'title.chronicles': 'Shining Chronicles',
+  'title.chroniclesMeta': 'Hero RPG • 3 Battles',
   'title.start': 'Start',
   'title.warRoom': 'War Room',
   'title.warRoomMeta': 'Skirmish • 2P',

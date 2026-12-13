@@ -82,7 +82,7 @@
 
 | Phase | Deliverable | Status |
 | :--- | :--- | :--- |
-| **10.1** | Chronicles Core Engine (Party, AGI Queue, XP/Promotion, Magic/Items) | ⬜ Planned |
-| **10.2** | HD-2D Cutaway Combat Stage & Character Art Pipeline | ⬜ Planned |
-| **10.3** | Playable 3-Battle Vertical Slice & Headquarters Camp | ⬜ Planned |
+| **10.1** | Chronicles Core Engine (Party, AGI Queue, XP/Promotion, Magic/Items) | ✅ Complete |
+| **10.2** | HD-2D Cutaway Combat Stage & Character Art Pipeline | ✅ Complete |
+| **10.3** | Playable 3-Battle Vertical Slice & Headquarters Camp | ✅ Complete |
 | **10.4** | Full 10–12 Battle Chronicles Campaign, Secret Recruits & Localization | ⬜ Planned |

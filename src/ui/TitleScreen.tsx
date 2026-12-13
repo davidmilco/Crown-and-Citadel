@@ -27,6 +27,7 @@ interface TitleScreenProps {
   onToggleBgm: () => void;
   onResumeQuicksave: () => void;
   onEnterCampaign: () => void;
+  onEnterChronicles?: () => void;
   onStartTutorial: () => void;
   onOpenWarRoom: () => void;
   onOpenPuzzles: () => void;
@@ -125,6 +126,7 @@ export function TitleScreen({
   onToggleBgm,
   onResumeQuicksave,
   onEnterCampaign,
+  onEnterChronicles,
   onStartTutorial,
   onOpenWarRoom,
   onOpenPuzzles,
@@ -259,6 +261,12 @@ export function TitleScreen({
               {clearedCount > 0 ? `${clearedCount} / ${TOTAL_STORY_MISSIONS}` : t('title.start')}
             </span>
           </button>
+          {onEnterChronicles && (
+            <button className="title-menu-btn" onClick={onEnterChronicles}>
+              <span className="menu-btn-main">✨ {t('title.chronicles')}</span>
+              <span className="menu-btn-meta">{t('title.chroniclesMeta')}</span>
+            </button>
+          )}
           <button className="title-menu-btn" onClick={onOpenWarRoom}>
             <span className="menu-btn-main">🏰 {t('title.warRoom')}</span>
             <span className="menu-btn-meta">{t('title.warRoomMeta')}</span>
