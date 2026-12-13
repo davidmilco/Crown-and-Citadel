@@ -7,7 +7,9 @@ export type ChroniclesHeroId =
   | 'sera'
   | 'rowan'
   | 'bram'
-  | 'aldric';
+  | 'aldric'
+  | 'lyra'
+  | 'garrick';
 
 export type ChroniclesTerrain =
   | 'plains'

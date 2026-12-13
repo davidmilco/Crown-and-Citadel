@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
+import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
+import { chroniclesManhattan, computeChroniclesForecast } from '@/engine/chronicles/engine';
 import {
   CHRONICLES_HERO_BOOKS,
   CHRONICLES_HERO_ORDER,
@@ -8,6 +10,7 @@ import {
   getUnlockedSkillsForHero,
 } from '@/engine/chronicles/roster';
 import type { ChroniclesCoord } from '@/engine/chronicles/types';
+import { useI18n } from '@/i18n';
 import { useChroniclesStore } from '@/store/chroniclesStore';
 import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
@@ -44,7 +47,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     returnToCamp,
   } = useChroniclesStore();
 
+  const { t } = useI18n();
   const [hoveredCoord, setHoveredCoord] = useState<ChroniclesCoord | null>(null);
+  const [campfireQueue, setCampfireQueue] = useState<
+    Array<{ speaker: string; portraitUrl: string; text: string }>
+  >([]);
 
   useEffect(() => {
     loadForProfile(profileId);
@@ -74,12 +81,14 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         <header className="top-bar">
           <div className="brand">
             <button className="btn ghost" onClick={onExitToTitle}>
-              ← Title
+              ← {t('realm.backToTitle')}
             </button>
-            <h1>⚔ Shining Chronicles</h1>
+            <h1>⚔ {t('chronicles.title')}</h1>
             <span className="subtitle">
-              The Dawnblade Company • {progress.clearedBattleIds.length}/{CHRONICLES_BATTLES.length}{' '}
-              Battles Cleared
+              {t('chronicles.subtitle', {
+                cleared: progress.clearedBattleIds.length,
+                total: CHRONICLES_BATTLES.length,
+              })}
             </span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -87,19 +96,20 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               className={`btn ${campTab === 'war_tent' ? 'gold' : 'ghost'}`}
               onClick={() => setCampTab('war_tent')}
             >
-              ⛺ War Tent &amp; Books
+              ⛺ {t('chronicles.warTentTab')}
             </button>
             <button
               className={`btn ${campTab === 'sanctuary' ? 'gold' : 'ghost'}`}
               onClick={() => setCampTab('sanctuary')}
             >
-              ⛪ Sanctuary{promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
+              ⛪ {t('chronicles.sanctuaryTab')}
+              {promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
             </button>
             <button
               className={`btn ${campTab === 'campfire' ? 'gold' : 'ghost'}`}
               onClick={() => setCampTab('campfire')}
             >
-              🔥 Campfire
+              🔥 {t('chronicles.campfireTab')}
             </button>
           </div>
         </header>
@@ -119,10 +129,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         >
           {campTab === 'war_tent' && (
             <>
-              {/* Vertical-Slice Battle Selector */}
+              {/* 8-Battle Chronicle Selector */}
               <section>
                 <h2 style={{ marginBottom: 10, color: '#fde047' }}>
-                  ⚔ Select Chronicle Battle (Vertical Slice)
+                  ⚔ {t('chronicles.selectBattle', { count: CHRONICLES_BATTLES.length })}
                 </h2>
                 <div
                   style={{
@@ -131,8 +141,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     gap: 14,
                   }}
                 >
-                  {CHRONICLES_BATTLES.map((b) => {
+                  {CHRONICLES_BATTLES.map((b, idx) => {
                     const cleared = progress.clearedBattleIds.includes(b.id);
+                    const unlocked =
+                      idx === 0 || progress.clearedBattleIds.includes(CHRONICLES_BATTLES[idx - 1].id);
                     return (
                       <div
                         key={b.id}
@@ -141,8 +153,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           overflow: 'hidden',
                           border: cleared
                             ? '2px solid #4ade80'
-                            : '1.5px solid rgba(250, 204, 21, 0.45)',
+                            : unlocked
+                              ? '1.5px solid rgba(250, 204, 21, 0.45)'
+                              : '1px solid rgba(148, 163, 184, 0.25)',
                           background: '#0f172a',
+                          opacity: unlocked ? 1 : 0.65,
                           display: 'flex',
                           flexDirection: 'column',
                         }}
@@ -171,20 +186,26 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                                 fontWeight: 700,
                               }}
                             >
-                              ✓ Cleared
+                              ✓ {t('chronicles.clearedBadge')}
                             </span>
                           )}
                         </div>
                         <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
                           <p className="muted small" style={{ margin: 0 }}>
-                            {b.subtitle} • Deploy up to {b.maxPartySize} heroes
+                            {t('chronicles.deployUpTo', {
+                              subtitle: b.subtitle,
+                              max: b.maxPartySize,
+                            })}
                           </p>
                           <button
-                            className="btn gold"
+                            className={`btn ${unlocked ? 'gold' : 'ghost'}`}
                             style={{ marginTop: 'auto' }}
+                            disabled={!unlocked}
                             onClick={() => startBattle(b.id)}
                           >
-                            ⚔ Deploy Squad
+                            {unlocked
+                              ? `⚔ ${t('chronicles.deploySquad')}`
+                              : `🔒 ${t('chronicles.lockedBattle', { n: b.number - 1 })}`}
                           </button>
                         </div>
                       </div>
@@ -193,10 +214,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 </div>
               </section>
 
-              {/* 9-Hero Character Books */}
+              {/* 11-Hero Character Books */}
               <section>
                 <h2 style={{ marginBottom: 10, color: '#fde047' }}>
-                  📖 The Dawnblade Company — Character Books (9 Heroes)
+                  📖 {t('chronicles.rosterTitle', { count: CHRONICLES_HERO_ORDER.length })}
                 </h2>
                 <div
                   style={{
@@ -296,12 +317,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
           {campTab === 'sanctuary' && (
             <section style={{ maxWidth: 760 }}>
-              <h2 style={{ color: '#fde047' }}>⛪ Camp Sanctuary — Class Promotion</h2>
-              <p className="muted">
-                Every battle starts at 100% HP and 100% MP automatically. When any hero reaches{' '}
-                <strong>Level 10</strong>, bring them here to promote to their advanced class
-                (+6 HP, +4 MP, +3 ATK, +3 DEF, +2 AGI, +1 MOV, and top-tier spells!).
-              </p>
+              <h2 style={{ color: '#fde047' }}>⛪ {t('chronicles.sanctuaryTitle')}</h2>
+              <p className="muted">{t('chronicles.sanctuaryDesc')}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
                 {CHRONICLES_HERO_ORDER.map((hid) => {
                   const book = CHRONICLES_HERO_BOOKS[hid];
@@ -334,14 +351,18 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                         </div>
                       </div>
                       {m.promoted ? (
-                        <span style={{ color: '#4ade80', fontWeight: 700 }}>★ Promoted</span>
+                        <span style={{ color: '#4ade80', fontWeight: 700 }}>
+                          ★ {t('chronicles.promotedBadge')}
+                        </span>
                       ) : (
                         <button
                           className={`btn ${ready ? 'gold' : 'ghost'}`}
                           disabled={!ready}
                           onClick={() => promoteHero(hid)}
                         >
-                          {ready ? `✨ Promote to ${book.promotedClass}` : `Reach Lv.10 (Lv.${m.level})`}
+                          {ready
+                            ? `✨ ${t('chronicles.promoteTo', { cls: book.promotedClass })}`
+                            : t('chronicles.reachLv10', { lv: m.level })}
                         </button>
                       )}
                     </div>
@@ -352,37 +373,145 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           )}
 
           {campTab === 'campfire' && (
-            <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <h2 style={{ color: '#fde047' }}>🔥 Campfire — Chronicles Rules &amp; Squad Notes</h2>
-              <div className="panel" style={{ padding: 16 }}>
-                <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <li>
-                    <strong>Agility Turn Order:</strong> Heroes and enemies act individually from
-                    highest AGI to lowest — check the top portrait strip to chain combos!
-                  </li>
-                  <li>
-                    <strong>1 HP = 100% Full Power:</strong> Unlike Classic Mode, wounded heroes
-                    never lose attack strength!
-                  </li>
-                  <li>
-                    <strong>Proportional XP (No Last-Hit Homework):</strong> XP scales fairly with
-                    the percentage of HP you deal or heal, plus a shared Victory XP pool at battle
-                    end.
-                  </li>
-                  <li>
-                    <strong>Zero Inventory Clutter:</strong> Every fight begins at 100% HP &amp; MP.
-                    Use Healers, self-recover skills, and glowing <strong>Map Healing Shrines</strong>{' '}
-                    (+40% HP &amp; +4 MP on wait) during battle!
-                  </li>
-                  <li>
-                    <strong>Kaelen’s Retreat Rule:</strong> If Kaelen falls or casts{' '}
-                    <em>Egress</em>, you return to Camp keeping every point of XP and Level-Up!
-                  </li>
-                </ul>
+            <section style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div>
+                <h2 style={{ color: '#fde047', marginBottom: 10 }}>
+                  🔥 {t('chronicles.campfireBanterTitle')}
+                </h2>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                    gap: 10,
+                  }}
+                >
+                  {CHRONICLES_CAMPFIRE_SCENES.map((scene) => {
+                    const unlocked = progress.clearedBattleIds.length >= scene.unlockAfterBattle;
+                    return (
+                      <div
+                        key={scene.id}
+                        className="panel"
+                        style={{
+                          padding: 12,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                          opacity: unlocked ? 1 : 0.6,
+                        }}
+                      >
+                        <strong style={{ color: unlocked ? '#fde047' : '#94a3b8' }}>
+                          {scene.title}
+                        </strong>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {scene.lines.slice(0, 2).map((ln, idx) => (
+                            <img
+                              key={idx}
+                              src={ln.portraitUrl}
+                              alt={ln.speaker}
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: 6,
+                                objectFit: 'cover',
+                                border: '1px solid rgba(250, 204, 21, 0.4)',
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <button
+                          className={`btn ${unlocked ? 'gold' : 'ghost'}`}
+                          disabled={!unlocked}
+                          onClick={() => setCampfireQueue([...scene.lines])}
+                        >
+                          {unlocked
+                            ? `💬 ${t('chronicles.watchScene')}`
+                            : `🔒 ${t('chronicles.lockedScene', { n: scene.unlockAfterBattle })}`}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h2 style={{ color: '#fde047', marginBottom: 10 }}>
+                  📜 {t('chronicles.campfireRulesTitle')}
+                </h2>
+                <div className="panel" style={{ padding: 16 }}>
+                  <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <li>
+                      <strong>Agility Turn Order:</strong> Heroes and enemies act individually from
+                      highest AGI to lowest — check the top portrait strip to chain combos!
+                    </li>
+                    <li>
+                      <strong>1 HP = 100% Full Power:</strong> Unlike Classic Mode, wounded heroes
+                      never lose attack strength!
+                    </li>
+                    <li>
+                      <strong>Proportional XP (No Last-Hit Homework):</strong> XP scales fairly with
+                      the percentage of HP you deal or heal, plus a shared Victory XP pool at battle
+                      end.
+                    </li>
+                    <li>
+                      <strong>Zero Inventory Clutter:</strong> Every fight begins at 100% HP &amp; MP.
+                      Use Healers, self-recover skills, and glowing <strong>Map Healing Shrines</strong>{' '}
+                      (+40% HP &amp; +4 MP on wait) during battle!
+                    </li>
+                    <li>
+                      <strong>Kaelen’s Retreat Rule:</strong> If Kaelen falls or casts{' '}
+                      <em>Egress</em>, you return to Camp keeping every point of XP and Level-Up!
+                    </li>
+                  </ul>
+                </div>
               </div>
             </section>
           )}
         </main>
+
+        {/* Campfire Banter Dialogue Overlay */}
+        {campfireQueue[0] && (
+          <div
+            className="modal-backdrop"
+            style={{ zIndex: 90, alignItems: 'flex-end', paddingBottom: 36 }}
+            onClick={() => setCampfireQueue((q) => q.slice(1))}
+          >
+            <div
+              style={{
+                width: 'min(760px, 92vw)',
+                background: '#0f172a',
+                border: '2px solid #facc15',
+                borderRadius: 14,
+                padding: 16,
+                display: 'flex',
+                gap: 16,
+                alignItems: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <img
+                src={campfireQueue[0].portraitUrl}
+                alt={campfireQueue[0].speaker}
+                style={{
+                  width: 84,
+                  height: 84,
+                  borderRadius: 10,
+                  objectFit: 'cover',
+                  border: '2px solid #fde047',
+                  flexShrink: 0,
+                }}
+              />
+              <div style={{ flex: 1 }}>
+                <strong style={{ color: '#fde047', fontSize: '1rem' }}>
+                  {campfireQueue[0].speaker}
+                </strong>
+                <p style={{ margin: '6px 0 0 0', lineHeight: 1.45 }}>{campfireQueue[0].text}</p>
+                <div className="muted small" style={{ marginTop: 8, textAlign: 'right' }}>
+                  {t('chronicles.clickContinue')}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -407,6 +536,37 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
   const currentDialogue = dialogueQueue[0] ?? null;
 
+  // Live pre-attack Combat Forecast when hovering an enemy in weapon or offensive-skill range
+  const forecastOrigin =
+    activeUnit && activeUnit.faction === 'party'
+      ? (stagedMove ?? { x: activeUnit.x, y: activeUnit.y })
+      : null;
+  const hoveredEnemy =
+    hoveredCoord && activeUnit && activeUnit.faction === 'party'
+      ? battle.units.find(
+          (u) => u.hp > 0 && u.faction === 'enemy' && u.x === hoveredCoord.x && u.y === hoveredCoord.y
+        ) ?? null
+      : null;
+  const liveForecast = (() => {
+    if (!activeUnit || !forecastOrigin || !hoveredEnemy) return null;
+    const dist = chroniclesManhattan(forecastOrigin, hoveredEnemy);
+    if (actionMode === 'skill' && selectedSkillId) {
+      const sk = CHRONICLES_SKILLS[selectedSkillId];
+      if (!sk || sk.targetKind !== 'enemy' || dist < sk.minRange || dist > sk.maxRange) return null;
+      return {
+        label: sk.name,
+        target: hoveredEnemy,
+        data: computeChroniclesForecast(battle, activeUnit, forecastOrigin, hoveredEnemy, selectedSkillId),
+      };
+    }
+    if (dist < activeUnit.minRange || dist > activeUnit.maxRange) return null;
+    return {
+      label: t('common.attack'),
+      target: hoveredEnemy,
+      data: computeChroniclesForecast(battle, activeUnit, forecastOrigin, hoveredEnemy, null),
+    };
+  })();
+
   return (
     <div
       className="app-shell"
@@ -423,14 +583,14 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
       <header className="top-bar" style={{ gap: 12, padding: '8px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost" onClick={returnToCamp}>
-            ← Camp
+            ← {t('chronicles.campBtn')}
           </button>
           <div>
             <strong style={{ fontSize: '0.95rem', color: '#fde047' }}>{battle.title}</strong>
             <div className="muted small">
-              Round {battle.round} •{' '}
+              {t('chronicles.roundLabel', { round: battle.round })} •{' '}
               {activeUnit
-                ? `${activeUnit.name}’s Turn (${activeUnit.faction === 'party' ? 'Party' : 'Enemy'})`
+                ? `${activeUnit.name} (${activeUnit.faction === 'party' ? t('battle.yourTurn') : t('battle.enemyTurn')})`
                 : battle.status.toUpperCase()}
             </div>
           </div>
@@ -439,7 +599,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         {/* AGI Turn Order Portrait Strip */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto' }}>
           <span className="muted small" style={{ marginRight: 4 }}>
-            AGI Order:
+            {t('chronicles.agiOrder')}
           </span>
           {queueUnits.map((u, idx) => (
             <div
@@ -525,8 +685,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               {activeUnit && activeUnit.faction === 'party'
                 ? `${activeUnit.name} (Lv.${activeUnit.level})`
                 : enemyBusy
-                  ? 'Enemy Acting…'
-                  : 'Battle Actions'}
+                  ? t('chronicles.enemyActing')
+                  : t('chronicles.battleActions')}
             </h3>
 
             {activeUnit && activeUnit.faction === 'party' && battle.status === 'active' && (
@@ -610,6 +770,66 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             )}
           </div>
 
+          {/* Live Pre-Attack Combat Forecast */}
+          {liveForecast && (
+            <div
+              className="panel"
+              style={{
+                padding: 12,
+                border: '1.5px solid rgba(250, 204, 21, 0.7)',
+                background: 'rgba(30, 41, 59, 0.92)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ color: '#fde047', fontSize: '0.86rem' }}>
+                  ⚔ {t('chronicles.forecastTitle')} ({liveForecast.label})
+                </strong>
+                {liveForecast.data.likelyKo && (
+                  <span
+                    style={{
+                      background: '#dc2626',
+                      color: '#fff',
+                      padding: '1px 7px',
+                      borderRadius: 999,
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {t('chronicles.forecastLethal')}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: '0.8rem', marginTop: 6, color: '#e2e8f0' }}>
+                {liveForecast.target.name}:{' '}
+                <strong>
+                  {liveForecast.target.hp} →{' '}
+                  {Math.max(0, liveForecast.target.hp - liveForecast.data.expectedDamage)} HP
+                </strong>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  fontSize: '0.75rem',
+                  marginTop: 4,
+                  color: '#cbd5e1',
+                }}
+              >
+                <span>
+                  {t('chronicles.forecastDamage')}: <strong>{liveForecast.data.expectedDamage}</strong>
+                </span>
+                <span>CRIT {liveForecast.data.critPct}%</span>
+                {liveForecast.data.doublePct > 0 && <span>2× {liveForecast.data.doublePct}%</span>}
+                {liveForecast.data.counterPct > 0 && (
+                  <span style={{ color: '#fca5a5' }}>
+                    {t('chronicles.forecastCounter')} {liveForecast.data.counterPct}%
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Unit & Terrain Inspector */}
           {inspectedUnit && (
             <div className="panel" style={{ padding: 12 }}>
@@ -670,7 +890,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
           {/* Compact Battle Log */}
           <div className="panel" style={{ padding: 10, flex: 1, minHeight: 110 }}>
-            <strong style={{ fontSize: '0.82rem', color: '#94a3b8' }}>Chronicle Log</strong>
+            <strong style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
+              {t('chronicles.logTitle')}
+            </strong>
             <ul
               style={{
                 listStyle: 'none',
@@ -729,7 +951,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               </strong>
               <p style={{ margin: '6px 0 0 0', lineHeight: 1.45 }}>{currentDialogue.text}</p>
               <div className="muted small" style={{ marginTop: 8, textAlign: 'right' }}>
-                Click to continue ▾
+                {t('chronicles.clickContinue')}
               </div>
             </div>
           </div>
@@ -746,18 +968,18 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             <div className="settings-header">
               <h2>
                 {battle.status === 'victory'
-                  ? '🏆 Chronicle Victory!'
-                  : '↩ Retreated to Camp'}
+                  ? `🏆 ${t('chronicles.victoryTitle')}`
+                  : `↩ ${t('chronicles.retreatTitle')}`}
               </h2>
             </div>
             <div className="settings-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p className="muted">
                 {battle.status === 'victory'
-                  ? 'Every deployed hero earned +25 Shared Victory XP (and benched allies earned +15 XP)!'
-                  : 'Kaelen led a tactical retreat — every point of XP and every Level-Up has been kept!'}
+                  ? t('chronicles.victoryDesc')
+                  : t('chronicles.retreatDesc')}
               </p>
               <button className="btn gold" onClick={returnToCamp}>
-                ⛺ Return to Camp
+                ⛺ {t('chronicles.returnToCamp')}
               </button>
             </div>
           </div>

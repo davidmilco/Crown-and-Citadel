@@ -416,6 +416,33 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     power: 30,
     description: 'Promoted Archmage spell: massive diamond (◇) storm (30 damage)!',
   },
+  frost_waltz: {
+    id: 'frost_waltz',
+    name: 'Frost Waltz',
+    mpCost: 3,
+    minRange: 1,
+    maxRange: 1,
+    area: 'single',
+    targetKind: 'enemy',
+    element: 'ice',
+    power: 0,
+    physicalMult: 1.4,
+    debuffAgi: 3,
+    description: 'Crystalline rapier flourish (1.4× dmg & −3 AGI for 2 rounds).',
+  },
+  iron_bastion: {
+    id: 'iron_bastion',
+    name: 'Iron Bastion',
+    mpCost: 4,
+    minRange: 0,
+    maxRange: 2,
+    area: 'cross',
+    targetKind: 'ally',
+    element: 'holy',
+    power: 0,
+    buffDefPct: 30,
+    description: 'Warden Garrick’s fortress stance (+30% DEF in cross area for 2 rounds).',
+  },
 };
 
 export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook> = {
@@ -595,6 +622,44 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     ],
     joinsAtBattle: 3,
   },
+  lyra: {
+    id: 'lyra',
+    name: 'Lyra',
+    baseClass: 'Frost Dancer',
+    promotedClass: 'Glacial Blade',
+    portraitUrl: './portraits/lyra.jpg',
+    accentColor: '#38bdf8',
+    roleSummary: 'Secret Recruit • High-AGI Ice Duelist & Crowd Controller',
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 21, mp: 14, atk: 13, def: 7, agi: 15, mov: 6 },
+    growths: { hp: 'B', mp: 'A', atk: 'A', def: 'C', agi: 'S' },
+    learnset: [
+      { level: 1, skillId: 'frost_waltz' },
+      { level: 1, skillId: 'freeze_1' },
+      { level: 6, skillId: 'freeze_2' },
+    ],
+    joinsAtBattle: 4,
+  },
+  garrick: {
+    id: 'garrick',
+    name: 'Warden Garrick',
+    baseClass: 'Iron Warden',
+    promotedClass: 'Grand Bulwark',
+    portraitUrl: './portraits/garrick.jpg',
+    accentColor: '#f87171',
+    roleSummary: 'Secret Recruit • Reformed Ironhold Vanguard & Shield Master',
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 31, mp: 10, atk: 14, def: 13, agi: 8, mov: 5 },
+    growths: { hp: 'S', mp: 'B', atk: 'A', def: 'S', agi: 'B' },
+    learnset: [
+      { level: 1, skillId: 'iron_bastion' },
+      { level: 1, skillId: 'heavy_cleave' },
+      { level: 6, skillId: 'armor_crush' },
+    ],
+    joinsAtBattle: 6,
+  },
 };
 
 export const CHRONICLES_HERO_ORDER: ChroniclesHeroId[] = [
@@ -607,6 +672,8 @@ export const CHRONICLES_HERO_ORDER: ChroniclesHeroId[] = [
   'rowan',
   'bram',
   'aldric',
+  'lyra',
+  'garrick',
 ];
 
 export function getUnlockedSkillsForHero(

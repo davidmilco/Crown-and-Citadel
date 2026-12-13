@@ -2,16 +2,34 @@ import { useEffect, useRef } from 'react';
 import {
   chroniclesManhattan,
   computeChroniclesReachable,
+  findChroniclesPath,
   getAreaCoords,
 } from '@/engine/chronicles/engine';
 import { CHRONICLES_SKILLS } from '@/engine/chronicles/roster';
 import type {
   ChroniclesBattleState,
   ChroniclesCoord,
+  ChroniclesUnit,
 } from '@/engine/chronicles/types';
 import type { ChroniclesMoveAnim } from '@/store/chroniclesStore';
+import { getChroniclesSpriteKey } from '@/ui/chronicles/chroniclesSprites';
 
 const CELL = 54;
+
+const spriteCache = new Map<string, HTMLImageElement | 'failed'>();
+
+function getChroniclesSpriteImage(u: ChroniclesUnit): HTMLImageElement | null {
+  const key = getChroniclesSpriteKey(u);
+  if (!key) return null;
+  const cached = spriteCache.get(key);
+  if (cached === 'failed') return null;
+  if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+  const img = new Image();
+  img.src = `./chronicles/sprites/${key}.png`;
+  img.onerror = () => spriteCache.set(key, 'failed');
+  spriteCache.set(key, img);
+  return null;
+}
 
 interface ChroniclesMapCanvasProps {
   battle: ChroniclesBattleState;
@@ -24,16 +42,177 @@ interface ChroniclesMapCanvasProps {
   onClickTile: (coord: ChroniclesCoord) => void;
 }
 
-const portraitCache = new Map<string, HTMLImageElement>();
+/**
+ * Draws a crisp 16-bit Shining Force-inspired standing RPG sprite on the tactical grid
+ * with distinct class silhouettes, weapons, capes, wings, and promoted gold trim!
+ */
+function drawRpgMapSprite(
+  ctx: CanvasRenderingContext2D,
+  u: ChroniclesUnit,
+  cx: number,
+  cy: number,
+  now: number,
+  isMoving: boolean
+): void {
+  const walkSwing = isMoving ? Math.sin(now / 55) * 4 : Math.sin(now / 360 + cx) * 1;
+  const isParty = u.faction === 'party';
+  const primary = u.accentColor;
+  const trim = u.promoted || u.isLeader ? '#fde047' : isParty ? '#e2e8f0' : '#fca5a5';
+  const skin = u.enemyArchetype === 'boss' ? '#cbd5e1' : '#fed7aa';
 
-function getPortraitImage(url: string): HTMLImageElement | null {
-  if (typeof window === 'undefined') return null;
-  const existing = portraitCache.get(url);
-  if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
-  const img = new Image();
-  img.src = url;
-  portraitCache.set(url, img);
-  return null;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Flying wings (Percy / Wyverns)
+  if (u.flying) {
+    const flap = Math.sin(now / 150 + cx) * 5;
+    ctx.fillStyle = isParty ? '#f8fafc' : '#9d174d';
+    ctx.beginPath();
+    ctx.moveTo(-4, -2);
+    ctx.lineTo(-22, -12 + flap);
+    ctx.lineTo(-16, 4 + flap * 0.5);
+    ctx.closePath();
+    ctx.moveTo(4, -2);
+    ctx.lineTo(22, -12 + flap);
+    ctx.lineTo(16, 4 + flap * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // Flowing cloak / cape behind body
+  ctx.fillStyle = isParty ? primary : '#7f1d1d';
+  ctx.beginPath();
+  ctx.moveTo(-8, -4);
+  ctx.lineTo(-12 - walkSwing * 0.4, 13);
+  ctx.lineTo(12 - walkSwing * 0.4, 13);
+  ctx.lineTo(8, -4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Legs / mount
+  if (u.heroId === 'tilly') {
+    // Cavalry warhorse silhouette
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-13, 3, 26, 9);
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillRect(-10, 4, 20, 5);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-11, 12, 4, 6 + walkSwing * 0.4);
+    ctx.fillRect(7, 12, 4, 6 - walkSwing * 0.4);
+  } else {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-6, 9, 4, 7 + walkSwing * 0.4);
+    ctx.fillRect(2, 9, 4, 7 - walkSwing * 0.4);
+  }
+
+  // Torso / armor tunic
+  const bodyW = u.heroId === 'bram' || u.isBoss ? 18 : 14;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-bodyW / 2 - 1, -5, bodyW + 2, 16);
+  ctx.fillStyle = primary;
+  ctx.fillRect(-bodyW / 2, -4, bodyW, 14);
+  // Belt / chest trim
+  ctx.fillStyle = trim;
+  ctx.fillRect(-bodyW / 2, 5, bodyW, 2.5);
+
+  // Head & hair/helm
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(0, -11, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(0, -10.5, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Class headgear / hair
+  if (u.heroId === 'mona' || u.heroId === 'aldric' || u.enemyArchetype === 'mage') {
+    // Pointed mage hood / wizard hat
+    ctx.fillStyle = primary;
+    ctx.beginPath();
+    ctx.moveTo(-9, -12);
+    ctx.lineTo(0, -23);
+    ctx.lineTo(9, -12);
+    ctx.closePath();
+    ctx.fill();
+  } else if (u.heroId === 'wren' || u.heroId === 'garrick' || u.enemyArchetype === 'knight' || u.isBoss) {
+    // Knight crest helm
+    ctx.fillStyle = u.isBoss ? '#dc2626' : '#94a3b8';
+    ctx.fillRect(-7, -18, 14, 7);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-2, -22, 4, 6);
+  } else {
+    // Hair crown
+    ctx.fillStyle =
+      u.heroId === 'sera'
+        ? '#b45309'
+        : u.heroId === 'lyra'
+          ? '#e0f2fe'
+          : u.heroId === 'bram'
+            ? '#78350f'
+            : u.heroId === 'rowan'
+              ? '#1e293b'
+              : '#7c2d12';
+    ctx.beginPath();
+    ctx.arc(0, -13, 6.8, Math.PI, 0);
+    ctx.fill();
+  }
+
+  // Distinct Class Weapon Silhouette (Right hand)
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.2;
+  if (u.heroId === 'mona' || u.heroId === 'sera' || u.heroId === 'aldric' || u.enemyArchetype === 'mage') {
+    // Glowing arcane / healing staff
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(9, -16, 3, 28);
+    ctx.fillStyle = u.heroId === 'sera' ? '#fde047' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(10.5, -17, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (u.heroId === 'rowan' || u.enemyArchetype === 'archer') {
+    // Longbow arc
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(10, 0, 11, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+  } else if (u.heroId === 'bram') {
+    // Massive twin-edged battleaxe
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(10, -18, 3, 28);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(5, -18, 13, 8);
+  } else if (u.heroId === 'tilly') {
+    // Long cavalry lance
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(9, -22, 3, 30);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(10.5, -26);
+    ctx.lineTo(14, -19);
+    ctx.lineTo(7, -19);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // Gleaming sword / rapier
+    ctx.fillStyle = u.heroId === 'lyra' ? '#7dd3fc' : '#f1f5f9';
+    ctx.fillRect(9, -17, 3, 19);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(6, 1, 9, 2.5);
+  }
+
+  // Left-hand shield for Wren / Kaelen / Knights / Bosses
+  if (u.heroId === 'wren' || u.heroId === 'kaelen' || u.heroId === 'garrick' || u.enemyArchetype === 'knight') {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-14, -4, 9, 13);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-13, -3, 7, 11);
+  }
+
+  ctx.restore();
 }
 
 export function ChroniclesMapCanvas({
@@ -178,16 +357,39 @@ export function ChroniclesMapCanvas({
       const activeUnit = battle.units.find((u) => u.id === battle.activeUnitId && u.hp > 0);
       const origin = stagedMove ?? (activeUnit ? { x: activeUnit.x, y: activeUnit.y } : null);
 
-      // 2. Movement / Attack / Skill Range Overlays
+      // 2. Movement / Attack / Skill Range Overlays + Path Preview Line
       if (activeUnit && activeUnit.faction === 'party' && battle.status === 'active') {
-        if (actionMode === 'move') {
+        if (actionMode === 'move' || actionMode === 'menu') {
           const reach = computeChroniclesReachable(battle, activeUnit);
           for (const c of reach) {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.3)';
             ctx.fillRect(c.x * CELL + 2, c.y * CELL + 2, CELL - 4, CELL - 4);
-            ctx.strokeStyle = 'rgba(186, 230, 253, 0.82)';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.78)';
+            ctx.lineWidth = 1.8;
             ctx.strokeRect(c.x * CELL + 3, c.y * CELL + 3, CELL - 6, CELL - 6);
+          }
+          // Golden path preview arrow when hovering a reachable tile
+          if (
+            hoveredCoord &&
+            reach.some((c) => c.x === hoveredCoord.x && c.y === hoveredCoord.y) &&
+            (hoveredCoord.x !== activeUnit.x || hoveredCoord.y !== activeUnit.y)
+          ) {
+            const path = findChroniclesPath(battle, activeUnit, hoveredCoord);
+            if (path.length > 1) {
+              ctx.save();
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 4;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.setLineDash([6, 4]);
+              ctx.beginPath();
+              ctx.moveTo(path[0].x * CELL + CELL / 2, path[0].y * CELL + CELL / 2);
+              for (let i = 1; i < path.length; i++) {
+                ctx.lineTo(path[i].x * CELL + CELL / 2, path[i].y * CELL + CELL / 2);
+              }
+              ctx.stroke();
+              ctx.restore();
+            }
           }
         } else if (actionMode === 'attack' && origin) {
           for (let y = 0; y < battle.height; y++) {
@@ -217,7 +419,6 @@ export function ChroniclesMapCanvas({
                 }
               }
             }
-            // Live AoE (+ cross / ◇ diamond) preview around hovered tile!
             if (hoveredCoord) {
               const dist = chroniclesManhattan(origin, hoveredCoord);
               if (dist >= sk.minRange && dist <= sk.maxRange) {
@@ -238,7 +439,7 @@ export function ChroniclesMapCanvas({
         }
       }
 
-      // 3. Draw Units (portrait medallions with smooth path-hop movement, active spotlight & HP/MP bars)
+      // 3. Draw Standing 16-Bit RPG Units with smooth hop-march & HP bars
       for (const u of battle.units) {
         if (u.hp <= 0) continue;
         let drawX =
@@ -246,6 +447,7 @@ export function ChroniclesMapCanvas({
         let drawY =
           activeUnit && u.id === activeUnit.id && stagedMove ? stagedMove.y : u.y;
         let hopOffset = 0;
+        let isMoving = false;
 
         if (moveAnim && moveAnim.unitId === u.id && moveAnim.path.length > 1) {
           const elapsed = Math.max(0, now - moveAnim.startedAt);
@@ -257,69 +459,49 @@ export function ChroniclesMapCanvas({
           const p1 = moveAnim.path[segIdx + 1];
           drawX = p0.x + (p1.x - p0.x) * segT;
           drawY = p0.y + (p1.y - p0.y) * segT;
-          hopOffset = progressSteps < totalSteps ? Math.sin(segT * Math.PI) * 8 : 0;
+          isMoving = progressSteps < totalSteps;
+          hopOffset = isMoving ? Math.sin(segT * Math.PI) * 8 : 0;
         }
 
         const cx = drawX * CELL + CELL / 2;
-        const bob = Math.sin(now / 280 + drawX + drawY) * (u.flying ? 3.5 : 1.5);
-        const cy = drawY * CELL + CELL / 2 - 2 + bob - hopOffset;
+        const bob = Math.sin(now / 280 + drawX + drawY) * (u.flying ? 3.5 : 1.2);
+        const cy = drawY * CELL + CELL / 2 + bob - hopOffset;
         const isActive = activeUnit?.id === u.id;
 
         // Ground shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(cx, drawY * CELL + CELL - 10, 15, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, drawY * CELL + CELL - 10, 14, 5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Active unit pulsing gold spotlight ring
+        // Active unit pulsing gold floor ring
         if (isActive) {
-          const glow = 0.7 + Math.sin(now / 180) * 0.3;
+          const glow = 0.65 + Math.sin(now / 180) * 0.35;
           ctx.strokeStyle = `rgba(250, 204, 21, ${glow})`;
-          ctx.lineWidth = 3.5;
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.arc(cx, cy, 21, 0, Math.PI * 2);
+          ctx.ellipse(cx, drawY * CELL + CELL - 11, 19, 8, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
 
-        // Portrait medallion clipped to circle
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, 17, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.fillStyle = u.faction === 'party' ? '#1d4ed8' : '#991b1b';
-        ctx.fill();
-        ctx.clip();
-        const img = getPortraitImage(u.portraitUrl);
-        if (img) {
-          ctx.drawImage(img, cx - 18, cy - 18, 36, 36);
+        // Standing RPG sprite (prefer custom 16-bit HD-2D PNG when available)
+        const spriteImg = getChroniclesSpriteImage(u);
+        if (spriteImg) {
+          const drawSize = Math.round(CELL * 1.12);
+          const tilt = isMoving ? Math.sin(now / 55) * 0.08 : 0;
+          ctx.save();
+          ctx.translate(cx, drawY * CELL + CELL - 7 - hopOffset + bob * 0.5);
+          if (tilt !== 0) ctx.rotate(tilt);
+          ctx.drawImage(spriteImg, -drawSize / 2, -drawSize + 4, drawSize, drawSize);
+          ctx.restore();
         } else {
-          ctx.fillStyle = u.accentColor;
-          ctx.fillRect(cx - 17, cy - 17, 34, 34);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 14px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(u.name[0], cx, cy);
+          drawRpgMapSprite(ctx, u, cx, cy, now, isMoving);
         }
-        ctx.restore();
-
-        // Rim border (gold for Kaelen/promoted, blue for party, crimson for enemy)
-        ctx.strokeStyle = u.isLeader
-          ? '#fde047'
-          : u.isBoss
-            ? '#f97316'
-            : u.faction === 'party'
-              ? '#60a5fa'
-              : '#f87171';
-        ctx.lineWidth = u.isLeader || u.isBoss ? 3 : 2.2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 17, 0, Math.PI * 2);
-        ctx.stroke();
 
         // Crisp HP bar at bottom of tile
         const barW = CELL - 12;
         const barX = drawX * CELL + 6;
-        const barY = drawY * CELL + CELL - 8;
+        const barY = drawY * CELL + CELL - 7;
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
         const hpRatio = Math.max(0, Math.min(1, u.hp / u.maxHp));
@@ -335,13 +517,13 @@ export function ChroniclesMapCanvas({
         if (u.isLeader || u.isBoss) {
           ctx.fillStyle = '#0f172a';
           ctx.beginPath();
-          ctx.arc(drawX * CELL + CELL - 10, drawY * CELL + 10, 7, 0, Math.PI * 2);
+          ctx.arc(drawX * CELL + CELL - 9, drawY * CELL + 9, 7, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = u.isLeader ? '#fde047' : '#f97316';
           ctx.font = 'bold 10px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(u.isLeader ? '★' : '👑', drawX * CELL + CELL - 10, drawY * CELL + 10.5);
+          ctx.fillText(u.isLeader ? '★' : '👑', drawX * CELL + CELL - 9, drawY * CELL + 9.5);
         }
       }
 

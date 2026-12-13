@@ -1,4 +1,16 @@
 import { create } from 'zustand';
+import { setBgmTrack, type BgmTrack } from '@/audio/bgm';
+import {
+  playAttackSfx,
+  playCritSfx,
+  playDefeatFanfare,
+  playHealSfx,
+  playHeroPowerSfx,
+  playKoSfx,
+  playMoveSfx,
+  playSelectSfx,
+  playVictoryFanfare,
+} from '@/audio/sfx';
 import { CHRONICLES_BATTLES, getChroniclesBattleById } from '@/engine/chronicles/battles';
 import {
   chooseChroniclesEnemyAction,
@@ -89,6 +101,51 @@ export interface ChroniclesStore {
   resetChronicles: () => void;
 }
 
+function bgmForChroniclesBattle(battleNumber: number): BgmTrack {
+  if (battleNumber === 2) return 'battle_archipelago';
+  if (battleNumber === 4 || battleNumber === 5) return 'battle_alpine';
+  if (battleNumber >= 6 || battleNumber === 3) return 'battle_obsidian';
+  return 'battle_solaria';
+}
+
+function playCutawayAudio(
+  cutaway: ChroniclesCutawayEvent | null,
+  nextStatus: ChroniclesBattleState['status']
+): void {
+  if (cutaway) {
+    const isHealOrBuff =
+      cutaway.element === 'holy' ||
+      (cutaway.hits.length > 0 && cutaway.hits.every((h) => h.damage === 0));
+    if (isHealOrBuff) {
+      playHealSfx();
+    } else if (
+      cutaway.element === 'fire' ||
+      cutaway.element === 'ice' ||
+      cutaway.element === 'lightning'
+    ) {
+      playAttackSfx('battle_mage');
+    } else if (cutaway.element === 'wind') {
+      playAttackSfx('gryphon_riders');
+    } else {
+      playAttackSfx('swordsmen');
+    }
+    if (cutaway.hits.some((h) => h.isCrit)) {
+      playCritSfx();
+    }
+    if (cutaway.hits.some((h) => h.ko) || cutaway.counterHit?.ko) {
+      playKoSfx(0.16);
+    }
+    if (cutaway.levelUps.length > 0) {
+      playHeroPowerSfx(true);
+    }
+  }
+  if (nextStatus === 'victory') {
+    playVictoryFanfare();
+  } else if (nextStatus === 'retreat') {
+    playDefeatFanfare();
+  }
+}
+
 export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
   function maybeScheduleEnemyTurn() {
     const st = get();
@@ -126,6 +183,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       const moveMs = path.length > 1 ? (path.length - 1) * msPerStep + 140 : 120;
 
       if (path.length > 1) {
+        playMoveSfx(actor.flying ? 'air' : actor.mov >= 6 ? 'horse' : 'foot', path.length - 1);
         set({
           moveAnim: {
             unitId: actor.id,
@@ -148,6 +206,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           enemyAction
         );
         saveChroniclesProgress(latest.profileId, nextProgress);
+        playCutawayAudio(nextBattle.lastCutaway, nextBattle.status);
 
         const victoryLines =
           nextBattle.status === 'victory' && latest.activeBattleDef
@@ -190,6 +249,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
 
     loadForProfile: (profileId) => {
       const progress = loadChroniclesProgress(profileId);
+      setBgmTrack('realm_map');
       set({
         profileId,
         progress,
@@ -211,6 +271,8 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       const def = getChroniclesBattleById(battleId) ?? CHRONICLES_BATTLES[0];
       const st = get();
       const battle = createChroniclesBattleState(def, st.progress, Date.now() & 0x7fffffff);
+      setBgmTrack(bgmForChroniclesBattle(def.number));
+      playSelectSfx();
       set({
         view: 'battle',
         battle,
@@ -252,6 +314,14 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           const fromPos = st.stagedMove ?? { x: actor.x, y: actor.y };
           const tempActor = { ...actor, x: fromPos.x, y: fromPos.y };
           const path = findChroniclesPath(st.battle, tempActor, coord);
+          if (path.length > 1) {
+            playMoveSfx(
+              actor.flying ? 'air' : actor.mov >= 6 ? 'horse' : 'foot',
+              path.length - 1
+            );
+          } else {
+            playSelectSfx();
+          }
           set({
             stagedMove: coord,
             moveAnim:
@@ -277,6 +347,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
               { type: 'ATTACK', moveTo: originNow, targetId: directTarget.id }
             );
             saveChroniclesProgress(st.profileId, nextProgress);
+            playCutawayAudio(nextBattle.lastCutaway, nextBattle.status);
             const victoryLines =
               nextBattle.status === 'victory' && st.activeBattleDef
                 ? [...st.activeBattleDef.victoryLines]
@@ -315,6 +386,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           { type: 'ATTACK', moveTo: origin, targetId: target.id }
         );
         saveChroniclesProgress(st.profileId, nextProgress);
+        playCutawayAudio(nextBattle.lastCutaway, nextBattle.status);
         const victoryLines =
           nextBattle.status === 'victory' && st.activeBattleDef
             ? [...st.activeBattleDef.victoryLines]
@@ -347,6 +419,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           { type: 'SKILL', moveTo: origin, skillId: skill.id, targetCoord: coord }
         );
         saveChroniclesProgress(st.profileId, nextProgress);
+        playCutawayAudio(nextBattle.lastCutaway, nextBattle.status);
         const victoryLines =
           nextBattle.status === 'victory' && st.activeBattleDef
             ? [...st.activeBattleDef.victoryLines]
@@ -380,6 +453,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         { type: 'WAIT', moveTo: origin }
       );
       saveChroniclesProgress(st.profileId, nextProgress);
+      playSelectSfx();
       set({
         battle: nextBattle,
         progress: nextProgress,
@@ -409,6 +483,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           { type: 'SKILL', moveTo: origin, skillId, targetCoord: origin }
         );
         saveChroniclesProgress(st.profileId, nextProgress);
+        playCutawayAudio(nextBattle.lastCutaway, nextBattle.status);
         set({
           battle: nextBattle,
           progress: nextProgress,
@@ -454,10 +529,12 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         },
       };
       saveChroniclesProgress(st.profileId, nextProgress);
+      playHeroPowerSfx(true);
       set({ progress: nextProgress });
     },
 
     returnToCamp: () => {
+      setBgmTrack('realm_map');
       set({
         view: 'camp',
         battle: null,

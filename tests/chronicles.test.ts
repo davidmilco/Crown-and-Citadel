@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
+import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
 import {
   chooseChroniclesEnemyAction,
+  computeChroniclesForecast,
   computeChroniclesReachable,
   computeProportionalDamageXp,
   createChroniclesBattleState,
@@ -10,16 +12,20 @@ import {
 } from '@/engine/chronicles/engine';
 import {
   awardHeroXp,
+  CHRONICLES_HERO_BOOKS,
   CHRONICLES_HERO_ORDER,
   createInitialChroniclesProgress,
   promoteChroniclesHero,
 } from '@/engine/chronicles/roster';
 
-describe('Version 10.0 — Shining Chronicles Vertical Slice', () => {
-  it('validates all 3 vertical-slice battles, 9 Character Books, and AGI Initiative Queue', () => {
+describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
+  it('validates all 8 story battles, 11 Character Books (including Lyra & Garrick), and AGI Initiative Queue', () => {
     const progress = createInitialChroniclesProgress();
-    expect(CHRONICLES_HERO_ORDER.length).toBe(9);
-    expect(CHRONICLES_BATTLES.length).toBe(3);
+    expect(CHRONICLES_HERO_ORDER.length).toBe(11);
+    expect(CHRONICLES_HERO_BOOKS.lyra.name).toBe('Lyra');
+    expect(CHRONICLES_HERO_BOOKS.garrick.name).toBe('Warden Garrick');
+    expect(CHRONICLES_BATTLES.length).toBe(8);
+    expect(CHRONICLES_CAMPFIRE_SCENES.length).toBe(5);
 
     for (const def of CHRONICLES_BATTLES) {
       const state = createChroniclesBattleState(def, progress, 1001);
@@ -81,6 +87,10 @@ describe('Version 10.0 — Shining Chronicles Vertical Slice', () => {
     expect(reach.length).toBeGreaterThan(1);
 
     const enemy = state.units.find((u) => u.faction === 'enemy')!;
+    const forecast = computeChroniclesForecast(state, active, { x: active.x, y: active.y }, enemy, null);
+    expect(forecast.expectedDamage).toBeGreaterThan(0);
+    expect(forecast.critPct).toBeGreaterThan(0);
+
     const enemyState = structuredClone(state);
     enemyState.activeUnitId = enemy.id;
     const aiAction = chooseChroniclesEnemyAction(enemyState);

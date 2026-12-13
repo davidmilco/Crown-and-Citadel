@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChroniclesCutawayEvent, SkillElement } from '@/engine/chronicles/types';
+import { getChroniclesCutawaySpriteUrl } from '@/ui/chronicles/chroniclesSprites';
 
 interface ChroniclesCutawayModalProps {
   cutaway: ChroniclesCutawayEvent;
@@ -19,14 +20,112 @@ export function ChroniclesCutawayModal({
   cutaway,
   onDismiss,
 }: ChroniclesCutawayModalProps) {
-  const [phase, setPhase] = useState<'windup' | 'impact' | 'done'>('windup');
+  const [phase, setPhase] = useState<'windup' | 'lunge' | 'impact' | 'done'>('windup');
+  const vfxCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const elem = ELEMENT_COLORS[cutaway.element];
   const primaryHit = cutaway.hits[0];
+  const actorSpriteUrl = getChroniclesCutawaySpriteUrl(cutaway.actorId);
+  const targetSpriteUrl = primaryHit ? getChroniclesCutawaySpriteUrl(primaryHit.targetId) : null;
+
+  // Real-time Canvas 2D Spell & Slash VFX layer over the painted HD-2D backdrop
+  useEffect(() => {
+    const canvas = vfxCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    const started = performance.now();
+    const targetX = cutaway.actorFaction === 'party' ? 185 : 635;
+    const targetY = 175;
+
+    const drawVfx = (now: number) => {
+      const t = (now - started) / 1000;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (t >= 0.24 && t <= 1.05) {
+        const p = (t - 0.24) / 0.81;
+        const alpha = Math.max(0, 1 - p);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        if (cutaway.element === 'physical') {
+          // Sweeping steel slash arc
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 8 * (1 - p * 0.6);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(targetX, targetY, 64, -Math.PI * 0.75, -Math.PI * 0.75 + Math.PI * 1.15 * Math.min(1, p * 2.2));
+          ctx.stroke();
+        } else if (cutaway.element === 'fire') {
+          // Rising solar flame pillar
+          for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2 + t * 5;
+            const rad = 18 + p * 68;
+            ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#facc15';
+            ctx.beginPath();
+            ctx.arc(targetX + Math.cos(ang) * rad * 0.6, targetY - p * 75 + Math.sin(ang) * 24, 14 * (1 - p * 0.7), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (cutaway.element === 'ice') {
+          // Shattering diamond ice crystals
+          ctx.fillStyle = '#7dd3fc';
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const dist = 16 + p * 78;
+            const x = targetX + Math.cos(ang) * dist;
+            const y = targetY + Math.sin(ang) * dist;
+            ctx.beginPath();
+            ctx.moveTo(x, y - 10);
+            ctx.lineTo(x + 7, y);
+            ctx.lineTo(x, y + 10);
+            ctx.lineTo(x - 7, y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (cutaway.element === 'lightning') {
+          // Forked sky-to-ground lightning bolt
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(targetX, 0);
+          ctx.lineTo(targetX - 22, 65);
+          ctx.lineTo(targetX + 18, 120);
+          ctx.lineTo(targetX, targetY + 20);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (cutaway.element === 'holy') {
+          // Expanding radiant heal/blessing rings
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(targetX, targetY + 25 - p * 60, 26 + p * 54, 14 + p * 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (cutaway.element === 'wind') {
+          // Gale streaks
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 4;
+          for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.moveTo(targetX - 90 + p * 120, targetY + i * 18);
+            ctx.lineTo(targetX + 40 + p * 120, targetY + i * 18 - 10);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      raf = requestAnimationFrame(drawVfx);
+    };
+    raf = requestAnimationFrame(drawVfx);
+    return () => cancelAnimationFrame(raf);
+  }, [cutaway.id, cutaway.element, cutaway.actorFaction]);
 
   useEffect(() => {
     setPhase('windup');
-    const t1 = window.setTimeout(() => setPhase('impact'), 280);
-    const t2 = window.setTimeout(() => setPhase('done'), 920);
+    const t1 = window.setTimeout(() => setPhase('lunge'), 180);
+    const t2 = window.setTimeout(() => setPhase('impact'), 340);
+    const t3 = window.setTimeout(() => setPhase('done'), 940);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();
@@ -37,11 +136,107 @@ export function ChroniclesCutawayModal({
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
       window.removeEventListener('keydown', onKey);
     };
   }, [cutaway.id, onDismiss]);
 
   const actorOnRight = cutaway.actorFaction === 'party';
+
+  const getCombatantTransform = (side: 'left' | 'right'): string => {
+    const isActor = (side === 'right' && actorOnRight) || (side === 'left' && !actorOnRight);
+    const dir = side === 'right' ? -1 : 1; // direction toward center of stage
+    if (isActor) {
+      if (phase === 'windup') {
+        return `translateX(${-dir * 16}px) rotate(${-dir * 5}deg) scaleY(0.95)`;
+      }
+      if (phase === 'lunge') {
+        return `translateX(${dir * 135}px) translateY(-14px) rotate(${dir * 9}deg) scale(1.08)`;
+      }
+      if (phase === 'impact') {
+        return `translateX(${dir * 92}px) translateY(-4px) rotate(${dir * 4}deg) scale(1.04)`;
+      }
+      return 'none';
+    }
+    // Target / Defender recoil
+    if (phase === 'impact') {
+      return `translateX(${-dir * 22}px) rotate(${-dir * 7}deg)`;
+    }
+    return 'none';
+  };
+
+  const renderCombatantVisual = (
+    spriteUrl: string | null,
+    portraitUrl: string,
+    name: string,
+    borderColor: string,
+    faceLeft: boolean,
+    isDamaged: boolean,
+    isKo: boolean
+  ) => {
+    if (spriteUrl) {
+      return (
+        <div
+          style={{
+            position: 'relative',
+            width: 154,
+            height: 154,
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+          }}
+        >
+          {/* Soft ground shadow beneath standing sprite */}
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 6,
+              width: 96,
+              height: 20,
+              borderRadius: '50%',
+              background: 'rgba(0, 0, 0, 0.52)',
+              filter: 'blur(3px)',
+            }}
+          />
+          <img
+            src={spriteUrl}
+            alt={name}
+            style={{
+              width: 152,
+              height: 152,
+              objectFit: 'contain',
+              imageRendering: 'pixelated',
+              transform: faceLeft ? 'scaleX(-1)' : 'none',
+              opacity: isKo ? 0.28 : 1,
+              filter: isDamaged
+                ? 'brightness(1.85) drop-shadow(0 0 14px rgba(254,240,138,0.95))'
+                : 'drop-shadow(0 8px 12px rgba(0,0,0,0.65))',
+              transition: 'opacity 320ms ease, filter 120ms ease',
+              position: 'relative',
+              zIndex: 1,
+            }}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <img
+        src={portraitUrl}
+        alt={name}
+        style={{
+          width: 126,
+          height: 126,
+          objectFit: 'cover',
+          borderRadius: 14,
+          border: `3px solid ${borderColor}`,
+          opacity: isKo ? 0.35 : 1,
+          filter: isDamaged ? 'brightness(1.45)' : 'none',
+          boxShadow: '0 10px 26px rgba(0,0,0,0.65)',
+        }}
+      />
+    );
+  };
 
   return (
     <div
@@ -100,7 +295,20 @@ export function ChroniclesCutawayModal({
             {elem.icon} {cutaway.actorName} — {cutaway.skillName}!
           </div>
 
-          {/* Elemental Impact Flash */}
+          {/* Elemental Impact Flash + Canvas 2D Spell/Slash VFX */}
+          <canvas
+            ref={vfxCanvasRef}
+            width={820}
+            height={310}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 3,
+            }}
+          />
           {phase === 'impact' && (
             <div
               style={{
@@ -119,32 +327,25 @@ export function ChroniclesCutawayModal({
               flexDirection: 'column',
               alignItems: 'center',
               gap: 8,
-              transform:
-                !actorOnRight && phase === 'impact'
-                  ? 'translateX(44px) scale(1.06)'
-                  : actorOnRight && phase === 'impact'
-                    ? 'translateX(-14px)'
-                    : 'none',
-              transition: 'transform 180ms cubic-bezier(0.2, 0.9, 0.2, 1)',
-              zIndex: 2,
+              transform: getCombatantTransform('left'),
+              transition:
+                phase === 'lunge'
+                  ? 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)'
+                  : 'transform 220ms cubic-bezier(0.2, 0.9, 0.2, 1)',
+              zIndex: !actorOnRight ? 3 : 2,
             }}
           >
             {actorOnRight && primaryHit ? (
               <>
-                <img
-                  src={primaryHit.targetPortraitUrl}
-                  alt={primaryHit.targetName}
-                  style={{
-                    width: 126,
-                    height: 126,
-                    objectFit: 'cover',
-                    borderRadius: 14,
-                    border: `3px solid ${primaryHit.healed > 0 ? '#4ade80' : '#ef4444'}`,
-                    opacity: phase !== 'windup' && primaryHit.ko ? 0.35 : 1,
-                    filter: phase === 'impact' ? 'brightness(1.45)' : 'none',
-                    boxShadow: '0 10px 26px rgba(0,0,0,0.65)',
-                  }}
-                />
+                {renderCombatantVisual(
+                  targetSpriteUrl,
+                  primaryHit.targetPortraitUrl,
+                  primaryHit.targetName,
+                  primaryHit.healed > 0 ? '#4ade80' : '#ef4444',
+                  false,
+                  phase === 'impact',
+                  (phase === 'impact' || phase === 'done') && primaryHit.ko
+                )}
                 <div style={{ textAlign: 'center' }}>
                   <strong style={{ color: '#f8fafc', fontSize: '0.95rem' }}>
                     {primaryHit.targetName}
@@ -164,7 +365,7 @@ export function ChroniclesCutawayModal({
                     <div
                       style={{
                         width: `${Math.round(
-                          ((phase === 'windup'
+                          ((phase === 'windup' || phase === 'lunge'
                             ? primaryHit.targetHpBefore
                             : primaryHit.targetHpAfter) /
                             primaryHit.targetMaxHp) *
@@ -177,32 +378,31 @@ export function ChroniclesCutawayModal({
                     />
                   </div>
                   <small style={{ color: '#cbd5e1' }}>
-                    {phase === 'windup' ? primaryHit.targetHpBefore : primaryHit.targetHpAfter} /{' '}
-                    {primaryHit.targetMaxHp} HP
+                    {phase === 'windup' || phase === 'lunge'
+                      ? primaryHit.targetHpBefore
+                      : primaryHit.targetHpAfter}{' '}
+                    / {primaryHit.targetMaxHp} HP
                   </small>
                 </div>
               </>
             ) : (
               <>
-                <img
-                  src={cutaway.actorPortraitUrl}
-                  alt={cutaway.actorName}
-                  style={{
-                    width: 126,
-                    height: 126,
-                    objectFit: 'cover',
-                    borderRadius: 14,
-                    border: `3px solid ${cutaway.actorAccentColor}`,
-                    boxShadow: '0 10px 26px rgba(0,0,0,0.65)',
-                  }}
-                />
+                {renderCombatantVisual(
+                  actorSpriteUrl,
+                  cutaway.actorPortraitUrl,
+                  cutaway.actorName,
+                  cutaway.actorAccentColor,
+                  false,
+                  false,
+                  false
+                )}
                 <strong style={{ color: '#f8fafc' }}>{cutaway.actorName}</strong>
               </>
             )}
           </div>
 
           {/* Center Floating Damage / Heal Readout */}
-          {phase !== 'windup' && primaryHit && (
+          {(phase === 'impact' || phase === 'done') && primaryHit && (
             <div
               style={{
                 alignSelf: 'center',
@@ -263,30 +463,25 @@ export function ChroniclesCutawayModal({
               flexDirection: 'column',
               alignItems: 'center',
               gap: 8,
-              transform:
-                actorOnRight && phase === 'impact'
-                  ? 'translateX(-44px) scale(1.06)'
-                  : !actorOnRight && phase === 'impact'
-                    ? 'translateX(14px)'
-                    : 'none',
-              transition: 'transform 180ms cubic-bezier(0.2, 0.9, 0.2, 1)',
-              zIndex: 2,
+              transform: getCombatantTransform('right'),
+              transition:
+                phase === 'lunge'
+                  ? 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)'
+                  : 'transform 220ms cubic-bezier(0.2, 0.9, 0.2, 1)',
+              zIndex: actorOnRight ? 3 : 2,
             }}
           >
             {actorOnRight ? (
               <>
-                <img
-                  src={cutaway.actorPortraitUrl}
-                  alt={cutaway.actorName}
-                  style={{
-                    width: 126,
-                    height: 126,
-                    objectFit: 'cover',
-                    borderRadius: 14,
-                    border: `3px solid ${cutaway.actorAccentColor}`,
-                    boxShadow: '0 10px 26px rgba(0,0,0,0.65)',
-                  }}
-                />
+                {renderCombatantVisual(
+                  actorSpriteUrl,
+                  cutaway.actorPortraitUrl,
+                  cutaway.actorName,
+                  cutaway.actorAccentColor,
+                  true,
+                  false,
+                  false
+                )}
                 <div style={{ textAlign: 'center' }}>
                   <strong style={{ color: '#f8fafc', fontSize: '0.95rem' }}>
                     {cutaway.actorName}
@@ -296,20 +491,15 @@ export function ChroniclesCutawayModal({
               </>
             ) : primaryHit ? (
               <>
-                <img
-                  src={primaryHit.targetPortraitUrl}
-                  alt={primaryHit.targetName}
-                  style={{
-                    width: 126,
-                    height: 126,
-                    objectFit: 'cover',
-                    borderRadius: 14,
-                    border: '3px solid #60a5fa',
-                    opacity: phase !== 'windup' && primaryHit.ko ? 0.35 : 1,
-                    filter: phase === 'impact' ? 'brightness(1.45)' : 'none',
-                    boxShadow: '0 10px 26px rgba(0,0,0,0.65)',
-                  }}
-                />
+                {renderCombatantVisual(
+                  targetSpriteUrl,
+                  primaryHit.targetPortraitUrl,
+                  primaryHit.targetName,
+                  '#60a5fa',
+                  true,
+                  phase === 'impact',
+                  (phase === 'impact' || phase === 'done') && primaryHit.ko
+                )}
                 <div style={{ textAlign: 'center' }}>
                   <strong style={{ color: '#f8fafc', fontSize: '0.95rem' }}>
                     {primaryHit.targetName}
@@ -328,7 +518,7 @@ export function ChroniclesCutawayModal({
                     <div
                       style={{
                         width: `${Math.round(
-                          ((phase === 'windup'
+                          ((phase === 'windup' || phase === 'lunge'
                             ? primaryHit.targetHpBefore
                             : primaryHit.targetHpAfter) /
                             primaryHit.targetMaxHp) *
@@ -341,8 +531,10 @@ export function ChroniclesCutawayModal({
                     />
                   </div>
                   <small style={{ color: '#cbd5e1' }}>
-                    {phase === 'windup' ? primaryHit.targetHpBefore : primaryHit.targetHpAfter} /{' '}
-                    {primaryHit.targetMaxHp} HP
+                    {phase === 'windup' || phase === 'lunge'
+                      ? primaryHit.targetHpBefore
+                      : primaryHit.targetHpAfter}{' '}
+                    / {primaryHit.targetMaxHp} HP
                   </small>
                 </div>
               </>

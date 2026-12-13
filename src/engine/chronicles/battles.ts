@@ -452,6 +452,341 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       },
     ],
   },
+  {
+    id: 'chronicles_b4_frostpeak',
+    number: 4,
+    title: 'Battle IV: Frostpeak Pass',
+    subtitle: 'Secret Recruit Lyra Joins on the Alpine Ridge',
+    backdropUrl: './chronicles/backdrops/frostpeak.jpg',
+    introLines: [
+      {
+        speaker: 'Lyra',
+        portraitUrl: './portraits/lyra.jpg',
+        text: 'You’re the Dawnblade Company? Good timing — Ironhold frost-raiders are blocking the pass. Let my Frost Waltz clear the front!',
+      },
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'Welcome to the squad, Lyra! Watch the cliff bottlenecks and claim the ridge Healing Shrine!',
+      },
+    ],
+    victoryLines: [
+      {
+        speaker: 'Lyra',
+        portraitUrl: './portraits/lyra.jpg',
+        text: 'The alpine pass is clear! Count me in all the way to the Obsidian Throne.',
+      },
+    ],
+    grid: [
+      'hhh..h..h..h..hh',
+      'h...f..===..f..h',
+      '..====..H..====.',
+      '===..h..r..h..==',
+      '..f..=======..f.',
+      '===..h..r..h..==',
+      '..====..f..====.',
+      'h...f..===..f..h',
+      'hhh..h..h..h..hh',
+    ],
+    partySpawns: [
+      { x: 1, y: 4 }, { x: 2, y: 3 }, { x: 2, y: 5 }, { x: 1, y: 3 },
+      { x: 1, y: 5 }, { x: 0, y: 3 }, { x: 0, y: 5 }, { x: 2, y: 4 },
+      { x: 3, y: 4 }, { x: 3, y: 2 },
+    ],
+    maxPartySize: 10,
+    enemies: [
+      {
+        id: 'b4-wyvern-1', name: 'Glacier Wyvern', archetype: 'wyvern', className: 'Ice Wyvern',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#38bdf8', flying: true,
+        level: 6, hp: 36, mp: 0, atk: 16, def: 9, agi: 14, mov: 6, minRange: 1, maxRange: 1, skills: [], x: 10, y: 2,
+      },
+      {
+        id: 'b4-wyvern-2', name: 'Glacier Wyvern', archetype: 'wyvern', className: 'Ice Wyvern',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#38bdf8', flying: true,
+        level: 6, hp: 36, mp: 0, atk: 16, def: 9, agi: 13, mov: 6, minRange: 1, maxRange: 1, skills: [], x: 10, y: 6,
+      },
+      {
+        id: 'b4-knight-1', name: 'Frostguard Knight', archetype: 'knight', className: 'Frost Knight',
+        portraitUrl: './portraits/garrick.jpg', accentColor: '#94a3b8',
+        level: 6, hp: 42, mp: 0, atk: 17, def: 14, agi: 9, mov: 4, minRange: 1, maxRange: 1, skills: [], x: 11, y: 4,
+      },
+      {
+        id: 'b4-mage-1', name: 'Cryo Warlock', archetype: 'mage', className: 'Cryomancer',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#60a5fa',
+        level: 6, hp: 28, mp: 24, atk: 11, def: 7, agi: 12, mov: 4, minRange: 1, maxRange: 1, skills: ['freeze_2', 'freeze_1'], x: 13, y: 3,
+      },
+      {
+        id: 'b4-boss-vespera', name: 'Admiral Vespera', archetype: 'boss', className: 'Storm Archmage',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#a855f7', isBoss: true, flying: true,
+        level: 7, hp: 72, mp: 30, atk: 19, def: 13, agi: 14, mov: 6, minRange: 1, maxRange: 1, skills: ['freeze_2', 'bolt_2'], x: 14, y: 4,
+      },
+    ],
+  },
+  {
+    id: 'chronicles_b5_frozen_citadel',
+    number: 5,
+    title: 'Battle V: The Frozen Citadel',
+    subtitle: 'Breaching High Artificer Kael’s Alpine Foundry',
+    backdropUrl: './chronicles/backdrops/frostpeak.jpg',
+    introLines: [
+      {
+        speaker: 'Mona',
+        portraitUrl: './portraits/mona.jpg',
+        text: 'Kael’s Iron Golems are guarding the citadel gate! Hit them with Blaze and Bolt — their heavy armor can’t stop magic!',
+      },
+    ],
+    victoryLines: [
+      {
+        speaker: 'Bram',
+        portraitUrl: './portraits/bram.jpg',
+        text: 'Another forge silenced! Look — Warden Garrick himself is riding toward our camp under a white truce banner!',
+      },
+    ],
+    grid: [
+      '##..h..r..h..###',
+      '#..===.H.===..##',
+      '..=..f...f..=..#',
+      '===..r.#.r..====',
+      '....===.===.....',
+      '===..r.#.r..====',
+      '..=..f...f..=..#',
+      '#..===.H.===..##',
+      '##..h..r..h..###',
+    ],
+    partySpawns: [
+      { x: 1, y: 4 }, { x: 2, y: 3 }, { x: 2, y: 5 }, { x: 1, y: 3 },
+      { x: 1, y: 5 }, { x: 0, y: 3 }, { x: 0, y: 5 }, { x: 2, y: 4 },
+      { x: 3, y: 4 }, { x: 3, y: 2 },
+    ],
+    maxPartySize: 10,
+    enemies: [
+      {
+        id: 'b5-golem-1', name: 'War Golem', archetype: 'knight', className: 'Construct',
+        portraitUrl: './portraits/kael.jpg', accentColor: '#f59e0b',
+        level: 7, hp: 52, mp: 0, atk: 20, def: 17, agi: 6, mov: 4, minRange: 1, maxRange: 1, skills: ['heavy_cleave'], x: 10, y: 3,
+      },
+      {
+        id: 'b5-golem-2', name: 'War Golem', archetype: 'knight', className: 'Construct',
+        portraitUrl: './portraits/kael.jpg', accentColor: '#f59e0b',
+        level: 7, hp: 52, mp: 0, atk: 20, def: 17, agi: 6, mov: 4, minRange: 1, maxRange: 1, skills: ['heavy_cleave'], x: 10, y: 5,
+      },
+      {
+        id: 'b5-xbow-1', name: 'Siege Marksman', archetype: 'archer', className: 'Sniper',
+        portraitUrl: './portraits/scout.jpg', accentColor: '#f97316',
+        level: 7, hp: 32, mp: 0, atk: 17, def: 8, agi: 13, mov: 4, minRange: 2, maxRange: 3, skills: ['pinning_shot'], x: 12, y: 1,
+      },
+      {
+        id: 'b5-boss-kael', name: 'Artificer Kael', archetype: 'boss', className: 'Forge Master',
+        portraitUrl: './portraits/kael.jpg', accentColor: '#f97316', isBoss: true,
+        level: 8, hp: 82, mp: 28, atk: 21, def: 16, agi: 11, mov: 4, minRange: 1, maxRange: 1, skills: ['blaze_2', 'armor_crush'], x: 14, y: 4,
+      },
+    ],
+  },
+  {
+    id: 'chronicles_b6_wardens_redemption',
+    number: 6,
+    title: 'Battle VI: Warden’s Redemption',
+    subtitle: 'Secret Recruit Warden Garrick Joins the Dawnblade Company!',
+    backdropUrl: './chronicles/backdrops/dark_spire.jpg',
+    introLines: [
+      {
+        speaker: 'Warden Garrick',
+        portraitUrl: './portraits/garrick.jpg',
+        text: 'Malakor has abandoned honor for dark sorcery. If the Dawnblade Company will have this old shield, I ride with you today!',
+      },
+      {
+        speaker: 'Wren',
+        portraitUrl: './portraits/wren.jpg',
+        text: 'An honor, Warden! Form up beside Kaelen — let’s break Malakor’s elite vanguard!',
+      },
+    ],
+    victoryLines: [
+      {
+        speaker: 'Warden Garrick',
+        portraitUrl: './portraits/garrick.jpg',
+        text: 'Fine fighting! Only the Shattered Causeway stands between us and the Obsidian Throne.',
+      },
+    ],
+    grid: [
+      'ff..r..~..r..ff',
+      'f..===.~.===..f',
+      '..=..H.~.r..=..',
+      '======BBB======',
+      '..r..f.~.f..r..',
+      '======BBB======',
+      '..=..r.~.H..=..',
+      'f..===.~.===..f',
+      'ff..h..~..h..ff',
+    ],
+    partySpawns: [
+      { x: 1, y: 3 }, { x: 1, y: 5 }, { x: 2, y: 3 }, { x: 2, y: 5 },
+      { x: 2, y: 4 }, { x: 0, y: 3 }, { x: 0, y: 5 }, { x: 3, y: 3 },
+      { x: 3, y: 5 }, { x: 3, y: 4 }, { x: 1, y: 4 },
+    ],
+    maxPartySize: 11,
+    enemies: [
+      {
+        id: 'b6-knight-1', name: 'Dread Paladin', archetype: 'knight', className: 'Dread Knight',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#dc2626',
+        level: 8, hp: 56, mp: 10, atk: 22, def: 16, agi: 11, mov: 5, minRange: 1, maxRange: 1, skills: ['heavy_cleave'], x: 10, y: 3,
+      },
+      {
+        id: 'b6-knight-2', name: 'Dread Paladin', archetype: 'knight', className: 'Dread Knight',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#dc2626',
+        level: 8, hp: 56, mp: 10, atk: 22, def: 16, agi: 11, mov: 5, minRange: 1, maxRange: 1, skills: ['heavy_cleave'], x: 10, y: 5,
+      },
+      {
+        id: 'b6-warlock-1', name: 'Void Sorcerer', archetype: 'mage', className: 'Arch Warlock',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#a855f7',
+        level: 8, hp: 38, mp: 30, atk: 12, def: 9, agi: 13, mov: 4, minRange: 1, maxRange: 1, skills: ['bolt_2', 'blaze_2'], x: 12, y: 2,
+      },
+      {
+        id: 'b6-wyvern-1', name: 'Obsidian Wyvern', archetype: 'wyvern', className: 'Dread Wyvern',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#ec4899', flying: true,
+        level: 8, hp: 46, mp: 0, atk: 20, def: 11, agi: 15, mov: 6, minRange: 1, maxRange: 1, skills: [], x: 12, y: 6,
+      },
+    ],
+  },
+  {
+    id: 'chronicles_b7_causeway',
+    number: 7,
+    title: 'Battle VII: The Shattered Causeway',
+    subtitle: 'Gauntlet Before the Obsidian Gates',
+    backdropUrl: './chronicles/backdrops/dark_spire.jpg',
+    introLines: [
+      {
+        speaker: 'Elder Aldric',
+        portraitUrl: './portraits/sage.jpg',
+        text: 'If any of our heroes have reached Level 10, don’t forget to promote them at the Sanctuary! The Obsidian Throne awaits beyond this bridge.',
+      },
+    ],
+    victoryLines: [
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'The inner doors are open! Next stop — High Regent Malakor in the Obsidian Throne Hall!',
+      },
+    ],
+    grid: [
+      '~~~..r....r..~~~',
+      '~~..===..===..~~',
+      '~..=..H..H..=..~',
+      '..===.====.===..',
+      '================',
+      '..===.====.===..',
+      '~..=..r..r..=..~',
+      '~~..===..===..~~',
+      '~~~..h....h..~~~',
+    ],
+    partySpawns: [
+      { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 2, y: 3 }, { x: 2, y: 5 },
+      { x: 1, y: 3 }, { x: 1, y: 5 }, { x: 3, y: 4 }, { x: 3, y: 3 },
+      { x: 3, y: 5 }, { x: 0, y: 4 }, { x: 4, y: 4 },
+    ],
+    maxPartySize: 11,
+    enemies: [
+      {
+        id: 'b7-guard-1', name: 'Throne Sentinel', archetype: 'knight', className: 'Sentinel',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#dc2626',
+        level: 9, hp: 64, mp: 0, atk: 24, def: 18, agi: 10, mov: 4, minRange: 1, maxRange: 1, skills: ['armor_crush'], x: 11, y: 3,
+      },
+      {
+        id: 'b7-guard-2', name: 'Throne Sentinel', archetype: 'knight', className: 'Sentinel',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#dc2626',
+        level: 9, hp: 64, mp: 0, atk: 24, def: 18, agi: 10, mov: 4, minRange: 1, maxRange: 1, skills: ['armor_crush'], x: 11, y: 5,
+      },
+      {
+        id: 'b7-mage-1', name: 'Throne Archmage', archetype: 'mage', className: 'Dark Sage',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#a855f7',
+        level: 9, hp: 44, mp: 36, atk: 14, def: 10, agi: 14, mov: 4, minRange: 1, maxRange: 1, skills: ['bolt_2', 'freeze_2'], x: 13, y: 2,
+      },
+      {
+        id: 'b7-mage-2', name: 'Throne Archmage', archetype: 'mage', className: 'Dark Sage',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#a855f7',
+        level: 9, hp: 44, mp: 36, atk: 14, def: 10, agi: 14, mov: 4, minRange: 1, maxRange: 1, skills: ['blaze_2', 'freeze_2'], x: 13, y: 6,
+      },
+      {
+        id: 'b7-sniper-1', name: 'Obsidian Sniper', archetype: 'archer', className: 'Grand Sniper',
+        portraitUrl: './portraits/scout.jpg', accentColor: '#f97316',
+        level: 9, hp: 42, mp: 10, atk: 22, def: 10, agi: 15, mov: 5, minRange: 2, maxRange: 3, skills: ['sky_piercer'], x: 14, y: 4,
+      },
+    ],
+  },
+  {
+    id: 'chronicles_b8_obsidian_throne',
+    number: 8,
+    title: 'Battle VIII: The Obsidian Throne',
+    subtitle: 'Chronicles Grand Finale — Full 11-Hero Showdown vs. High Regent Malakor!',
+    backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
+    introLines: [
+      {
+        speaker: 'High Regent Malakor',
+        portraitUrl: './portraits/malakor.jpg',
+        text: 'So the Dawnblade Company dares enter my Throne Hall! Even with Garrick and all four Sisters, your little rebellion ends here!',
+      },
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'Eleven heroes, one unbroken company! Give him everything we’ve earned — Dawnblade Company, forward!',
+      },
+    ],
+    victoryLines: [
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'The Obsidian Throne has fallen! Sunlight is pouring through the stained glass — peace returns to Solaria!',
+      },
+      {
+        speaker: 'Wren',
+        portraitUrl: './portraits/wren.jpg',
+        text: 'Thank you for leading us, Kaelen — and thank you, Commander! The Dawnblade Company will be remembered forever!',
+      },
+    ],
+    grid: [
+      '###..r..H..r..###',
+      '##..=========..##',
+      '#..=..r...r..=..#',
+      '..===.=====.===..',
+      '=====..===..=====',
+      '..===.=====.===..',
+      '#..=..r...r..=..#',
+      '##..=========..##',
+      '###..r..H..r..###',
+    ],
+    partySpawns: [
+      { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 2, y: 3 }, { x: 2, y: 5 },
+      { x: 1, y: 3 }, { x: 1, y: 5 }, { x: 3, y: 4 }, { x: 3, y: 3 },
+      { x: 3, y: 5 }, { x: 4, y: 3 }, { x: 4, y: 5 },
+    ],
+    maxPartySize: 11,
+    enemies: [
+      {
+        id: 'b8-champ-1', name: 'Royal Dreadguard', archetype: 'knight', className: 'Champion',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#dc2626',
+        level: 10, hp: 70, mp: 14, atk: 25, def: 19, agi: 12, mov: 5, minRange: 1, maxRange: 1, skills: ['heavy_cleave'], x: 11, y: 3,
+      },
+      {
+        id: 'b8-champ-2', name: 'Royal Dreadguard', archetype: 'knight', className: 'Champion',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#dc2626',
+        level: 10, hp: 70, mp: 14, atk: 25, def: 19, agi: 12, mov: 5, minRange: 1, maxRange: 1, skills: ['heavy_cleave'], x: 11, y: 5,
+      },
+      {
+        id: 'b8-mage-1', name: 'Obsidian High Priest', archetype: 'mage', className: 'Dark Vicar',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#a855f7',
+        level: 10, hp: 50, mp: 40, atk: 15, def: 11, agi: 14, mov: 4, minRange: 1, maxRange: 1, skills: ['bolt_2', 'blaze_2'], x: 13, y: 2,
+      },
+      {
+        id: 'b8-wyvern-1', name: 'Sovereign Wyvern', archetype: 'wyvern', className: 'Elder Wyvern',
+        portraitUrl: './portraits/vespera.jpg', accentColor: '#ec4899', flying: true,
+        level: 10, hp: 58, mp: 0, atk: 24, def: 13, agi: 16, mov: 6, minRange: 1, maxRange: 1, skills: [], x: 13, y: 6,
+      },
+      {
+        id: 'b8-boss-malakor', name: 'High Regent Malakor', archetype: 'boss', className: 'Obsidian Sovereign',
+        portraitUrl: './portraits/malakor.jpg', accentColor: '#facc15', isBoss: true,
+        level: 12, hp: 110, mp: 45, atk: 27, def: 20, agi: 14, mov: 5, minRange: 1, maxRange: 1, skills: ['blaze_3', 'bolt_2', 'heavy_cleave'], x: 14, y: 4,
+      },
+    ],
+  },
 ];
 
 export function getChroniclesBattleById(id: string): ChroniclesBattleDef | undefined {

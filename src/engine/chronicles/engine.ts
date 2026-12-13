@@ -721,6 +721,55 @@ export function executeChroniclesAction(
   return { state, progress };
 }
 
+export interface ChroniclesForecast {
+  expectedDamage: number;
+  likelyKo: boolean;
+  critPct: number;
+  doublePct: number;
+  counterPct: number;
+}
+
+/**
+ * Computes a live pre-attack forecast when hovering an enemy in Chronicles.
+ */
+export function computeChroniclesForecast(
+  state: ChroniclesBattleState,
+  actor: ChroniclesUnit,
+  origin: ChroniclesCoord,
+  target: ChroniclesUnit,
+  skillId?: string | null
+): ChroniclesForecast {
+  const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
+  const dist = chroniclesManhattan(origin, target);
+  if (skillId && CHRONICLES_SKILLS[skillId]) {
+    const sk = CHRONICLES_SKILLS[skillId];
+    let dmg = 0;
+    if (sk.physicalMult) {
+      const raw = Math.max(1, getEffectiveAtk(actor) - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+      const flyerBonus = target.flying && sk.bonusVsFlyerMult ? sk.bonusVsFlyerMult : 1;
+      dmg = Math.max(1, Math.round(raw * sk.physicalMult * flyerBonus));
+    } else if (sk.power > 0) {
+      dmg = sk.power + Math.floor(actor.level / 2);
+    }
+    return {
+      expectedDamage: dmg,
+      likelyKo: dmg >= target.hp,
+      critPct: sk.physicalMult ? Math.round((0.14 + getEffectiveAgi(actor) * 0.005) * 100) : 0,
+      doublePct: 0,
+      counterPct: 0,
+    };
+  }
+  const raw = Math.max(1, getEffectiveAtk(actor) - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+  const doublePct = getEffectiveAgi(actor) >= getEffectiveAgi(target) + 5 ? 45 : 0;
+  return {
+    expectedDamage: raw,
+    likelyKo: raw >= target.hp,
+    critPct: Math.round((0.1 + getEffectiveAgi(actor) * 0.005) * 100),
+    doublePct,
+    counterPct: dist === 1 && target.minRange === 1 && raw < target.hp ? 25 : 0,
+  };
+}
+
 /**
  * Smart single-unit RPG Enemy AI:
  * Picks the highest-value attack or spell from reachable tiles, or advances toward the nearest hero.
