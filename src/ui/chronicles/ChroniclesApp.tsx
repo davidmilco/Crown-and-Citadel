@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
+import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
+import { CHRONICLES_ACTS, CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
 import { chroniclesManhattan, computeChroniclesForecast } from '@/engine/chronicles/engine';
 import {
@@ -11,9 +12,19 @@ import {
 } from '@/engine/chronicles/roster';
 import type { ChroniclesCoord } from '@/engine/chronicles/types';
 import { useI18n } from '@/i18n';
+import {
+  getLocalizedChroniclesAct,
+  getLocalizedChroniclesBattle,
+  getLocalizedChroniclesCampfire,
+  getLocalizedChroniclesDialogueText,
+  getLocalizedChroniclesHeroMeta,
+  getLocalizedChroniclesSkill,
+  getLocalizedChroniclesTerrain,
+} from '@/i18n/chroniclesLocale';
 import { useChroniclesStore } from '@/store/chroniclesStore';
 import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
+import { SettingsModal } from '@/ui/SettingsModal';
 
 interface ChroniclesAppProps {
   profileId: string;
@@ -26,6 +37,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     campTab,
     progress,
     battle,
+    activeBattleDef,
     dialogueQueue,
     stagedMove,
     moveAnim,
@@ -47,21 +59,43 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     returnToCamp,
   } = useChroniclesStore();
 
-  const { t } = useI18n();
+  const { t, lang: locale } = useI18n();
+  const [selectedAct, setSelectedAct] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [hoveredCoord, setHoveredCoord] = useState<ChroniclesCoord | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
   const [campfireQueue, setCampfireQueue] = useState<
     Array<{ speaker: string; portraitUrl: string; text: string }>
   >([]);
+
+  const toggleBgm = () => {
+    const next = !bgmOn;
+    setBgmEnabled(next);
+    setBgmOn(next);
+  };
 
   useEffect(() => {
     loadForProfile(profileId);
   }, [profileId, loadForProfile]);
 
+  // Spoiler-free roster: only show heroes the player has actually recruited so far
+  const highestUnlockedBattle = Math.max(
+    1,
+    ...CHRONICLES_BATTLES.map((b, idx) =>
+      idx === 0 || progress.clearedBattleIds.includes(CHRONICLES_BATTLES[idx - 1].id)
+        ? b.number
+        : 0
+    )
+  );
+  const recruitedHeroes = CHRONICLES_HERO_ORDER.filter(
+    (hid) => CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle
+  );
+
   // ============================
   // 1. THREE-STATION CAMP HUB
   // ============================
   if (view === 'camp' || !battle) {
-    const promotableHeroes = CHRONICLES_HERO_ORDER.filter((hid) => {
+    const promotableHeroes = recruitedHeroes.filter((hid) => {
       const m = progress.roster[hid];
       return m.level >= 10 && !m.promoted;
     });
@@ -111,6 +145,14 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             >
               🔥 {t('chronicles.campfireTab')}
             </button>
+            <button
+              className="btn ghost"
+              onClick={() => setSettingsOpen(true)}
+              title="Settings"
+              aria-label="Settings"
+            >
+              ⚙
+            </button>
           </div>
         </header>
 
@@ -129,95 +171,189 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         >
           {campTab === 'war_tent' && (
             <>
-              {/* 8-Battle Chronicle Selector */}
+              {/* 5-Act / 25-Battle Chronicle Selector */}
               <section>
-                <h2 style={{ marginBottom: 10, color: '#fde047' }}>
-                  ⚔ {t('chronicles.selectBattle', { count: CHRONICLES_BATTLES.length })}
-                </h2>
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
-                    gap: 14,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    marginBottom: 12,
                   }}
                 >
-                  {CHRONICLES_BATTLES.map((b, idx) => {
-                    const cleared = progress.clearedBattleIds.includes(b.id);
-                    const unlocked =
-                      idx === 0 || progress.clearedBattleIds.includes(CHRONICLES_BATTLES[idx - 1].id);
-                    return (
+                  <h2 style={{ margin: 0, color: '#fde047' }}>
+                    ⚔ {t('chronicles.selectBattle', { count: CHRONICLES_BATTLES.length })}
+                  </h2>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {CHRONICLES_ACTS.map((rawActMeta) => {
+                      const actMeta = getLocalizedChroniclesAct(rawActMeta, locale);
+                      const actBattles = CHRONICLES_BATTLES.filter((b) => b.act === actMeta.act);
+                      const actCleared = actBattles.filter((b) =>
+                        progress.clearedBattleIds.includes(b.id)
+                      ).length;
+                      return (
+                        <button
+                          key={actMeta.act}
+                          className={`btn ${selectedAct === actMeta.act ? 'gold' : 'ghost'}`}
+                          style={{ padding: '6px 12px', fontSize: '0.82rem' }}
+                          onClick={() => setSelectedAct(actMeta.act)}
+                        >
+                          {actMeta.roman} ({actCleared}/{actBattles.length})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {(() => {
+                  const actInfo = getLocalizedChroniclesAct(
+                    CHRONICLES_ACTS.find((a) => a.act === selectedAct)!,
+                    locale
+                  );
+                  const actBattles = CHRONICLES_BATTLES.filter((b) => b.act === selectedAct);
+                  return (
+                    <>
+                      <p className="muted small" style={{ margin: '0 0 12px 0' }}>
+                        <strong style={{ color: '#e2e8f0' }}>
+                          {actInfo.roman}: {actInfo.title}
+                        </strong>{' '}
+                        — {actInfo.subtitle}
+                      </p>
                       <div
-                        key={b.id}
                         style={{
-                          borderRadius: 12,
-                          overflow: 'hidden',
-                          border: cleared
-                            ? '2px solid #4ade80'
-                            : unlocked
-                              ? '1.5px solid rgba(250, 204, 21, 0.45)'
-                              : '1px solid rgba(148, 163, 184, 0.25)',
-                          background: '#0f172a',
-                          opacity: unlocked ? 1 : 0.65,
-                          display: 'flex',
-                          flexDirection: 'column',
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                          gap: 14,
                         }}
                       >
-                        <div
-                          style={{
-                            height: 112,
-                            backgroundImage: `linear-gradient(to top, #0f172a, rgba(15,23,42,0.2)), url('${b.backdropUrl}')`,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center',
-                            padding: 12,
-                            display: 'flex',
-                            alignItems: 'flex-end',
-                            justifyContent: 'space-between',
-                          }}
-                        >
-                          <strong style={{ fontSize: '1.05rem' }}>{b.title}</strong>
-                          {cleared && (
-                            <span
+                        {actBattles.map((rawB) => {
+                          const b = getLocalizedChroniclesBattle(rawB, locale);
+                          const globalIdx = CHRONICLES_BATTLES.findIndex((x) => x.id === b.id);
+                          const cleared = progress.clearedBattleIds.includes(b.id);
+                          const unlocked =
+                            globalIdx === 0 ||
+                            progress.clearedBattleIds.includes(
+                              CHRONICLES_BATTLES[globalIdx - 1].id
+                            );
+                          return (
+                            <div
+                              key={b.id}
                               style={{
-                                background: '#166534',
-                                color: '#bbf7d0',
-                                padding: '2px 8px',
-                                borderRadius: 999,
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
+                                borderRadius: 12,
+                                overflow: 'hidden',
+                                border: cleared
+                                  ? '2px solid #4ade80'
+                                  : unlocked
+                                    ? '1.5px solid rgba(250, 204, 21, 0.45)'
+                                    : '1px solid rgba(148, 163, 184, 0.25)',
+                                background: '#0f172a',
+                                opacity: unlocked ? 1 : 0.65,
+                                display: 'flex',
+                                flexDirection: 'column',
                               }}
                             >
-                              ✓ {t('chronicles.clearedBadge')}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-                          <p className="muted small" style={{ margin: 0 }}>
-                            {t('chronicles.deployUpTo', {
-                              subtitle: b.subtitle,
-                              max: b.maxPartySize,
-                            })}
-                          </p>
-                          <button
-                            className={`btn ${unlocked ? 'gold' : 'ghost'}`}
-                            style={{ marginTop: 'auto' }}
-                            disabled={!unlocked}
-                            onClick={() => startBattle(b.id)}
-                          >
-                            {unlocked
-                              ? `⚔ ${t('chronicles.deploySquad')}`
-                              : `🔒 ${t('chronicles.lockedBattle', { n: b.number - 1 })}`}
-                          </button>
-                        </div>
+                              <div
+                                style={{
+                                  height: 112,
+                                  backgroundImage: `linear-gradient(to top, #0f172a, rgba(15,23,42,0.2)), url('${b.backdropUrl}')`,
+                                  backgroundSize: 'cover',
+                                  backgroundPosition: 'center',
+                                  padding: 12,
+                                  display: 'flex',
+                                  alignItems: 'flex-end',
+                                  justifyContent: 'space-between',
+                                }}
+                              >
+                                <strong style={{ fontSize: '1.02rem' }}>{b.title}</strong>
+                                {cleared && (
+                                  <span
+                                    style={{
+                                      background: '#166534',
+                                      color: '#bbf7d0',
+                                      padding: '2px 8px',
+                                      borderRadius: 999,
+                                      fontSize: '0.75rem',
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    ✓ {t('chronicles.clearedBadge')}
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                style={{
+                                  padding: 14,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 8,
+                                  flex: 1,
+                                }}
+                              >
+                                <p className="muted small" style={{ margin: 0 }}>
+                                  {t('chronicles.deployUpTo', {
+                                    subtitle: b.subtitle,
+                                    max: b.maxPartySize,
+                                  })}
+                                </p>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    gap: 6,
+                                    fontSize: '0.72rem',
+                                    color: '#cbd5e1',
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      padding: '2px 7px',
+                                      borderRadius: 6,
+                                      background: 'rgba(148,163,184,0.16)',
+                                    }}
+                                  >
+                                    {b.objective === 'boss'
+                                      ? `👑 ${t('chronicles.objBoss')}`
+                                      : `⚔ ${t('chronicles.objRout')}`}
+                                  </span>
+                                  <span
+                                    style={{
+                                      padding: '2px 7px',
+                                      borderRadius: 6,
+                                      background: 'rgba(250,204,21,0.14)',
+                                      color: '#fde68a',
+                                    }}
+                                  >
+                                    {t('chronicles.recLevel', {
+                                      rec: b.recommendedLevel,
+                                      cap: b.softCapLevel >= 90 ? '∞' : b.softCapLevel,
+                                    })}
+                                  </span>
+                                </div>
+                                <button
+                                  className={`btn ${unlocked ? 'gold' : 'ghost'}`}
+                                  style={{ marginTop: 'auto' }}
+                                  disabled={!unlocked}
+                                  onClick={() => startBattle(b.id)}
+                                >
+                                  {unlocked
+                                    ? `⚔ ${t('chronicles.deploySquad')}`
+                                    : `🔒 ${t('chronicles.lockedBattle', { n: b.number - 1 })}`}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    </>
+                  );
+                })()}
               </section>
 
-              {/* 11-Hero Character Books */}
+              {/* Recruited Hero Character Books (Spoiler-Free) */}
               <section>
                 <h2 style={{ marginBottom: 10, color: '#fde047' }}>
-                  📖 {t('chronicles.rosterTitle', { count: CHRONICLES_HERO_ORDER.length })}
+                  📖 {t('chronicles.rosterTitle', { count: recruitedHeroes.length })}
                 </h2>
                 <div
                   style={{
@@ -226,8 +362,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     gap: 12,
                   }}
                 >
-                  {CHRONICLES_HERO_ORDER.map((hid) => {
+                  {recruitedHeroes.map((hid) => {
                     const book = CHRONICLES_HERO_BOOKS[hid];
+                    const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
                     const m = progress.roster[hid];
                     const skills = getUnlockedSkillsForHero(hid, m.level, m.promoted);
                     return (
@@ -263,11 +400,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                               {book.name}
                             </strong>
                             <span style={{ fontSize: '0.78rem', color: '#fde047', fontWeight: 700 }}>
-                              Lv.{m.level} {m.promoted ? book.promotedClass : book.baseClass}
+                              Lv.{m.level} {m.promoted ? heroMeta.promotedClass : heroMeta.baseClass}
                             </span>
                           </div>
                           <div className="muted small" style={{ marginTop: 2 }}>
-                            {book.roleSummary}
+                            {heroMeta.roleSummary}
                           </div>
                           <div
                             style={{
@@ -287,24 +424,28 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                             <span>MOV {m.mov}</span>
                           </div>
                           <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                            {skills.map((sid) => (
-                              <span
-                                key={sid}
-                                style={{
-                                  fontSize: '0.72rem',
-                                  padding: '2px 7px',
-                                  borderRadius: 6,
-                                  background: 'rgba(59, 130, 246, 0.18)',
-                                  border: '1px solid rgba(96, 165, 250, 0.4)',
-                                  color: '#bfdbfe',
-                                }}
-                              >
-                                {CHRONICLES_SKILLS[sid]?.name}
-                              </span>
-                            ))}
+                            {skills.map((sid) => {
+                              const sk = CHRONICLES_SKILLS[sid];
+                              const locSk = sk ? getLocalizedChroniclesSkill(sk, locale) : null;
+                              return (
+                                <span
+                                  key={sid}
+                                  style={{
+                                    fontSize: '0.72rem',
+                                    padding: '2px 7px',
+                                    borderRadius: 6,
+                                    background: 'rgba(59, 130, 246, 0.18)',
+                                    border: '1px solid rgba(96, 165, 250, 0.4)',
+                                    color: '#bfdbfe',
+                                  }}
+                                >
+                                  {locSk?.name}
+                                </span>
+                              );
+                            })}
                           </div>
                           <div style={{ marginTop: 6, fontSize: '0.72rem', color: '#94a3b8' }}>
-                            XP: {m.xp}/100 • Joins Battle {book.joinsAtBattle}
+                            {t('chronicles.joinsBattle', { xp: m.xp, n: book.joinsAtBattle })}
                           </div>
                         </div>
                       </div>
@@ -320,8 +461,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               <h2 style={{ color: '#fde047' }}>⛪ {t('chronicles.sanctuaryTitle')}</h2>
               <p className="muted">{t('chronicles.sanctuaryDesc')}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
-                {CHRONICLES_HERO_ORDER.map((hid) => {
+                {recruitedHeroes.map((hid) => {
                   const book = CHRONICLES_HERO_BOOKS[hid];
+                  const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
                   const m = progress.roster[hid];
                   const ready = m.level >= 10 && !m.promoted;
                   return (
@@ -346,7 +488,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                         <div>
                           <strong>{book.name}</strong>{' '}
                           <span className="muted small">
-                            Lv.{m.level} {m.promoted ? `★ ${book.promotedClass}` : `${book.baseClass} → ${book.promotedClass}`}
+                            Lv.{m.level}{' '}
+                            {m.promoted
+                              ? `★ ${heroMeta.promotedClass}`
+                              : `${heroMeta.baseClass} → ${heroMeta.promotedClass}`}
                           </span>
                         </div>
                       </div>
@@ -361,7 +506,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           onClick={() => promoteHero(hid)}
                         >
                           {ready
-                            ? `✨ ${t('chronicles.promoteTo', { cls: book.promotedClass })}`
+                            ? `✨ ${t('chronicles.promoteTo', { cls: heroMeta.promotedClass })}`
                             : t('chronicles.reachLv10', { lv: m.level })}
                         </button>
                       )}
@@ -385,7 +530,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     gap: 10,
                   }}
                 >
-                  {CHRONICLES_CAMPFIRE_SCENES.map((scene) => {
+                  {CHRONICLES_CAMPFIRE_SCENES.map((rawScene) => {
+                    const scene = getLocalizedChroniclesCampfire(rawScene, locale);
                     const unlocked = progress.clearedBattleIds.length >= scene.unlockAfterBattle;
                     return (
                       <div
@@ -400,24 +546,26 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                         }}
                       >
                         <strong style={{ color: unlocked ? '#fde047' : '#94a3b8' }}>
-                          {scene.title}
+                          {unlocked ? scene.title : '🔒 ???'}
                         </strong>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          {scene.lines.slice(0, 2).map((ln, idx) => (
-                            <img
-                              key={idx}
-                              src={ln.portraitUrl}
-                              alt={ln.speaker}
-                              style={{
-                                width: 34,
-                                height: 34,
-                                borderRadius: 6,
-                                objectFit: 'cover',
-                                border: '1px solid rgba(250, 204, 21, 0.4)',
-                              }}
-                            />
-                          ))}
-                        </div>
+                        {unlocked && (
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            {scene.lines.slice(0, 2).map((ln, idx) => (
+                              <img
+                                key={idx}
+                                src={ln.portraitUrl}
+                                alt={ln.speaker}
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: 6,
+                                  objectFit: 'cover',
+                                  border: '1px solid rgba(250, 204, 21, 0.4)',
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
                         <button
                           className={`btn ${unlocked ? 'gold' : 'ghost'}`}
                           disabled={!unlocked}
@@ -440,26 +588,19 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 <div className="panel" style={{ padding: 16 }}>
                   <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <li>
-                      <strong>Agility Turn Order:</strong> Heroes and enemies act individually from
-                      highest AGI to lowest — check the top portrait strip to chain combos!
+                      <strong>{t('chronicles.rule1Title')}</strong> {t('chronicles.rule1Body')}
                     </li>
                     <li>
-                      <strong>1 HP = 100% Full Power:</strong> Unlike Classic Mode, wounded heroes
-                      never lose attack strength!
+                      <strong>{t('chronicles.rule2Title')}</strong> {t('chronicles.rule2Body')}
                     </li>
                     <li>
-                      <strong>Proportional XP (No Last-Hit Homework):</strong> XP scales fairly with
-                      the percentage of HP you deal or heal, plus a shared Victory XP pool at battle
-                      end.
+                      <strong>{t('chronicles.rule3Title')}</strong> {t('chronicles.rule3Body')}
                     </li>
                     <li>
-                      <strong>Zero Inventory Clutter:</strong> Every fight begins at 100% HP &amp; MP.
-                      Use Healers, self-recover skills, and glowing <strong>Map Healing Shrines</strong>{' '}
-                      (+40% HP &amp; +4 MP on wait) during battle!
+                      <strong>{t('chronicles.rule4Title')}</strong> {t('chronicles.rule4Body')}
                     </li>
                     <li>
-                      <strong>Kaelen’s Retreat Rule:</strong> If Kaelen falls or casts{' '}
-                      <em>Egress</em>, you return to Camp keeping every point of XP and Level-Up!
+                      <strong>{t('chronicles.rule5Title')}</strong> {t('chronicles.rule5Body')}
                     </li>
                   </ul>
                 </div>
@@ -511,6 +652,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               </div>
             </div>
           </div>
+        )}
+        {settingsOpen && (
+          <SettingsModal
+            bgmOn={bgmOn}
+            onToggleBgm={toggleBgm}
+            onClose={() => setSettingsOpen(false)}
+          />
         )}
       </div>
     );
@@ -586,7 +734,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             ← {t('chronicles.campBtn')}
           </button>
           <div>
-            <strong style={{ fontSize: '0.95rem', color: '#fde047' }}>{battle.title}</strong>
+            <strong style={{ fontSize: '0.95rem', color: '#fde047' }}>
+              {activeBattleDef
+                ? getLocalizedChroniclesBattle(activeBattleDef, locale).title
+                : battle.title}
+            </strong>
             <div className="muted small">
               {t('chronicles.roundLabel', { round: battle.round })} •{' '}
               {activeUnit
@@ -631,6 +783,15 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               </span>
             </div>
           ))}
+          <button
+            className="btn ghost"
+            onClick={() => setSettingsOpen(true)}
+            title="Settings"
+            aria-label="Settings"
+            style={{ marginLeft: 4, flexShrink: 0 }}
+          >
+            ⚙
+          </button>
         </div>
       </header>
 
@@ -694,16 +855,15 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 {(actionMode === 'move' || actionMode === 'menu') && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <p className="muted small" style={{ margin: '0 0 4px 0' }}>
-                      {stagedMove
-                        ? 'Position staged — pick an action or click another blue tile.'
-                        : 'Click a blue tile to reposition, click an enemy in range, or act right here:'}
+                      {stagedMove ? t('chronicles.stagedHint') : t('chronicles.readyHint')}
                     </p>
                     <button className="btn gold" onClick={chooseAttackMode}>
-                      ⚔ Attack (Range {activeUnit.minRange}–{activeUnit.maxRange})
+                      ⚔ {t('chronicles.attackRange', { min: activeUnit.minRange, max: activeUnit.maxRange })}
                     </button>
                     {activeUnit.skills.map((sid) => {
-                      const sk = CHRONICLES_SKILLS[sid];
-                      if (!sk) return null;
+                      const rawSk = CHRONICLES_SKILLS[sid];
+                      if (!rawSk) return null;
+                      const sk = getLocalizedChroniclesSkill(rawSk, locale);
                       const canAfford = activeUnit.mp >= sk.mpCost;
                       return (
                         <button
@@ -730,11 +890,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     })}
                     <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                       <button className="btn ghost" style={{ flex: 1 }} onClick={chooseWait}>
-                        🛡 Wait
+                        🛡 {t('chronicles.waitBtn')}
                       </button>
                       {stagedMove && (
                         <button className="btn ghost" style={{ flex: 1 }} onClick={cancelAction}>
-                          ↩ Reset Move
+                          ↩ {t('chronicles.resetMove')}
                         </button>
                       )}
                     </div>
@@ -744,25 +904,30 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 {actionMode === 'attack' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <p className="muted small" style={{ margin: 0 }}>
-                      Click a <strong>red highlighted enemy</strong> to strike!
+                      {t('chronicles.attackPickHint')}
                     </p>
                     <button className="btn ghost" onClick={cancelAction}>
-                      ↩ Back to Menu
+                      ↩ {t('chronicles.backToMenu')}
                     </button>
                   </div>
                 )}
 
                 {actionMode === 'skill' && selectedSkillId && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <strong style={{ color: '#c084fc' }}>
-                      ✨ {CHRONICLES_SKILLS[selectedSkillId]?.name}
-                    </strong>
-                    <p className="muted small" style={{ margin: 0 }}>
-                      {CHRONICLES_SKILLS[selectedSkillId]?.description} Click a highlighted tile to
-                      cast!
-                    </p>
+                    {(() => {
+                      const rawSk = CHRONICLES_SKILLS[selectedSkillId];
+                      const sk = rawSk ? getLocalizedChroniclesSkill(rawSk, locale) : null;
+                      return (
+                        <>
+                          <strong style={{ color: '#c084fc' }}>✨ {sk?.name}</strong>
+                          <p className="muted small" style={{ margin: 0 }}>
+                            {sk?.description} {t('chronicles.skillPickHint')}
+                          </p>
+                        </>
+                      );
+                    })()}
                     <button className="btn ghost" onClick={cancelAction}>
-                      ↩ Back to Menu
+                      ↩ {t('chronicles.backToMenu')}
                     </button>
                   </div>
                 )}
@@ -881,10 +1046,21 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
           {inspectedTile && (
             <div className="panel" style={{ padding: 10 }}>
-              <strong>{CHRONICLES_TERRAIN_INFO[inspectedTile.terrain].name}</strong>
-              <p className="muted small" style={{ margin: '4px 0 0 0' }}>
-                {CHRONICLES_TERRAIN_INFO[inspectedTile.terrain].description}
-              </p>
+              {(() => {
+                const locTerrain = getLocalizedChroniclesTerrain(
+                  inspectedTile.terrain,
+                  CHRONICLES_TERRAIN_INFO[inspectedTile.terrain],
+                  locale
+                );
+                return (
+                  <>
+                    <strong>{locTerrain.name}</strong>
+                    <p className="muted small" style={{ margin: '4px 0 0 0' }}>
+                      {locTerrain.description}
+                    </p>
+                  </>
+                );
+              })()}
             </div>
           )}
 
@@ -949,7 +1125,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               <strong style={{ color: '#fde047', fontSize: '1rem' }}>
                 {currentDialogue.speaker}
               </strong>
-              <p style={{ margin: '6px 0 0 0', lineHeight: 1.45 }}>{currentDialogue.text}</p>
+              <p style={{ margin: '6px 0 0 0', lineHeight: 1.45 }}>
+                {getLocalizedChroniclesDialogueText(activeBattleDef, currentDialogue.text, locale)}
+              </p>
               <div className="muted small" style={{ marginTop: 8, textAlign: 'right' }}>
                 {t('chronicles.clickContinue')}
               </div>
@@ -984,6 +1162,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             </div>
           </div>
         </div>
+      )}
+      {settingsOpen && (
+        <SettingsModal
+          bgmOn={bgmOn}
+          onToggleBgm={toggleBgm}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
     </div>
   );

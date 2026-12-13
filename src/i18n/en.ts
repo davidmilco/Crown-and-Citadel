@@ -3,8 +3,8 @@ export const EN_UI = {
   'title.continue': 'Continue Battle',
   'title.turn': 'Turn {turn}',
   'title.campaign': 'Campaign',
-  'title.chronicles': 'Shining Chronicles',
-  'title.chroniclesMeta': 'Hero RPG • 8 Battles',
+  'title.chronicles': 'Chronicles',
+  'title.chroniclesMeta': 'RPG',
   'title.start': 'Start',
   'title.warRoom': 'War Room',
   'title.warRoomMeta': 'Skirmish • 2P',
@@ -641,6 +641,39 @@ export const EN_UI = {
   'chronicles.retreatDesc':
     'Kaelen led a tactical retreat — every point of XP and every Level-Up has been kept!',
   'chronicles.returnToCamp': 'Return to Camp',
+  'chronicles.recLevel': 'Rec. Lv.{rec} • XP Cap Lv.{cap}',
+  'chronicles.objRout': 'Defeat All',
+  'chronicles.objBoss': 'Defeat Boss',
+  'chronicles.stagedHint': 'Position staged — pick an action or click another blue tile.',
+  'chronicles.readyHint':
+    'Click a blue tile to reposition, click an enemy in range, or act right here:',
+  'chronicles.attackRange': 'Attack (Range {min}–{max})',
+  'chronicles.waitBtn': 'Wait',
+  'chronicles.resetMove': 'Reset Move',
+  'chronicles.attackPickHint': 'Click a red highlighted enemy to strike!',
+  'chronicles.skillPickHint': 'Click a highlighted tile to cast!',
+  'chronicles.backToMenu': 'Back to Menu',
+  'chronicles.joinsBattle': 'XP: {xp}/100 • Joins Battle {n}',
+  'chronicles.rule1Title': 'Agility Turn Order:',
+  'chronicles.rule1Body':
+    'Heroes and enemies act individually from highest AGI to lowest — check the top portrait strip to chain combos!',
+  'chronicles.rule2Title': '1 HP = 100% Full Power:',
+  'chronicles.rule2Body': 'Unlike Classic Mode, wounded heroes never lose attack strength!',
+  'chronicles.rule3Title': 'Proportional XP (No Last-Hit Homework):',
+  'chronicles.rule3Body':
+    'XP scales fairly with the percentage of HP you deal or heal, plus a shared Victory XP pool at battle end.',
+  'chronicles.rule4Title': 'Zero Inventory Clutter:',
+  'chronicles.rule4Body':
+    'Every fight begins at 100% HP & MP. Use Healers, self-recover skills, and glowing Map Healing Shrines (+40% HP & +4 MP on wait)!',
+  'chronicles.rule5Title': 'Kaelen’s Retreat Rule:',
+  'chronicles.rule5Body':
+    'If Kaelen falls or casts Egress, you return to Camp keeping every point of XP and Level-Up!',
+  'chronicles.cutawayCounterBanner': '{name} — Counter-Attack!',
+  'chronicles.cutawayDefeated': 'DEFEATED!',
+  'chronicles.cutawayCounterHit': 'Counter! {name} −{dmg}',
+  'chronicles.cutawayFell': ' — {name} FELL!',
+  'chronicles.cutawayLearned': ' • Learned {skill}!',
+  'chronicles.cutawayContinue': 'Continue ▸',
 } as const;
 
 export type UiKey = keyof typeof EN_UI;

@@ -19,24 +19,52 @@ import {
 } from '@/engine/chronicles/roster';
 
 describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
-  it('validates all 8 story battles, 11 Character Books (including Lyra & Garrick), and AGI Initiative Queue', () => {
+  it('validates all 25 story battles across 5 Acts, 11 Character Books, passable non-overlapping spawns, and AGI Queue', () => {
     const progress = createInitialChroniclesProgress();
     expect(CHRONICLES_HERO_ORDER.length).toBe(11);
     expect(CHRONICLES_HERO_BOOKS.lyra.name).toBe('Lyra');
     expect(CHRONICLES_HERO_BOOKS.garrick.name).toBe('Warden Garrick');
-    expect(CHRONICLES_BATTLES.length).toBe(8);
-    expect(CHRONICLES_CAMPFIRE_SCENES.length).toBe(5);
+    expect(CHRONICLES_BATTLES.length).toBe(25);
+    expect(CHRONICLES_CAMPFIRE_SCENES.length).toBe(10);
 
     for (const def of CHRONICLES_BATTLES) {
-      const state = createChroniclesBattleState(def, progress, 1001);
+      const state = createChroniclesBattleState(def, progress, 1001 + def.number);
       expect(state.tiles.length).toBe(state.height);
       expect(state.tiles.every((r) => r.length === state.width)).toBe(true);
       expect(state.turnQueue.length).toBe(state.units.length);
-      // Highest AGI unit acts first (Percy has AGI 14 in Battle 1!)
+      // Verify no unit spawns on impassable wall/water (unless flying) and no two units overlap
+      const seen = new Set<string>();
+      for (const u of state.units) {
+        const key = `${u.x},${u.y}`;
+        expect(seen.has(key), `Overlap in ${def.id} at ${key}`).toBe(false);
+        seen.add(key);
+        const terrain = state.tiles[u.y][u.x].terrain;
+        if (!u.flying) {
+          expect(terrain, `Impassable spawn in ${def.id} for ${u.name} at ${key}`).not.toBe('wall');
+          expect(terrain, `Water spawn in ${def.id} for ${u.name} at ${key}`).not.toBe('water');
+        }
+      }
       const firstUnit = state.units.find((u) => u.id === state.activeUnitId)!;
       const maxAgi = Math.max(...state.units.map((u) => u.agi));
       expect(firstUnit.agi).toBe(maxAgi);
     }
+  });
+
+  it('enforces anti-grinding Soft Level Cap (clamps over-cap hero combat XP to 1)', () => {
+    const progress = createInitialChroniclesProgress();
+    progress.roster.kaelen.level = 10; // well above Battle 1 softCapLevel (3)
+    const state = createChroniclesBattleState(CHRONICLES_BATTLES[0], progress, 2001);
+    const kaelen = state.units.find((u) => u.heroId === 'kaelen')!;
+    const enemy = state.units.find((u) => u.faction === 'enemy')!;
+    state.activeUnitId = kaelen.id;
+    kaelen.x = enemy.x - 1;
+    kaelen.y = enemy.y;
+    const after = executeChroniclesAction(state, progress, {
+      type: 'ATTACK',
+      moveTo: { x: kaelen.x, y: kaelen.y },
+      targetId: enemy.id,
+    });
+    expect(after.state.lastCutaway?.xpGained).toBe(1);
   });
 
   it('awards fair Proportional Damage XP (no last-hit homework) and processes Level-Ups & Lv 10 Promotion', () => {
@@ -72,6 +100,8 @@ describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
 
     // Put active hero on Healing Shrine at (9,4) with low HP/MP and WAIT -> restores +40% HP & +4 MP
     const active = state.units.find((u) => u.id === state.activeUnitId)!;
+    active.x = 9;
+    active.y = 4;
     active.hp = 5;
     active.mp = 0;
     const afterShrine = executeChroniclesAction(state, progress, {

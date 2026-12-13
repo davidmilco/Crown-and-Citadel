@@ -24,9 +24,13 @@ const TILE_CHAR_MAP: Record<string, ChroniclesTerrain> = {
   '=': 'road',
   'B': 'bridge',
   'f': 'woods',
+  'T': 'woods',
   'h': 'hill',
+  '^': 'hill',
   'r': 'ruins',
+  'R': 'ruins',
   'H': 'shrine',
+  'S': 'shrine',
   '~': 'water',
   '#': 'wall',
 };
@@ -104,7 +108,15 @@ export function createChroniclesBattleState(
   const units: ChroniclesUnit[] = [];
   eligibleHeroes.forEach((hid, idx) => {
     const book = CHRONICLES_HERO_BOOKS[hid];
-    const member = progress.roster[hid];
+    let member = progress.roster[hid];
+    // Auto-scale newly joining late-act heroes up to battle readiness if still untouched at Lv 1
+    if (book.joinsAtBattle > 1 && member.level === 1 && member.xp === 0 && def.recommendedLevel > 2) {
+      const levelsNeeded = Math.max(0, def.recommendedLevel - 2);
+      if (levelsNeeded > 0) {
+        const catchup = awardHeroXp(member, levelsNeeded * 100, seed + hid.length * 131);
+        member = catchup.updated;
+      }
+    }
     const spawn = def.partySpawns[idx];
     units.push({
       id: `hero-${hid}`,
@@ -169,6 +181,11 @@ export function createChroniclesBattleState(
   const turnQueue = buildTurnQueue(units);
   return {
     battleId: def.id,
+    act: def.act,
+    biome: def.biome,
+    recommendedLevel: def.recommendedLevel,
+    softCapLevel: def.softCapLevel,
+    objective: def.objective,
     title: def.title,
     backdropUrl: def.backdropUrl,
     width,
@@ -355,11 +372,17 @@ export function computeSupportXp(totalHealed: number, avgMaxHp: number, alliesAf
 function advanceTurn(state: ChroniclesBattleState): ChroniclesBattleState['status'] {
   // Check victory / retreat conditions first
   const enemiesAlive = state.units.some((u) => u.faction === 'enemy' && u.hp > 0);
-  if (!enemiesAlive) {
+  const hasBoss = state.units.some((u) => u.faction === 'enemy' && u.isBoss);
+  const bossAlive = state.units.some((u) => u.faction === 'enemy' && u.isBoss && u.hp > 0);
+  if (!enemiesAlive || (state.objective === 'boss' && hasBoss && !bossAlive)) {
     state.status = 'victory';
     state.activeUnitId = null;
     state.turnQueue = [];
-    state.log.push('Victory! The Dawnblade Company prevails!');
+    state.log.push(
+      state.objective === 'boss' && hasBoss && !bossAlive
+        ? 'Enemy Commander defeated! Victory — the Dawnblade Company prevails!'
+        : 'Victory! The Dawnblade Company prevails!'
+    );
     return 'victory';
   }
   const leaderAlive = state.units.some((u) => u.faction === 'party' && u.isLeader && u.hp > 0);
@@ -477,6 +500,7 @@ export function executeChroniclesAction(
 
       hits.push({
         targetId: target.id,
+        targetSpriteKey: target.heroId ?? (target.enemyArchetype ? `enemy_${target.enemyArchetype}` : undefined),
         targetName: target.name,
         targetPortraitUrl: target.portraitUrl,
         damage: dmg,
@@ -622,6 +646,7 @@ export function executeChroniclesAction(
 
         hits.push({
           targetId: target.id,
+          targetSpriteKey: target.heroId ?? (target.enemyArchetype ? `enemy_${target.enemyArchetype}` : undefined),
           targetName: target.name,
           targetPortraitUrl: target.portraitUrl,
           damage: dmg,
@@ -644,6 +669,11 @@ export function executeChroniclesAction(
 
       state.log.push(`${actor.name} used ${skill.name}!`);
     }
+  }
+
+  // Anti-grinding Soft Level Cap: heroes at/above the battle's softCapLevel earn 1 XP per action
+  if (actor.faction === 'party' && totalXp > 0 && actor.level >= state.softCapLevel) {
+    totalXp = 1;
   }
 
   // Apply earned XP & Level-Ups immediately to BOTH the live unit and persistent roster!
@@ -684,6 +714,7 @@ export function executeChroniclesAction(
       id: state.cutawaySeq++,
       backdropUrl: state.backdropUrl,
       actorId: actor.id,
+      actorSpriteKey: actor.heroId ?? (actor.enemyArchetype ? `enemy_${actor.enemyArchetype}` : undefined),
       actorName: actor.name,
       actorClass: actor.className,
       actorFaction: actor.faction,
@@ -702,18 +733,21 @@ export function executeChroniclesAction(
 
   const nextStatus = advanceTurn(state);
 
-  // Shared Victory XP Pool on battle clear so no party member falls behind!
+  // Shared Victory XP Pool on battle clear (respects Soft Level Cap on replays so Battle 1 can't be farmed!)
   if (nextStatus === 'victory') {
+    const alreadyCleared = progress.clearedBattleIds.includes(state.battleId);
     progress.battlesPlayed += 1;
-    if (!progress.clearedBattleIds.includes(state.battleId)) {
+    if (!alreadyCleared) {
       progress.clearedBattleIds.push(state.battleId);
     }
     const deployedIds = new Set(
       state.units.filter((u) => u.faction === 'party' && u.heroId).map((u) => u.heroId!)
     );
     for (const hid of CHRONICLES_HERO_ORDER) {
+      const member = progress.roster[hid];
+      if (alreadyCleared && member.level >= state.softCapLevel) continue;
       const bonus = deployedIds.has(hid) ? 25 : 15;
-      const res = awardHeroXp(progress.roster[hid], bonus, state.rngState + hid.length * 97);
+      const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
       progress.roster[hid] = res.updated;
     }
   }

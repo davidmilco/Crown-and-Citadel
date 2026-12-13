@@ -101,10 +101,11 @@ export interface ChroniclesStore {
   resetChronicles: () => void;
 }
 
-function bgmForChroniclesBattle(battleNumber: number): BgmTrack {
-  if (battleNumber === 2) return 'battle_archipelago';
-  if (battleNumber === 4 || battleNumber === 5) return 'battle_alpine';
-  if (battleNumber >= 6 || battleNumber === 3) return 'battle_obsidian';
+function bgmForChroniclesAct(act: 1 | 2 | 3 | 4 | 5): BgmTrack {
+  if (act === 2) return 'battle_archipelago';
+  if (act === 3) return 'battle_cinder';
+  if (act === 4) return 'battle_alpine';
+  if (act === 5) return 'battle_obsidian';
   return 'battle_solaria';
 }
 
@@ -271,7 +272,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       const def = getChroniclesBattleById(battleId) ?? CHRONICLES_BATTLES[0];
       const st = get();
       const battle = createChroniclesBattleState(def, st.progress, Date.now() & 0x7fffffff);
-      setBgmTrack(bgmForChroniclesBattle(def.number));
+      setBgmTrack(bgmForChroniclesAct(def.act));
       playSelectSfx();
       set({
         view: 'battle',

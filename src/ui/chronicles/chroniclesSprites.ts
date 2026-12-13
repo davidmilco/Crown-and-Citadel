@@ -1,10 +1,30 @@
 import type { ChroniclesUnit } from '@/engine/chronicles/types';
 
 /**
- * Custom 16-bit / HD-2D standing RPG sprite sheets available in `public/chronicles/sprites/`.
- * Add each heroId or enemy archetype key here as its transparent PNG is finalized.
+ * Complete 16-bit / HD-2D standing RPG sprite roster in `public/chronicles/sprites/`.
+ * Covers all 11 Dawnblade heroes and all 6 Ironhold enemy archetypes.
  */
-export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>(['kaelen']);
+export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
+  // 11 Heroes
+  'kaelen',
+  'wren',
+  'tilly',
+  'mona',
+  'percy',
+  'sera',
+  'rowan',
+  'bram',
+  'aldric',
+  'lyra',
+  'garrick',
+  // 6 Enemy Archetypes
+  'enemy_raider',
+  'enemy_archer',
+  'enemy_mage',
+  'enemy_knight',
+  'enemy_wyvern',
+  'enemy_boss',
+]);
 
 /**
  * Resolves the sprite key for a live battle unit (used on the tactical map).
@@ -15,10 +35,12 @@ export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
 }
 
 /**
- * Resolves a custom standing sprite URL from a cutaway actor/target unit ID.
- * Unit IDs in Chronicles are formatted like `hero-kaelen` (or `enemy_soldier_1`).
+ * Resolves a custom standing sprite URL from a cutaway spriteKey or unit ID.
  */
-export function getChroniclesCutawaySpriteUrl(unitId: string): string | null {
+export function getChroniclesCutawaySpriteUrl(unitId: string, spriteKey?: string): string | null {
+  if (spriteKey && AVAILABLE_CHRONICLES_SPRITES.has(spriteKey)) {
+    return `./chronicles/sprites/${spriteKey}.png`;
+  }
   if (unitId.startsWith('hero-') || unitId.startsWith('hero_')) {
     const heroId = unitId.slice(5);
     if (AVAILABLE_CHRONICLES_SPRITES.has(heroId)) {
@@ -26,10 +48,10 @@ export function getChroniclesCutawaySpriteUrl(unitId: string): string | null {
     }
   }
   const parts = unitId.split(/[-_]/);
-  if (parts[0] === 'enemy' && parts[1]) {
-    const key = `enemy_${parts[1]}`;
-    if (AVAILABLE_CHRONICLES_SPRITES.has(key)) {
-      return `./chronicles/sprites/${key}.png`;
+  for (const part of parts) {
+    const enemyKey = `enemy_${part}`;
+    if (AVAILABLE_CHRONICLES_SPRITES.has(enemyKey)) {
+      return `./chronicles/sprites/${enemyKey}.png`;
     }
   }
   return null;

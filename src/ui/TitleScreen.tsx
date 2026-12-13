@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
 import { TOTAL_STORY_MISSIONS } from '@/data/campaign';
 import { useI18n } from '@/i18n';
 import { updateAndRenderBiomeAtmosphere } from '@/renderer/particles';
@@ -157,6 +158,16 @@ export function TitleScreen({
     profileSummaries[activeProfile.id]?.customName ||
     t('profile.defaultName', { n: activeProfile.slotNumber });
   const clearedCount = Object.keys(campaignProgress.completed).length;
+  const chroniclesCleared = (() => {
+    try {
+      const raw = window.localStorage.getItem(`cc_chronicles_v1:${activeProfileId}`);
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw) as { clearedBattleIds?: string[] };
+      return Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds.length : 0;
+    } catch {
+      return 0;
+    }
+  })();
 
   return (
     <div className="title-screen-v2 layout-skybar">
@@ -264,7 +275,11 @@ export function TitleScreen({
           {onEnterChronicles && (
             <button className="title-menu-btn" onClick={onEnterChronicles}>
               <span className="menu-btn-main">✨ {t('title.chronicles')}</span>
-              <span className="menu-btn-meta">{t('title.chroniclesMeta')}</span>
+              <span className="menu-btn-meta">
+                {chroniclesCleared > 0
+                  ? `${chroniclesCleared} / ${CHRONICLES_BATTLES.length}`
+                  : t('title.chroniclesMeta')}
+              </span>
             </button>
           )}
           <button className="title-menu-btn" onClick={onOpenWarRoom}>
@@ -277,33 +292,43 @@ export function TitleScreen({
               {(campaignProgress.solvedPuzzles ?? []).length} / 30
             </span>
           </button>
-          <button className="title-menu-btn" onClick={onStartTutorial}>
-            <span className="menu-btn-main">🎓 {t('title.tutorial')}</span>
-          </button>
-          <button className="title-menu-btn" onClick={onOpenCodex}>
-            <span className="menu-btn-main">📖 {t('title.codex')}</span>
-          </button>
         </nav>
       </main>
 
-      {/* Bottom Corner Credits, Dev Sprite Lab (Ctrl+Shift+D) & Version Stamp */}
+      {/* Bottom Corner Tutorial, Codex, Credits, Dev Sprite Lab & Version Stamp */}
       <div className="title-bottom-chrome">
-        {devMode && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             className="title-credits-btn"
-            onClick={onOpenSpriteLab}
-            title="Open the interactive Sprite Polish Lab (Dev Mode)"
+            onClick={onStartTutorial}
+            title={t('title.tutorial')}
           >
-            🎨 {t('title.spriteLab')}
+            🎓 {t('title.tutorial')}
           </button>
-        )}
-        <button
-          className="title-credits-btn"
-          onClick={() => setCreditsOpen(true)}
-          title={t('title.credits')}
-        >
-          📜 {t('title.credits')}
-        </button>
+          <button
+            className="title-credits-btn"
+            onClick={onOpenCodex}
+            title={t('title.codex')}
+          >
+            📖 {t('title.codex')}
+          </button>
+          <button
+            className="title-credits-btn"
+            onClick={() => setCreditsOpen(true)}
+            title={t('title.credits')}
+          >
+            📜 {t('title.credits')}
+          </button>
+          {devMode && (
+            <button
+              className="title-credits-btn"
+              onClick={onOpenSpriteLab}
+              title="Open the interactive Sprite Polish Lab (Dev Mode)"
+            >
+              🎨 {t('title.spriteLab')}
+            </button>
+          )}
+        </div>
         <span className="title-version-stamp">v10.0.0</span>
       </div>
 

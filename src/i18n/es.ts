@@ -5,8 +5,8 @@ export const ES_UI: Record<UiKey, string> = {
   'title.continue': 'Continuar Batalla',
   'title.turn': 'Turno {turn}',
   'title.campaign': 'Campaña',
-  'title.chronicles': 'Crónicas Brillantes',
-  'title.chroniclesMeta': 'RPG de Héroes • 8 Batallas',
+  'title.chronicles': 'Crónicas',
+  'title.chroniclesMeta': 'RPG',
   'title.start': 'Iniciar',
   'title.warRoom': 'Sala de Guerra',
   'title.warRoomMeta': 'Escaramuza • 2J',
@@ -643,4 +643,38 @@ export const ES_UI: Record<UiKey, string> = {
   'chronicles.retreatDesc':
     'Kaelen dirigió una retirada táctica — ¡se conservaron todos los puntos de EXP y subidas de nivel!',
   'chronicles.returnToCamp': 'Volver al Campamento',
+  'chronicles.recLevel': 'Nv. Rec. {rec} • Límite EXP Nv.{cap}',
+  'chronicles.objRout': 'Derrotar a Todos',
+  'chronicles.objBoss': 'Derrotar al Jefe',
+  'chronicles.stagedHint': 'Posición lista — elige una acción o toca otra casilla azul.',
+  'chronicles.readyHint':
+    'Toca una casilla azul para moverte, un enemigo en alcance o actúa aquí mismo:',
+  'chronicles.attackRange': 'Atacar (Alcance {min}–{max})',
+  'chronicles.waitBtn': 'Esperar',
+  'chronicles.resetMove': 'Deshacer Mov.',
+  'chronicles.attackPickHint': '¡Toca un enemigo resaltado en rojo para atacar!',
+  'chronicles.skillPickHint': '¡Toca una casilla resaltada para lanzar!',
+  'chronicles.backToMenu': 'Volver al Menú',
+  'chronicles.joinsBattle': 'EXP: {xp}/100 • Se une en Batalla {n}',
+  'chronicles.rule1Title': 'Orden por Agilidad:',
+  'chronicles.rule1Body':
+    'Héroes y enemigos actúan uno a uno de mayor a menor AGI — mira la barra superior para encadenar combos.',
+  'chronicles.rule2Title': '1 PV = 100% de Poder:',
+  'chronicles.rule2Body':
+    'A diferencia del Modo Clásico, los héroes heridos nunca pierden fuerza de ataque.',
+  'chronicles.rule3Title': 'EXP Proporcional:',
+  'chronicles.rule3Body':
+    'La EXP escala según el porcentaje de PV que dañes o cures, más un bono compartido al vencer.',
+  'chronicles.rule4Title': 'Sin Gestión de Inventario:',
+  'chronicles.rule4Body':
+    'Cada batalla inicia con 100% de PV y PM. Usa sanadores, habilidades y Santuarios del mapa (+40% PV y +4 PM al esperar).',
+  'chronicles.rule5Title': 'Regla de Retirada de Kaelen:',
+  'chronicles.rule5Body':
+    'Si Kaelen cae o lanza Éxodo, vuelves al Campamento conservando toda la EXP y niveles ganados.',
+  'chronicles.cutawayCounterBanner': '{name} — ¡Contraataque!',
+  'chronicles.cutawayDefeated': '¡DERROTADO!',
+  'chronicles.cutawayCounterHit': '¡Contraataque! {name} −{dmg}',
+  'chronicles.cutawayFell': ' — ¡{name} CAYÓ!',
+  'chronicles.cutawayLearned': ' • ¡Aprendió {skill}!',
+  'chronicles.cutawayContinue': 'Continuar ▸',
 };

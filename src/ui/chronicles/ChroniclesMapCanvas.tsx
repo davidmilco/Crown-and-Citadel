@@ -8,7 +8,9 @@ import {
 import { CHRONICLES_SKILLS } from '@/engine/chronicles/roster';
 import type {
   ChroniclesBattleState,
+  ChroniclesBiome,
   ChroniclesCoord,
+  ChroniclesTerrain,
   ChroniclesUnit,
 } from '@/engine/chronicles/types';
 import type { ChroniclesMoveAnim } from '@/store/chroniclesStore';
@@ -16,7 +18,28 @@ import { getChroniclesSpriteKey } from '@/ui/chronicles/chroniclesSprites';
 
 const CELL = 54;
 
+const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
+  heartland: null,
+  coast: 'rgba(14, 116, 144, 0.14)',
+  canyon: 'rgba(194, 65, 12, 0.24)',
+  alpine: 'rgba(186, 230, 253, 0.28)',
+  obsidian: 'rgba(69, 10, 10, 0.34)',
+  interior: 'rgba(30, 27, 75, 0.24)',
+};
+
 const spriteCache = new Map<string, HTMLImageElement | 'failed'>();
+const terrainTileCache = new Map<ChroniclesTerrain, HTMLImageElement | 'failed'>();
+
+function getChroniclesTerrainImage(terrain: ChroniclesTerrain): HTMLImageElement | null {
+  const cached = terrainTileCache.get(terrain);
+  if (cached === 'failed') return null;
+  if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+  const img = new Image();
+  img.src = `./chronicles/tiles/${terrain}.png`;
+  img.onerror = () => terrainTileCache.set(terrain, 'failed');
+  terrainTileCache.set(terrain, img);
+  return null;
+}
 
 function getChroniclesSpriteImage(u: ChroniclesUnit): HTMLImageElement | null {
   const key = getChroniclesSpriteKey(u);
@@ -242,113 +265,95 @@ export function ChroniclesMapCanvas({
         canvas.height = h;
       }
 
-      // 1. Draw lush textured terrain tiles
+      // 1. Draw lush 16-bit HD-2D pixel-art terrain tiles (with procedural fallback while loading)
       for (let y = 0; y < battle.height; y++) {
         for (let x = 0; x < battle.width; x++) {
           const tile = battle.tiles[y][x];
           const px = x * CELL;
           const py = y * CELL;
           const checker = (x + y) % 2 === 0;
+          const tileImg = getChroniclesTerrainImage(tile.terrain);
 
-          switch (tile.terrain) {
-            case 'plains':
-              ctx.fillStyle = checker ? '#4d7c0f' : '#45700d';
-              ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = '#65a30d';
-              ctx.fillRect(px + 8, py + 12, 3, 6);
-              ctx.fillRect(px + 36, py + 34, 3, 5);
-              break;
-            case 'road':
-              ctx.fillStyle = checker ? '#b8a07a' : '#ad9570';
-              ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = 'rgba(255,255,255,0.12)';
-              ctx.fillRect(px + 4, py + 4, CELL - 8, 4);
-              break;
-            case 'bridge':
-              ctx.fillStyle = '#0369a1';
-              ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = '#92400e';
-              ctx.fillRect(px, py + 4, CELL, CELL - 8);
-              ctx.fillStyle = '#b45309';
-              for (let bx = 4; bx < CELL - 4; bx += 10) {
-                ctx.fillRect(px + bx, py + 6, 7, CELL - 12);
-              }
-              break;
-            case 'woods':
-              ctx.fillStyle = '#365314';
-              ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = '#14532d';
-              ctx.beginPath();
-              ctx.arc(px + 20, py + 22, 13, 0, Math.PI * 2);
-              ctx.arc(px + 34, py + 28, 12, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#22c55e';
-              ctx.beginPath();
-              ctx.arc(px + 18, py + 18, 6, 0, Math.PI * 2);
-              ctx.arc(px + 32, py + 24, 5, 0, Math.PI * 2);
-              ctx.fill();
-              break;
-            case 'hill':
-              ctx.fillStyle = '#57534e';
-              ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = '#78716c';
-              ctx.beginPath();
-              ctx.moveTo(px + 6, py + CELL - 6);
-              ctx.lineTo(px + CELL / 2, py + 8);
-              ctx.lineTo(px + CELL - 6, py + CELL - 6);
-              ctx.closePath();
-              ctx.fill();
-              break;
-            case 'ruins':
-              ctx.fillStyle = '#475569';
-              ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = '#94a3b8';
-              ctx.fillRect(px + 8, py + 10, 10, 32);
-              ctx.fillRect(px + 34, py + 16, 10, 26);
-              ctx.fillStyle = '#cbd5e1';
-              ctx.fillRect(px + 6, py + 8, 14, 5);
-              break;
-            case 'shrine': {
-              ctx.fillStyle = '#3f6212';
-              ctx.fillRect(px, py, CELL, CELL);
-              const pulse = 0.55 + Math.sin(now / 260 + x + y) * 0.3;
-              ctx.fillStyle = `rgba(250, 204, 21, ${pulse * 0.35})`;
-              ctx.beginPath();
-              ctx.arc(px + CELL / 2, py + CELL / 2, 20, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = '#fde047';
-              ctx.lineWidth = 2.5;
-              ctx.beginPath();
-              ctx.arc(px + CELL / 2, py + CELL / 2, 14, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.fillStyle = '#fef08a';
-              ctx.font = 'bold 16px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText('✦', px + CELL / 2, py + CELL / 2 + 1);
-              break;
+          if (tileImg) {
+            // Auto-orient bridges vertically if water is on the left/right sides
+            const isVerticalBridge =
+              tile.terrain === 'bridge' &&
+              (battle.tiles[y]?.[x - 1]?.terrain === 'water' ||
+                battle.tiles[y]?.[x + 1]?.terrain === 'water') &&
+              battle.tiles[y - 1]?.[x]?.terrain !== 'water' &&
+              battle.tiles[y + 1]?.[x]?.terrain !== 'water';
+
+            if (isVerticalBridge) {
+              ctx.save();
+              ctx.translate(px + CELL / 2, py + CELL / 2);
+              ctx.rotate(Math.PI / 2);
+              ctx.drawImage(tileImg, -CELL / 2, -CELL / 2, CELL, CELL);
+              ctx.restore();
+            } else {
+              ctx.drawImage(tileImg, px, py, CELL, CELL);
             }
-            case 'water': {
-              ctx.fillStyle = '#0369a1';
+
+            // Atmospheric biome color grading so each Act's region feels distinct
+            const biomeTint = BIOME_OVERLAY_TINT[battle.biome];
+            if (biomeTint && tile.terrain !== 'shrine') {
+              ctx.fillStyle = biomeTint;
               ctx.fillRect(px, py, CELL, CELL);
-              const wave = Math.sin(now / 450 + x * 0.8 + y) * 3;
-              ctx.fillStyle = 'rgba(125, 211, 252, 0.35)';
-              ctx.fillRect(px + 8 + wave, py + 16, 18, 3);
-              ctx.fillRect(px + 22 - wave, py + 34, 18, 3);
-              break;
             }
-            case 'wall':
-              ctx.fillStyle = '#1e293b';
+
+            // Subtle living shimmer on Healing Shrines & Water
+            if (tile.terrain === 'shrine') {
+              const pulse = 0.22 + Math.sin(now / 280 + x + y) * 0.14;
+              ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
+              ctx.beginPath();
+              ctx.arc(px + CELL / 2, py + CELL / 2, 18, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (tile.terrain === 'water') {
+              const shimmer = 0.08 + Math.sin(now / 520 + x * 0.9 + y * 1.1) * 0.06;
+              ctx.fillStyle = `rgba(186, 230, 253, ${shimmer})`;
               ctx.fillRect(px, py, CELL, CELL);
-              ctx.fillStyle = '#334155';
-              ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
-              ctx.strokeStyle = '#64748b';
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(px + 4, py + 4, CELL - 8, CELL - 8);
-              break;
+            }
+          } else {
+            switch (tile.terrain) {
+              case 'plains':
+                ctx.fillStyle = checker ? '#4d7c0f' : '#45700d';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'road':
+                ctx.fillStyle = checker ? '#b8a07a' : '#ad9570';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'bridge':
+                ctx.fillStyle = '#92400e';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'woods':
+                ctx.fillStyle = '#365314';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'hill':
+                ctx.fillStyle = '#57534e';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'ruins':
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'shrine':
+                ctx.fillStyle = '#3f6212';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'water':
+                ctx.fillStyle = '#0369a1';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+              case 'wall':
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(px, py, CELL, CELL);
+                break;
+            }
           }
 
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
           ctx.lineWidth = 1;
           ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
         }

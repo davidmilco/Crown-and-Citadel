@@ -22,6 +22,10 @@ export type ChroniclesTerrain =
   | 'wall'
   | 'shrine';
 
+export type ChroniclesBiome = 'heartland' | 'coast' | 'canyon' | 'alpine' | 'obsidian' | 'interior';
+
+export type ChroniclesObjective = 'rout' | 'boss';
+
 export type GrowthGrade = 'S' | 'A' | 'B' | 'C';
 
 export type SkillAreaShape = 'single' | 'cross' | 'diamond';
@@ -160,6 +164,7 @@ export interface ChroniclesTile {
 
 export interface ChroniclesCutawayHit {
   targetId: string;
+  targetSpriteKey?: string;
   targetName: string;
   targetPortraitUrl: string;
   damage: number;
@@ -185,6 +190,7 @@ export interface ChroniclesCutawayEvent {
   id: number;
   backdropUrl: string;
   actorId: string;
+  actorSpriteKey?: string;
   actorName: string;
   actorClass: string;
   actorFaction: 'party' | 'enemy';
@@ -207,6 +213,11 @@ export interface ChroniclesCutawayEvent {
 export interface ChroniclesBattleDef {
   id: string;
   number: number;
+  act: 1 | 2 | 3 | 4 | 5;
+  biome: ChroniclesBiome;
+  recommendedLevel: number;
+  softCapLevel: number;
+  objective: ChroniclesObjective;
   title: string;
   subtitle: string;
   backdropUrl: string;
@@ -241,6 +252,11 @@ export interface ChroniclesBattleDef {
 
 export interface ChroniclesBattleState {
   battleId: string;
+  act: 1 | 2 | 3 | 4 | 5;
+  biome: ChroniclesBiome;
+  recommendedLevel: number;
+  softCapLevel: number;
+  objective: ChroniclesObjective;
   title: string;
   backdropUrl: string;
   width: number;

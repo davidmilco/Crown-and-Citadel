@@ -563,7 +563,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 6, skillId: 'aura_1' },
       { level: 10, promotedOnly: true, skillId: 'aura_2' },
     ],
-    joinsAtBattle: 1,
+    joinsAtBattle: 3,
   },
   rowan: {
     id: 'rowan',
@@ -581,7 +581,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'sky_piercer' },
       { level: 4, skillId: 'pinning_shot' },
     ],
-    joinsAtBattle: 2,
+    joinsAtBattle: 5,
   },
   bram: {
     id: 'bram',
@@ -600,7 +600,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 3, skillId: 'second_wind' },
       { level: 5, skillId: 'armor_crush' },
     ],
-    joinsAtBattle: 2,
+    joinsAtBattle: 7,
   },
   aldric: {
     id: 'aldric',
@@ -620,7 +620,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 5, skillId: 'bolt_2' },
       { level: 10, promotedOnly: true, skillId: 'bolt_3' },
     ],
-    joinsAtBattle: 3,
+    joinsAtBattle: 10,
   },
   lyra: {
     id: 'lyra',
@@ -639,7 +639,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'freeze_1' },
       { level: 6, skillId: 'freeze_2' },
     ],
-    joinsAtBattle: 4,
+    joinsAtBattle: 16,
   },
   garrick: {
     id: 'garrick',
@@ -658,7 +658,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'heavy_cleave' },
       { level: 6, skillId: 'armor_crush' },
     ],
-    joinsAtBattle: 6,
+    joinsAtBattle: 18,
   },
 };
 
