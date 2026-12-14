@@ -233,7 +233,7 @@ export function computeChroniclesReachable(
       const tile = state.tiles[ny][nx];
       const stepCost = unit.flying
         ? tile.terrain === 'wall'
-          ? 1
+          ? null
           : 1
         : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
       if (stepCost === null) continue;
@@ -293,7 +293,11 @@ export function findChroniclesPath(
       const ny = cur.y + d.y;
       if (nx < 0 || ny < 0 || nx >= state.width || ny >= state.height) continue;
       const tile = state.tiles[ny][nx];
-      const stepCost = unit.flying ? 1 : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
+      const stepCost = unit.flying
+        ? tile.terrain === 'wall'
+          ? null
+          : 1
+        : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
       if (stepCost === null) continue;
       const occ = state.units.find((u) => u.hp > 0 && u.x === nx && u.y === ny);
       if (occ && occ.faction !== unit.faction) continue;

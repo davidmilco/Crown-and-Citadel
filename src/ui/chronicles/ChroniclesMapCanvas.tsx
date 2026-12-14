@@ -21,16 +21,16 @@ const CELL = 54;
 const BIOME_CUSTOM_TILES: Record<ChroniclesBiome, Set<ChroniclesTerrain>> = {
   heartland: new Set(),
   coast: new Set(),
-  canyon: new Set(['plains', 'road', 'hill', 'wall']),
-  alpine: new Set(['plains', 'road', 'woods', 'water']),
-  obsidian: new Set(['plains', 'road', 'water', 'wall']),
+  canyon: new Set(['plains', 'hill', 'ruins']),
+  alpine: new Set(['plains', 'road', 'woods', 'water', 'hill', 'ruins']),
+  obsidian: new Set(['plains', 'road', 'water', 'wall', 'hill', 'ruins']),
   interior: new Set(['plains', 'road', 'ruins', 'wall']),
 };
 
 const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
   heartland: null,
   coast: 'rgba(14, 116, 144, 0.14)',
-  canyon: 'rgba(194, 65, 12, 0.12)',
+  canyon: 'rgba(194, 65, 12, 0.24)',
   alpine: 'rgba(186, 230, 253, 0.14)',
   obsidian: 'rgba(69, 10, 10, 0.18)',
   interior: null,
@@ -48,6 +48,42 @@ function loadTileUrl(url: string): HTMLImageElement | null {
   img.onerror = () => terrainTileCache.set(url, 'failed');
   terrainTileCache.set(url, img);
   return null;
+}
+
+function getChroniclesWallTileImage(
+  biome: ChroniclesBiome,
+  hasN: boolean,
+  hasS: boolean,
+  hasW: boolean,
+  hasE: boolean
+): { img: HTMLImageElement | null; isCustomBiomeTile: boolean } {
+  if (biome === 'interior') {
+    const indoor = loadTileUrl('./chronicles/tiles/interior/wall.png');
+    if (indoor) return { img: indoor, isCustomBiomeTile: true };
+  }
+  const prefix =
+    biome === 'canyon'
+      ? 'canyon'
+      : biome === 'alpine'
+        ? 'alpine'
+        : biome === 'obsidian'
+          ? 'obsidian'
+          : 'wall';
+
+  let piece: 'h' | 'v' | 'tower' | 'solid';
+  if (hasN && hasS && hasW && hasE) {
+    piece = 'solid';
+  } else if (((hasN || hasS) && (hasW || hasE)) || (!hasN && !hasS && !hasW && !hasE)) {
+    piece = 'tower';
+  } else if (hasN || hasS) {
+    piece = 'v';
+  } else {
+    piece = 'h';
+  }
+
+  const kitImg = loadTileUrl(`./chronicles/tiles/walls/${prefix}_${piece}.png`);
+  if (kitImg) return { img: kitImg, isCustomBiomeTile: true };
+  return { img: loadTileUrl('./chronicles/tiles/wall.png'), isCustomBiomeTile: false };
 }
 
 function getChroniclesTerrainImage(
@@ -292,10 +328,15 @@ export function ChroniclesMapCanvas({
           const px = x * CELL;
           const py = y * CELL;
           const checker = (x + y) % 2 === 0;
-          const { img: tileImg, isCustomBiomeTile } = getChroniclesTerrainImage(
-            battle.biome,
-            tile.terrain
-          );
+          const hasWallN = battle.tiles[y - 1]?.[x]?.terrain === 'wall';
+          const hasWallS = battle.tiles[y + 1]?.[x]?.terrain === 'wall';
+          const hasWallW = battle.tiles[y]?.[x - 1]?.terrain === 'wall';
+          const hasWallE = battle.tiles[y]?.[x + 1]?.terrain === 'wall';
+
+          const { img: tileImg, isCustomBiomeTile } =
+            tile.terrain === 'wall'
+              ? getChroniclesWallTileImage(battle.biome, hasWallN, hasWallS, hasWallW, hasWallE)
+              : getChroniclesTerrainImage(battle.biome, tile.terrain);
 
           if (tileImg) {
             // Auto-orient bridges vertically if water is on the left/right sides
@@ -306,7 +347,23 @@ export function ChroniclesMapCanvas({
               battle.tiles[y - 1]?.[x]?.terrain !== 'water' &&
               battle.tiles[y + 1]?.[x]?.terrain !== 'water';
 
-            if (isVerticalBridge) {
+            // Auto-orient indoor royal carpet horizontally when its horizontal run is longer than its vertical run!
+            let isHorizontalCarpet = false;
+            if (battle.biome === 'interior' && tile.terrain === 'road') {
+              const isCarpetTile = (tx: number, ty: number) => {
+                const t = battle.tiles[ty]?.[tx]?.terrain;
+                return t === 'road' || t === 'shrine';
+              };
+              let runX = 1;
+              for (let dx = 1; isCarpetTile(x - dx, y); dx++) runX++;
+              for (let dx = 1; isCarpetTile(x + dx, y); dx++) runX++;
+              let runY = 1;
+              for (let dy = 1; isCarpetTile(x, y - dy); dy++) runY++;
+              for (let dy = 1; isCarpetTile(x, y + dy); dy++) runY++;
+              isHorizontalCarpet = runX > runY;
+            }
+
+            if (isVerticalBridge || isHorizontalCarpet) {
               ctx.save();
               ctx.translate(px + CELL / 2, py + CELL / 2);
               ctx.rotate(Math.PI / 2);
@@ -314,6 +371,17 @@ export function ChroniclesMapCanvas({
               ctx.restore();
             } else {
               ctx.drawImage(tileImg, px, py, CELL, CELL);
+            }
+
+            // Crisp 3D wall bevel & south-edge drop shadow so walls pop clearly above walkable floor!
+            if (tile.terrain === 'wall') {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+              ctx.fillRect(px, py, CELL, 3);
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+              ctx.fillRect(px, py + CELL - 4, CELL, 4);
+            } else if (battle.tiles[y - 1]?.[x]?.terrain === 'wall') {
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+              ctx.fillRect(px, py, CELL, 7);
             }
 
             // Atmospheric biome color grading only on fallback tiles that don't have dedicated biome art
@@ -625,8 +693,9 @@ export function ChroniclesMapCanvas({
     <canvas
       ref={canvasRef}
       style={{
-        maxWidth: '100%',
-        maxHeight: '100%',
+        width: battle.width * CELL,
+        height: battle.height * CELL,
+        flexShrink: 0,
         borderRadius: 10,
         border: '2px solid rgba(250, 204, 21, 0.35)',
         boxShadow: '0 14px 40px rgba(0, 0, 0, 0.6)',

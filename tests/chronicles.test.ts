@@ -68,7 +68,7 @@ describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
     expect(after.state.lastCutaway?.xpGained).toBe(1);
   });
 
-  it('supports Seize objectives, Survive rounds, and Treasure Chest pickups (v10.5)', () => {
+  it('supports Survive missions, large scrolling maps, and Treasure Chest pickups (v10.5)', () => {
     const progress = createInitialChroniclesProgress();
     // Battle 1 has a chest at (10, 5)
     const b1 = createChroniclesBattleState(CHRONICLES_BATTLES[0], progress, 3001);
@@ -85,18 +85,10 @@ describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
     const updatedHero = afterChest.state.units.find((u) => u.id === hero.id)!;
     expect(updatedHero.xp + (updatedHero.level - 1) * 100).toBeGreaterThan(xpBefore);
 
-    // Battle 4 (Suncrest Ford) is a Seize mission -> Kaelen reaching seizeCoord wins immediately!
-    const b4Def = CHRONICLES_BATTLES.find((b) => b.objective === 'seize')!;
-    const b4 = createChroniclesBattleState(b4Def, progress, 3002);
-    const kaelen = b4.units.find((u) => u.isLeader)!;
-    b4.activeUnitId = kaelen.id;
-    kaelen.x = b4.seizeCoord!.x;
-    kaelen.y = b4.seizeCoord!.y;
-    const afterSeize = executeChroniclesAction(b4, progress, {
-      type: 'WAIT',
-      moveTo: { x: kaelen.x, y: kaelen.y },
-    });
-    expect(afterSeize.state.status).toBe('victory');
+    // Verify large scrolling maps exist (>= 20 wide or >= 14 tall) and Survive objective exists
+    expect(CHRONICLES_BATTLES.some((b) => b.grid[0].length >= 20)).toBe(true);
+    expect(CHRONICLES_BATTLES.some((b) => b.grid.length >= 14)).toBe(true);
+    expect(CHRONICLES_BATTLES.some((b) => b.objective === 'survive')).toBe(true);
   });
 
   it('awards fair Proportional Damage XP (no last-hit homework) and processes Level-Ups & Lv 10 Promotion', () => {

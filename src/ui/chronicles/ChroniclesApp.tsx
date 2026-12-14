@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
 import { CHRONICLES_ACTS, CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
@@ -70,6 +70,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     dismissLevelUp,
     proceedFromVictoryModal,
     promoteHero,
+    devWinBattle,
     markPrologueSeen,
     markActInterludeSeen,
     returnToCamp,
@@ -79,7 +80,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   const [selectedAct, setSelectedAct] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [hoveredCoord, setHoveredCoord] = useState<ChroniclesCoord | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [devMode, setDevMode] = useState(false);
   const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
+  const stageScrollRef = useRef<HTMLElement | null>(null);
   const [campfireQueue, setCampfireQueue] = useState<
     Array<{ speaker: string; portraitUrl: string; text: string }>
   >([]);
@@ -96,6 +99,18 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   useEffect(() => {
     loadForProfile(profileId);
   }, [profileId, loadForProfile]);
+
+  // Toggle Chronicles Dev Mode with Ctrl+Shift+D (unlocks all 25 maps + instant-win button!)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setDevMode((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Trigger interactive Prologue on first-ever visit (0 cleared battles & !prologueSeen)
   useEffect(() => {
@@ -156,6 +171,18 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   const recruitedHeroes = CHRONICLES_HERO_ORDER.filter(
     (hid) => CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle
   );
+
+  // Smoothly auto-center the scrollable map viewport on the active unit each turn (Shining Force camera!)
+  const liveActiveUnit =
+    battle?.units.find((u) => u.id === battle.activeUnitId && u.hp > 0) ?? null;
+  useEffect(() => {
+    const el = stageScrollRef.current;
+    if (!el || !liveActiveUnit) return;
+    const cell = 54;
+    const targetLeft = Math.max(0, liveActiveUnit.x * cell + cell / 2 - el.clientWidth / 2);
+    const targetTop = Math.max(0, liveActiveUnit.y * cell + cell / 2 - el.clientHeight / 2);
+    el.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+  }, [liveActiveUnit?.id, liveActiveUnit?.x, liveActiveUnit?.y]);
 
   // ============================
   // 1. THREE-STATION CAMP HUB
@@ -225,6 +252,21 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             >
               ⚙
             </button>
+            {devMode && (
+              <span
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(234, 179, 8, 0.22)',
+                  border: '1px solid #facc15',
+                  color: '#fde047',
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
+                }}
+              >
+                🛠 DEV (All 25 Open)
+              </span>
+            )}
           </div>
         </header>
 
@@ -390,6 +432,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           const globalIdx = CHRONICLES_BATTLES.findIndex((x) => x.id === b.id);
                           const cleared = progress.clearedBattleIds.includes(b.id);
                           const unlocked =
+                            devMode ||
                             globalIdx === 0 ||
                             progress.clearedBattleIds.includes(
                               CHRONICLES_BATTLES[globalIdx - 1].id
@@ -850,7 +893,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   // ============================
   // 2. TACTICAL RPG BATTLE VIEW
   // ============================
-  const activeUnit = battle.units.find((u) => u.id === battle.activeUnitId && u.hp > 0) ?? null;
+  const activeUnit = liveActiveUnit;
   const inspectedUnit = hoveredCoord
     ? battle.units.find((u) => u.hp > 0 && u.x === hoveredCoord.x && u.y === hoveredCoord.y)
     : activeUnit;
@@ -966,6 +1009,16 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               </span>
             </div>
           ))}
+          {devMode && battle.status === 'active' && (
+            <button
+              className="btn gold"
+              onClick={devWinBattle}
+              title="Dev Mode: Trigger Instant Victory"
+              style={{ marginLeft: 4, flexShrink: 0, padding: '4px 10px', fontSize: '0.76rem' }}
+            >
+              🛠 Dev Win
+            </button>
+          )}
           <button
             className="btn ghost"
             onClick={() => setSettingsOpen(true)}
@@ -981,14 +1034,15 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
       {/* Main Battle Stage + Right Action Sidebar (stacks cleanly on mobile!) */}
       <main className="chronicles-battle-main">
         <section
+          ref={stageScrollRef}
           className="chronicles-battle-stage"
           style={{
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: 'safe center',
+            justifyContent: 'safe center',
             background: '#0b1222',
             borderRadius: 12,
-            padding: 12,
+            padding: 14,
             overflow: 'auto',
             position: 'relative',
           }}

@@ -115,6 +115,7 @@ export interface ChroniclesStore {
   dismissLevelUp: () => void;
   proceedFromVictoryModal: () => void;
   promoteHero: (heroId: ChroniclesHeroId) => void;
+  devWinBattle: () => void;
   markPrologueSeen: () => void;
   markActInterludeSeen: (act: number) => void;
   returnToCamp: () => void;
@@ -628,6 +629,33 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       saveChroniclesProgress(st.profileId, nextProgress);
       playHeroPowerSfx(true);
       set({ progress: nextProgress });
+    },
+
+    devWinBattle: () => {
+      const st = get();
+      if (!st.battle || st.battle.status !== 'active') return;
+      const nextBattle: ChroniclesBattleState = {
+        ...st.battle,
+        status: 'victory',
+        activeUnitId: null,
+        turnQueue: [],
+        log: [...st.battle.log, '🛠 [Dev Mode] Instant Victory triggered!'],
+      };
+      const nextProgress: ChroniclesProgress = {
+        ...st.progress,
+        clearedBattleIds: st.progress.clearedBattleIds.includes(st.battle.battleId)
+          ? st.progress.clearedBattleIds
+          : [...st.progress.clearedBattleIds, st.battle.battleId],
+      };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      playVictoryFanfare();
+      set({
+        battle: nextBattle,
+        progress: nextProgress,
+        cutaway: null,
+        enemyBusy: false,
+        dialogueQueue: st.activeBattleDef ? [...st.activeBattleDef.victoryLines] : [],
+      });
     },
 
     markPrologueSeen: () => {
