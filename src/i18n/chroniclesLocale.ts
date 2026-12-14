@@ -10,7 +10,7 @@ import type { LanguageId } from '@/i18n';
 
 type LocPair = { es: string; pt: string };
 
-const ACT_LOCALE: Record<1 | 2 | 3 | 4 | 5, { roman: LocPair; title: LocPair; subtitle: LocPair }> = {
+const ACT_LOCALE: Record<number, { roman: LocPair; title: LocPair; subtitle: LocPair }> = {
   1: {
     roman: { es: 'Acto I', pt: 'Ato I' },
     title: { es: 'El Corazón de Solaria', pt: 'O Coração de Solaria' },
@@ -50,6 +50,56 @@ const ACT_LOCALE: Record<1 | 2 | 3 | 4 | 5, { roman: LocPair; title: LocPair; su
       es: 'Batallas 21–25 • Nv 17–22 • Asalto Final al Alto Regente Malakor',
       pt: 'Batalhas 21–25 • Nv 17–22 • Assalto Final ao Alto Regente Malakor',
     },
+  },
+  6: {
+    roman: { es: 'Acto VI', pt: 'Ato VI' },
+    title: { es: 'El Mar Quebrado', pt: 'O Mar Partido' },
+    subtitle: { es: 'Batallas 26–30 • Nv 22–25 • Mareas Negras y Almirante Vespera', pt: 'Batalhas 26–30 • Nv 22–25 • Marés Negras e Almirante Vespera' },
+  },
+  7: {
+    roman: { es: 'Acto VII', pt: 'Ato VII' },
+    title: { es: 'El Dosel Esmeralda', pt: 'A Copa Esmeralda' },
+    subtitle: { es: 'Batallas 31–35 • Nv 26–29 • Ruinas de la Selva y Capitán Corvus', pt: 'Batalhas 31–35 • Nv 26–29 • Ruínas da Selva e Capitão Corvus' },
+  },
+  8: {
+    roman: { es: 'Acto VIII', pt: 'Ato VIII' },
+    title: { es: 'La Ciudadela de Coral', pt: 'A Cidadela de Coral' },
+    subtitle: { es: 'Batallas 36–40 • Nv 30–32 • Ascensión Nv 30 y Hermana Naya', pt: 'Batalhas 36–40 • Nv 30–32 • Ascensão Nv 30 e Irmã Naya' },
+  },
+  9: {
+    roman: { es: 'Acto IX', pt: 'Ato IX' },
+    title: { es: 'El Imperio Sumergido', pt: 'O Império Submerso' },
+    subtitle: { es: 'Batallas 41–45 • Nv 33–35 • Asaltando la Capital Hundida', pt: 'Batalhas 41–45 • Nv 33–35 • Invadindo a Capital Submersa' },
+  },
+  10: {
+    roman: { es: 'Acto X', pt: 'Ato X' },
+    title: { es: 'La Corona Abisal', pt: 'A Coroa Abissal' },
+    subtitle: { es: 'Batallas 46–50 • Nv 36–38 • Enfrentando al Soberano Thalassor', pt: 'Batalhas 46–50 • Nv 36–38 • Confrontando o Soberano Thalassor' },
+  },
+  11: {
+    roman: { es: 'Acto XI', pt: 'Ato XI' },
+    title: { es: 'El Santuario Dragón', pt: 'O Santuário Dragão' },
+    subtitle: { es: 'Batallas 51–55 • Nv 38–41 • Despertando a Sir Drakon', pt: 'Batalhas 51–55 • Nv 38–41 • Despertando Sir Drakon' },
+  },
+  12: {
+    roman: { es: 'Acto XII', pt: 'Ato XII' },
+    title: { es: 'Santuario del Oráculo', pt: 'Santuário do Oráculo' },
+    subtitle: { es: 'Batallas 56–60 • Nv 42–45 • Despertando al Oráculo Aurelia', pt: 'Batalhas 56–60 • Nv 42–45 • Despertando o Oráculo Aurelia' },
+  },
+  13: {
+    roman: { es: 'Acto XIII', pt: 'Ato XIII' },
+    title: { es: 'Bastión de la Forja Solar', pt: 'Bastião da Forja Solar' },
+    subtitle: { es: 'Batallas 61–65 • Nv 46–48 • Paragón Nv 46 y Bastión Valen', pt: 'Batalhas 61–65 • Nv 46–48 • Paragão Nv 46 e Bastião Valen' },
+  },
+  14: {
+    roman: { es: 'Acto XIV', pt: 'Ato XIV' },
+    title: { es: 'Los Yermos Astrales', pt: 'Os Ermos Astrais' },
+    subtitle: { es: 'Batallas 66–70 • Nv 49–52 • Brecha en la Ciudadela Eclipse', pt: 'Batalhas 66–70 • Nv 49–52 • Brecha na Cidadela Eclipse' },
+  },
+  15: {
+    roman: { es: 'Acto XV', pt: 'Ato XV' },
+    title: { es: 'El Sagrario del Eclipse', pt: 'O Sagrário do Eclipse' },
+    subtitle: { es: 'Batallas 71–75 • Nv 53–55 • Gran Final contra Thalassor Ascendido', pt: 'Batalhas 71–75 • Nv 53–55 • Grande Final contra Thalassor Ascendido' },
   },
 };
 
@@ -185,6 +235,54 @@ const HERO_LOCALE: Record<
     roleSummary: {
       es: 'Tanque veterano con Bastión de Hierro y martillo.',
       pt: 'Tanque veterano com Bastião de Ferro e martelo.',
+    },
+  },
+  vespera: {
+    baseClass: { es: 'Archimaga de Tormenta', pt: 'Arquimaga da Tempestade' },
+    promotedClass: { es: 'Almirante Tempestad', pt: 'Almirante Tempestade' },
+    roleSummary: {
+      es: 'Libro II • Archimaga redimida de Rayo y Hielo.',
+      pt: 'Livro II • Arquimaga redimida de Raio e Gelo.',
+    },
+  },
+  corvus: {
+    baseClass: { es: 'Corsario Duelista', pt: 'Corsário Duelista' },
+    promotedClass: { es: 'Saqueador Marino', pt: 'Saqueador Marinho' },
+    roleSummary: {
+      es: 'Libro II • Corsario anfibio veloz con alto crítico.',
+      pt: 'Livro II • Corsário anfíbio veloz com alto crítico.',
+    },
+  },
+  naya: {
+    baseClass: { es: 'Monje de Marea', pt: 'Monge da Maré' },
+    promotedClass: { es: 'Discípula de Perla', pt: 'Discípula da Pérola' },
+    roleSummary: {
+      es: 'Libro II • Luchadora marcial ágil y sanadora.',
+      pt: 'Livro II • Lutadora marcial ágil e curandeira.',
+    },
+  },
+  drakon: {
+    baseClass: { es: 'Jinete Dragón', pt: 'Cavaleiro Dragão' },
+    promotedClass: { es: 'Dragón Celestial', pt: 'Dragão Celestial' },
+    roleSummary: {
+      es: 'Libro III • Aliado Antiguo volador con lanza solar.',
+      pt: 'Livro III • Aliado Antigo voador com lança solar.',
+    },
+  },
+  solaris: {
+    baseClass: { es: 'Oráculo Solar', pt: 'Oráculo Solar' },
+    promotedClass: { es: 'Vidente Astral', pt: 'Vidente Astral' },
+    roleSummary: {
+      es: 'Libro III • Suprema maga radiante y sanadora.',
+      pt: 'Livro III • Suprema maga radiante e curandeira.',
+    },
+  },
+  valen: {
+    baseClass: { es: 'Gólem Solar', pt: 'Golem Solar' },
+    promotedClass: { es: 'Centinela Solar', pt: 'Sentinela Solar' },
+    roleSummary: {
+      es: 'Libro III • Gólem paladín forjado en el sol.',
+      pt: 'Livro III • Golem paladino forjado no sol.',
     },
   },
 };
@@ -328,6 +426,46 @@ const SKILL_LOCALE: Record<string, { name: LocPair; description: LocPair }> = {
   iron_bastion: {
     name: { es: 'Bastión de Hierro', pt: 'Bastião de Ferro' },
     description: { es: '+30% DEF en cruz (+) y recuperación propia.', pt: '+30% DEF em cruz (+) e recuperação própria.' },
+  },
+  gale_slash: {
+    name: { es: 'Tajo Vendaval', pt: 'Corte Vendaval' },
+    description: { es: 'Corte veloz corsario (1.45× daño físico).', pt: 'Corte veloz corsário (1.45× dano físico).' },
+  },
+  tidal_palm: {
+    name: { es: 'Palma de Marea', pt: 'Palma da Maré' },
+    description: { es: 'Golpe marcial (1.35× daño y −3 AGI).', pt: 'Golpe marcial (1.35× dano e −3 AGI).' },
+  },
+  eclipse_cleave: {
+    name: { es: 'Hendidura Eclipse', pt: 'Corte Eclipse' },
+    description: { es: 'Arte ascendida: 1.65× daño y −20% DEF.', pt: 'Arte ascendida: 1.65× dano e −20% DEF.' },
+  },
+  aegis_bastion: {
+    name: { es: 'Bastión Égida', pt: 'Bastião Égide' },
+    description: { es: 'Restaura 30% PV y +30% DEF en cruz (+).', pt: 'Restaura 30% PV e +30% DEF em cruz (+).' },
+  },
+  blaze_4: {
+    name: { es: 'Llamarada 4', pt: 'Chama 4' },
+    description: { es: 'Supernova solar en diamante (◇) (42 daño).', pt: 'Supernova solar em diamante (◇) (42 dano).' },
+  },
+  freeze_3: {
+    name: { es: 'Hielo 3', pt: 'Gelo 3' },
+    description: { es: 'Tempestad glacial en diamante (◇) (38 daño y −20% DEF).', pt: 'Tempestade glacial em diamante (◇) (38 dano e −20% DEF).' },
+  },
+  aura_3: {
+    name: { es: 'Aura 3', pt: 'Aura 3' },
+    description: { es: 'Restaura 42 PV y +15% DEF en diamante (◇).', pt: 'Restaura 42 PV e +15% DEF em diamante (◇).' },
+  },
+  dragon_dive: {
+    name: { es: 'Picado Dragón', pt: 'Mergulho Dragão' },
+    description: { es: 'Embiste aéreo ígneo (1.5× daño) en cruz (+).', pt: 'Investida aérea ígnea (1.5× dano) em cruz (+).' },
+  },
+  starfall: {
+    name: { es: 'Lluvia Estelar', pt: 'Chuva Estelar' },
+    description: { es: 'Tormenta astral suprema en diamante (◇) (44 daño).', pt: 'Tempestade astral suprema em diamante (◇) (44 dano).' },
+  },
+  solar_judgment: {
+    name: { es: 'Juicio Solar', pt: 'Julgamento Solar' },
+    description: { es: 'Onda radiante Paragón en cruz (+) (36 daño).', pt: 'Onda radiante Paragão em cruz (+) (36 dano).' },
   },
 };
 

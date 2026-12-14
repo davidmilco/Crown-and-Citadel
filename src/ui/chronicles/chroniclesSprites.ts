@@ -17,19 +17,33 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'aldric',
   'lyra',
   'garrick',
-  // 6 Enemy Archetypes
+  // Book II & III Heroes (v11.0–11.5)
+  'vespera',
+  'corvus',
+  'naya',
+  'drakon',
+  'solaris',
+  'valen',
+  // Enemy Archetypes & Bosses
   'enemy_raider',
   'enemy_archer',
   'enemy_mage',
   'enemy_knight',
   'enemy_wyvern',
   'enemy_boss',
+  'enemy_leviathan',
+  'enemy_assassin',
+  'enemy_colossus',
+  'enemy_thalassor',
 ]);
 
 /**
  * Resolves the sprite key for a live battle unit (used on the tactical map).
  */
 export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
+  if (u.isBoss && u.name.toLowerCase().includes('thalassor')) {
+    return 'enemy_thalassor';
+  }
   const key = u.heroId ?? (u.enemyArchetype ? `enemy_${u.enemyArchetype}` : null);
   return key && AVAILABLE_CHRONICLES_SPRITES.has(key) ? key : null;
 }

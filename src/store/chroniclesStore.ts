@@ -21,11 +21,14 @@ import {
   findChroniclesPath,
 } from '@/engine/chronicles/engine';
 import {
+  CHRONICLES_HERO_ORDER,
   CHRONICLES_SKILLS,
   createInitialChroniclesProgress,
+  ensureChroniclesProgressRoster,
   promoteChroniclesHero,
 } from '@/engine/chronicles/roster';
 import type {
+  ChroniclesAct,
   ChroniclesBattleDef,
   ChroniclesBattleState,
   ChroniclesCoord,
@@ -56,13 +59,14 @@ function loadChroniclesProgress(profileId: string): ChroniclesProgress {
         agi: Math.max(mergedRoster.rowan.agi, 13 + Math.round(Math.max(0, mergedRoster.rowan.level - 1) * 1.2)),
       };
     }
-    return {
+    return ensureChroniclesProgressRoster({
       roster: mergedRoster,
       clearedBattleIds: Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds : [],
       battlesPlayed: typeof parsed.battlesPlayed === 'number' ? parsed.battlesPlayed : 0,
       prologueSeen: Boolean(parsed.prologueSeen),
       seenActInterludes: Array.isArray(parsed.seenActInterludes) ? parsed.seenActInterludes : [],
-    };
+      activeLineup: Array.isArray(parsed.activeLineup) ? parsed.activeLineup : undefined,
+    });
   } catch {
     return createInitialChroniclesProgress();
   }
@@ -115,6 +119,7 @@ export interface ChroniclesStore {
   dismissLevelUp: () => void;
   proceedFromVictoryModal: () => void;
   promoteHero: (heroId: ChroniclesHeroId) => void;
+  toggleLineupHero: (heroId: ChroniclesHeroId) => void;
   devWinBattle: () => void;
   markPrologueSeen: () => void;
   markActInterludeSeen: (act: number) => void;
@@ -122,11 +127,11 @@ export interface ChroniclesStore {
   resetChronicles: () => void;
 }
 
-function bgmForChroniclesAct(act: 1 | 2 | 3 | 4 | 5): BgmTrack {
-  if (act === 2) return 'battle_archipelago';
-  if (act === 3) return 'battle_cinder';
-  if (act === 4) return 'battle_alpine';
-  if (act === 5) return 'battle_obsidian';
+function bgmForChroniclesAct(act: ChroniclesAct): BgmTrack {
+  if (act === 2 || act === 6 || act === 8) return 'battle_archipelago';
+  if (act === 3 || act === 7) return 'battle_cinder';
+  if (act === 4 || act === 11 || act === 12) return 'battle_alpine';
+  if (act === 5 || act === 9 || act === 10 || act >= 13) return 'battle_obsidian';
   return 'battle_solaria';
 }
 
@@ -628,6 +633,28 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       };
       saveChroniclesProgress(st.profileId, nextProgress);
       playHeroPowerSfx(true);
+      set({ progress: nextProgress });
+    },
+
+    toggleLineupHero: (heroId) => {
+      if (heroId === 'kaelen') return; // Leader is always deployed
+      const st = get();
+      const base = st.progress.activeLineup ?? CHRONICLES_HERO_ORDER.slice(0, 11);
+      let next: ChroniclesHeroId[];
+      if (base.includes(heroId)) {
+        next = base.filter((id) => id !== heroId);
+      } else {
+        if (base.length >= 11) {
+          // Replace the last non-Kaelen slot so toggling stays effortless
+          next = [...base.slice(0, 10), heroId];
+        } else {
+          next = [...base, heroId];
+        }
+      }
+      if (!next.includes('kaelen')) next = ['kaelen', ...next.slice(0, 10)];
+      const nextProgress: ChroniclesProgress = { ...st.progress, activeLineup: next };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      playSelectSfx();
       set({ progress: nextProgress });
     },
 

@@ -471,6 +471,138 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     buffDefPct: 30,
     description: 'Warden Garrick’s fortress stance (+30% DEF in cross area for 2 rounds).',
   },
+  // Book II & III — New Hero & Ascended / Paragon Ultimate Skills (v11.0–11.5)
+  gale_slash: {
+    id: 'gale_slash',
+    name: 'Gale Slash',
+    mpCost: 3,
+    minRange: 1,
+    maxRange: 1,
+    area: 'single',
+    targetKind: 'enemy',
+    element: 'wind',
+    power: 0,
+    physicalMult: 1.45,
+    description: 'Swift corsair twin-cut dealing 1.45× wind-infused physical damage.',
+  },
+  tidal_palm: {
+    id: 'tidal_palm',
+    name: 'Tidal Palm',
+    mpCost: 3,
+    minRange: 1,
+    maxRange: 1,
+    area: 'single',
+    targetKind: 'enemy',
+    element: 'ice',
+    power: 0,
+    physicalMult: 1.35,
+    debuffAgi: 3,
+    description: 'Focused tide-monk strike (1.35× dmg & −3 AGI for 2 rounds).',
+  },
+  eclipse_cleave: {
+    id: 'eclipse_cleave',
+    name: 'Eclipse Cleave',
+    mpCost: 5,
+    minRange: 1,
+    maxRange: 1,
+    area: 'single',
+    targetKind: 'enemy',
+    element: 'physical',
+    power: 0,
+    physicalMult: 1.65,
+    debuffDefPct: 20,
+    description: 'Ascended melee art: devastating 1.65× strike that cracks −20% DEF.',
+  },
+  aegis_bastion: {
+    id: 'aegis_bastion',
+    name: 'Aegis Bastion',
+    mpCost: 5,
+    minRange: 0,
+    maxRange: 2,
+    area: 'cross',
+    targetKind: 'ally',
+    element: 'holy',
+    power: 0,
+    healPct: 30,
+    buffDefPct: 30,
+    description: 'Ascended bulwark art: restores 30% HP & +30% DEF in a cross (+) area.',
+  },
+  blaze_4: {
+    id: 'blaze_4',
+    name: 'Blaze 4',
+    mpCost: 13,
+    minRange: 1,
+    maxRange: 3,
+    area: 'diamond',
+    targetKind: 'enemy',
+    element: 'fire',
+    power: 42,
+    description: 'Ascended solar supernova dealing 42 fire damage across a diamond (◇) area!',
+  },
+  freeze_3: {
+    id: 'freeze_3',
+    name: 'Freeze 3',
+    mpCost: 11,
+    minRange: 1,
+    maxRange: 3,
+    area: 'diamond',
+    targetKind: 'enemy',
+    element: 'ice',
+    power: 38,
+    debuffDefPct: 20,
+    description: 'Ascended glacial tempest dealing 38 ice damage & −20% DEF in a diamond (◇)!',
+  },
+  aura_3: {
+    id: 'aura_3',
+    name: 'Aura 3',
+    mpCost: 13,
+    minRange: 0,
+    maxRange: 3,
+    area: 'diamond',
+    targetKind: 'ally',
+    element: 'holy',
+    power: 0,
+    healAmount: 42,
+    buffDefPct: 15,
+    description: 'Ascended revival: restores 42 HP & +15% DEF across a wide diamond (◇) area!',
+  },
+  dragon_dive: {
+    id: 'dragon_dive',
+    name: 'Dragon Dive',
+    mpCost: 5,
+    minRange: 1,
+    maxRange: 2,
+    area: 'cross',
+    targetKind: 'enemy',
+    element: 'fire',
+    power: 0,
+    physicalMult: 1.5,
+    description: 'Astral Dragon Knight aerial dive dealing 1.5× fiery damage in a cross (+)!',
+  },
+  starfall: {
+    id: 'starfall',
+    name: 'Starfall',
+    mpCost: 12,
+    minRange: 1,
+    maxRange: 3,
+    area: 'diamond',
+    targetKind: 'enemy',
+    element: 'holy',
+    power: 44,
+    description: 'Paragon astral storm raining 44 radiant damage across a diamond (◇) area!',
+  },
+  solar_judgment: {
+    id: 'solar_judgment',
+    name: 'Solar Judgment',
+    mpCost: 8,
+    minRange: 1,
+    maxRange: 2,
+    area: 'cross',
+    targetKind: 'enemy',
+    element: 'holy',
+    power: 36,
+    description: 'Paragon radiant blade wave dealing 36 holy damage in a cross (+) area!',
+  },
 };
 
 export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook> = {
@@ -480,6 +612,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     isLeader: true,
     baseClass: 'Blade Squire',
     promotedClass: 'Dawn Hero',
+    ascendedClass: 'Dawnblade Sovereign',
+    paragonClass: 'Solar Paragon',
     portraitUrl: './portraits/kaelen.jpg',
     accentColor: '#3b82f6',
     roleSummary: 'Chronicles Leader • Balanced Swordfighter & Tactical Anchor',
@@ -492,6 +626,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 2, skillId: 'egress' },
       { level: 5, skillId: 'inspire' },
       { level: 10, promotedOnly: true, skillId: 'dawnbreaker' },
+      { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
+      { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 1,
   },
@@ -500,6 +636,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Wren',
     baseClass: 'Shield Warden',
     promotedClass: 'Dawn Paladin',
+    ascendedClass: 'Aegis Grandmaster',
+    paragonClass: 'Celestial Bulwark',
     portraitUrl: './portraits/wren.jpg',
     accentColor: '#eab308',
     roleSummary: 'Frontline Protector • High Defense & Party Shielding',
@@ -511,6 +649,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'shield_bash' },
       { level: 3, skillId: 'rally_cry' },
       { level: 6, skillId: 'aegis_guard' },
+      { level: 30, minPromotionTier: 2, skillId: 'aegis_bastion' },
+      { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 1,
   },
@@ -519,6 +659,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Tilly',
     baseClass: 'Lancer',
     promotedClass: 'Thunder Paladin',
+    ascendedClass: 'Storm Cavalier',
+    paragonClass: 'Astral Lancer',
     portraitUrl: './portraits/tilly.jpg',
     accentColor: '#60a5fa',
     roleSummary: 'High-MOV Cavalry • 1–2 Tile Spear Reach',
@@ -529,6 +671,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     learnset: [
       { level: 1, skillId: 'gallop_strike' },
       { level: 5, skillId: 'thunder_lance' },
+      { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
+      { level: 46, minPromotionTier: 3, skillId: 'bolt_3' },
     ],
     joinsAtBattle: 1,
   },
@@ -537,6 +681,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Mona',
     baseClass: 'Solar Mage',
     promotedClass: 'Arch Wizard',
+    ascendedClass: 'Solar Archsage',
+    paragonClass: 'Nova Sovereign',
     portraitUrl: './portraits/mona.jpg',
     accentColor: '#a855f7',
     roleSummary: 'Arcane Blaster • Ignores Physical DEF & Cross/Diamond AoE',
@@ -550,6 +696,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 4, skillId: 'blaze_2' },
       { level: 7, skillId: 'freeze_2' },
       { level: 10, promotedOnly: true, skillId: 'blaze_3' },
+      { level: 30, minPromotionTier: 2, skillId: 'blaze_4' },
+      { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 1,
   },
@@ -558,6 +706,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Percy',
     baseClass: 'Sky Rider',
     promotedClass: 'Sky Lord',
+    ascendedClass: 'Sky Seraph',
+    paragonClass: 'Tempest Paragon',
     portraitUrl: './portraits/percy.jpg',
     accentColor: '#38bdf8',
     roleSummary: 'Flying Skirmisher • Ignores Terrain & Fastest AGI',
@@ -569,6 +719,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     learnset: [
       { level: 1, skillId: 'gale_swoop' },
       { level: 4, skillId: 'tailwind' },
+      { level: 30, minPromotionTier: 2, skillId: 'gale_slash' },
+      { level: 46, minPromotionTier: 3, skillId: 'dragon_dive' },
     ],
     joinsAtBattle: 1,
   },
@@ -577,6 +729,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Sera',
     baseClass: 'Sun Cleric',
     promotedClass: 'High Vicar',
+    ascendedClass: 'Radiant Matriarch',
+    paragonClass: 'Dawn Saint',
     portraitUrl: './portraits/sera.jpg',
     accentColor: '#fbbf24',
     roleSummary: 'Dedicated Healer • Heal, Slow & Cross-Area Party Aura',
@@ -590,6 +744,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 5, skillId: 'heal_2' },
       { level: 6, skillId: 'aura_1' },
       { level: 10, promotedOnly: true, skillId: 'aura_2' },
+      { level: 30, minPromotionTier: 2, skillId: 'aura_3' },
+      { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 3,
   },
@@ -598,6 +754,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Rowan',
     baseClass: 'Ranger',
     promotedClass: 'Grand Sniper',
+    ascendedClass: 'Horizon Deadeye',
+    paragonClass: 'Astral Bowmaster',
     portraitUrl: './portraits/rowan.jpg',
     accentColor: '#22c55e',
     roleSummary: 'Longbow Marksman • 2–3 Tile Range & Anti-Air Specialist',
@@ -610,6 +768,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 4, skillId: 'pinning_shot' },
       { level: 7, skillId: 'piercing_arrow' },
       { level: 10, promotedOnly: true, skillId: 'rain_of_arrows' },
+      { level: 30, minPromotionTier: 2, skillId: 'bolt_3' },
     ],
     joinsAtBattle: 5,
   },
@@ -618,6 +777,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Bram',
     baseClass: 'Ironbreaker',
     promotedClass: 'War Gladiator',
+    ascendedClass: 'Titan Berserker',
+    paragonClass: 'Colossus Slayer',
     portraitUrl: './portraits/bram.jpg',
     accentColor: '#f97316',
     roleSummary: 'Axe Juggernaut • Massive HP, Armor Crush & Second Wind',
@@ -629,6 +790,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'heavy_cleave' },
       { level: 3, skillId: 'second_wind' },
       { level: 5, skillId: 'armor_crush' },
+      { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
+      { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 7,
   },
@@ -637,6 +800,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Elder Aldric',
     baseClass: 'High Sage',
     promotedClass: 'Grand Archmage',
+    ascendedClass: 'Astral Hierophant',
+    paragonClass: 'Keeper of Dawn',
     portraitUrl: './portraits/sage.jpg',
     accentColor: '#818cf8',
     roleSummary: 'Tactical Arch-Sage • Boost Aura & 3-Tile Lightning Bolts',
@@ -649,6 +814,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'bolt_1' },
       { level: 5, skillId: 'bolt_2' },
       { level: 10, promotedOnly: true, skillId: 'bolt_3' },
+      { level: 30, minPromotionTier: 2, skillId: 'freeze_3' },
+      { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 10,
   },
@@ -657,6 +824,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Lyra',
     baseClass: 'Frost Dancer',
     promotedClass: 'Glacial Blade',
+    ascendedClass: 'Rime Empress',
+    paragonClass: 'Aurora Duelist',
     portraitUrl: './portraits/lyra.jpg',
     accentColor: '#38bdf8',
     roleSummary: 'Secret Recruit • High-AGI Ice Duelist & Crowd Controller',
@@ -668,6 +837,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'frost_waltz' },
       { level: 1, skillId: 'freeze_1' },
       { level: 6, skillId: 'freeze_2' },
+      { level: 30, minPromotionTier: 2, skillId: 'freeze_3' },
+      { level: 46, minPromotionTier: 3, skillId: 'eclipse_cleave' },
     ],
     joinsAtBattle: 16,
   },
@@ -676,6 +847,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     name: 'Warden Garrick',
     baseClass: 'Iron Warden',
     promotedClass: 'Grand Bulwark',
+    ascendedClass: 'Citadel Sovereign',
+    paragonClass: 'Immortal Shield',
     portraitUrl: './portraits/garrick.jpg',
     accentColor: '#f87171',
     roleSummary: 'Secret Recruit • Reformed Ironhold Vanguard & Shield Master',
@@ -687,8 +860,152 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 1, skillId: 'iron_bastion' },
       { level: 1, skillId: 'heavy_cleave' },
       { level: 6, skillId: 'armor_crush' },
+      { level: 30, minPromotionTier: 2, skillId: 'aegis_bastion' },
+      { level: 46, minPromotionTier: 3, skillId: 'eclipse_cleave' },
     ],
     joinsAtBattle: 18,
+  },
+  // =========================================================================
+  // BOOK II — THE SUNKEN CROWN RECRUITS (v11.0)
+  // =========================================================================
+  vespera: {
+    id: 'vespera',
+    name: 'Admiral Vespera',
+    baseClass: 'Storm Archmage',
+    promotedClass: 'Tempest Admiral',
+    ascendedClass: 'Tempest Sovereign',
+    paragonClass: 'Astral Stormlord',
+    portraitUrl: './portraits/vespera.jpg',
+    accentColor: '#06b6d4',
+    roleSummary: 'Book II Recruit • Redeemed Storm Archmage & Cryo/Lightning Specialist',
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 20, mp: 22, atk: 8, def: 7, agi: 12, mov: 5 },
+    growths: { hp: 'B', mp: 'S', atk: 'C', def: 'B', agi: 'A' },
+    learnset: [
+      { level: 1, skillId: 'bolt_2' },
+      { level: 1, skillId: 'freeze_2' },
+      { level: 10, promotedOnly: true, skillId: 'bolt_3' },
+      { level: 30, minPromotionTier: 2, skillId: 'freeze_3' },
+      { level: 46, minPromotionTier: 3, skillId: 'starfall' },
+    ],
+    joinsAtBattle: 30,
+  },
+  corvus: {
+    id: 'corvus',
+    name: 'Captain Corvus',
+    baseClass: 'Corsair Duelist',
+    promotedClass: 'Sea Reaver',
+    ascendedClass: 'Dreadnought Blade',
+    paragonClass: 'Horizon Phantom',
+    portraitUrl: './portraits/scout.jpg',
+    accentColor: '#14b8a6',
+    roleSummary: 'Book II Recruit • Amphibious Corsair Skirmisher & High-Crit Striker',
+    amphibious: true,
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 23, mp: 10, atk: 14, def: 8, agi: 15, mov: 6 },
+    growths: { hp: 'B', mp: 'B', atk: 'S', def: 'B', agi: 'S' },
+    learnset: [
+      { level: 1, skillId: 'gale_slash' },
+      { level: 1, skillId: 'tailwind' },
+      { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
+      { level: 46, minPromotionTier: 3, skillId: 'dragon_dive' },
+    ],
+    joinsAtBattle: 34,
+  },
+  naya: {
+    id: 'naya',
+    name: 'Sister Naya',
+    baseClass: 'Tide Monk',
+    promotedClass: 'Pearl Disciple',
+    ascendedClass: 'Astral Martialist',
+    paragonClass: 'Celestial Fist',
+    portraitUrl: './portraits/sera.jpg',
+    accentColor: '#2dd4bf',
+    roleSummary: 'Book II Recruit • High-MOV Martial Brawler & Off-Healer',
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 24, mp: 16, atk: 13, def: 10, agi: 13, mov: 6 },
+    growths: { hp: 'A', mp: 'A', atk: 'A', def: 'A', agi: 'A' },
+    learnset: [
+      { level: 1, skillId: 'tidal_palm' },
+      { level: 1, skillId: 'heal_2' },
+      { level: 10, promotedOnly: true, skillId: 'aura_1' },
+      { level: 30, minPromotionTier: 2, skillId: 'aura_3' },
+      { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
+    ],
+    joinsAtBattle: 39,
+  },
+  // =========================================================================
+  // BOOK III — THE ECLIPSE OF SOLARIA ANCIENT ALLIES (v11.5)
+  // =========================================================================
+  drakon: {
+    id: 'drakon',
+    name: 'Sir Drakon',
+    baseClass: 'Dragon Rider',
+    promotedClass: 'Sky Dragoon',
+    ascendedClass: 'Astral Dragon Knight',
+    paragonClass: 'Solar Wyrmlord',
+    portraitUrl: './portraits/kaelen.jpg',
+    accentColor: '#f59e0b',
+    roleSummary: 'Book III Ancient Ally • Armored Flying Dragon Knight & Aerial Breaker',
+    flying: true,
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 28, mp: 14, atk: 15, def: 12, agi: 13, mov: 7 },
+    growths: { hp: 'S', mp: 'B', atk: 'S', def: 'A', agi: 'A' },
+    learnset: [
+      { level: 1, skillId: 'dragon_dive' },
+      { level: 1, skillId: 'thunder_lance' },
+      { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
+      { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
+    ],
+    joinsAtBattle: 53,
+  },
+  solaris: {
+    id: 'solaris',
+    name: 'Oracle Aurelia',
+    baseClass: 'Sun Oracle',
+    promotedClass: 'Astral Seer',
+    ascendedClass: 'Oracle of Dawn',
+    paragonClass: 'Voice of the Sun',
+    portraitUrl: './portraits/mona.jpg',
+    accentColor: '#fde047',
+    roleSummary: 'Book III Ancient Ally • Supreme Radiant Mage & Full-Party Healer',
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 21, mp: 24, atk: 9, def: 8, agi: 12, mov: 5 },
+    growths: { hp: 'B', mp: 'S', atk: 'C', def: 'B', agi: 'A' },
+    learnset: [
+      { level: 1, skillId: 'aura_2' },
+      { level: 1, skillId: 'blaze_3' },
+      { level: 30, minPromotionTier: 2, skillId: 'aura_3' },
+      { level: 46, minPromotionTier: 3, skillId: 'starfall' },
+    ],
+    joinsAtBattle: 58,
+  },
+  valen: {
+    id: 'valen',
+    name: 'Bastion Valen',
+    baseClass: 'Sun Construct',
+    promotedClass: 'Solar Sentinel',
+    ascendedClass: 'Sun-Forged Paladin',
+    paragonClass: 'Eternal Colossus',
+    portraitUrl: './portraits/garrick.jpg',
+    accentColor: '#fb923c',
+    roleSummary: 'Book III Ancient Ally • Sun-Forged Golem Paladin & Unbreakable Tank',
+    minRange: 1,
+    maxRange: 1,
+    baseStats: { hp: 34, mp: 12, atk: 15, def: 15, agi: 7, mov: 5 },
+    growths: { hp: 'S', mp: 'B', atk: 'S', def: 'S', agi: 'C' },
+    learnset: [
+      { level: 1, skillId: 'aegis_bastion' },
+      { level: 1, skillId: 'armor_crush' },
+      { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
+      { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
+    ],
+    joinsAtBattle: 63,
   },
 };
 
@@ -704,16 +1021,61 @@ export const CHRONICLES_HERO_ORDER: ChroniclesHeroId[] = [
   'aldric',
   'lyra',
   'garrick',
+  'vespera',
+  'corvus',
+  'naya',
+  'drakon',
+  'solaris',
+  'valen',
 ];
+
+export function getHeroPromotionTier(member: Pick<ChroniclesRosterMember, 'promoted' | 'promotionTier'>): 0 | 1 | 2 | 3 {
+  if (member.promotionTier !== undefined) return member.promotionTier;
+  return member.promoted ? 1 : 0;
+}
+
+export function getHeroClassName(
+  book: ChroniclesHeroBook,
+  member: Pick<ChroniclesRosterMember, 'promoted' | 'promotionTier'>
+): string {
+  const tier = getHeroPromotionTier(member);
+  if (tier >= 3) return book.paragonClass ?? book.ascendedClass ?? book.promotedClass;
+  if (tier >= 2) return book.ascendedClass ?? book.promotedClass;
+  if (tier >= 1) return book.promotedClass;
+  return book.baseClass;
+}
+
+export function getNextPromotionRequirement(
+  member: Pick<ChroniclesRosterMember, 'level' | 'promoted' | 'promotionTier'>
+): { nextTier: 1 | 2 | 3; requiredLevel: number; label: 'Promote' | 'Ascend' | 'Paragon' } | null {
+  const tier = getHeroPromotionTier(member);
+  if (tier === 0) return { nextTier: 1, requiredLevel: 10, label: 'Promote' };
+  if (tier === 1) return { nextTier: 2, requiredLevel: 30, label: 'Ascend' };
+  if (tier === 2) return { nextTier: 3, requiredLevel: 46, label: 'Paragon' };
+  return null;
+}
+
+export function canPromoteChroniclesHero(
+  member: Pick<ChroniclesRosterMember, 'level' | 'promoted' | 'promotionTier'>
+): boolean {
+  const req = getNextPromotionRequirement(member);
+  return req !== null && member.level >= req.requiredLevel;
+}
 
 export function getUnlockedSkillsForHero(
   heroId: ChroniclesHeroId,
   level: number,
-  promoted: boolean
+  promoted: boolean,
+  promotionTier?: 0 | 1 | 2 | 3
 ): string[] {
   const book = CHRONICLES_HERO_BOOKS[heroId];
+  const tier = promotionTier ?? (promoted ? 1 : 0);
   return book.learnset
-    .filter((entry) => level >= entry.level && (!entry.promotedOnly || promoted))
+    .filter((entry) => {
+      if (level < entry.level) return false;
+      const reqTier = entry.minPromotionTier ?? (entry.promotedOnly ? 1 : 0);
+      return tier >= reqTier;
+    })
     .map((entry) => entry.skillId);
 }
 
@@ -726,6 +1088,7 @@ export function createInitialChroniclesProgress(): ChroniclesProgress {
       level: 1,
       xp: 0,
       promoted: false,
+      promotionTier: 0,
       maxHp: b.baseStats.hp,
       maxMp: b.baseStats.mp,
       atk: b.baseStats.atk,
@@ -739,6 +1102,35 @@ export function createInitialChroniclesProgress(): ChroniclesProgress {
     clearedBattleIds: [],
     battlesPlayed: 0,
   };
+}
+
+/** Ensures legacy v10.x saves smoothly receive newly added Book II & III roster slots */
+export function ensureChroniclesProgressRoster(progress: ChroniclesProgress): ChroniclesProgress {
+  let mutated = false;
+  const roster = { ...progress.roster };
+  for (const id of CHRONICLES_HERO_ORDER) {
+    if (!roster[id]) {
+      const b = CHRONICLES_HERO_BOOKS[id];
+      roster[id] = {
+        heroId: id,
+        level: 1,
+        xp: 0,
+        promoted: false,
+        promotionTier: 0,
+        maxHp: b.baseStats.hp,
+        maxMp: b.baseStats.mp,
+        atk: b.baseStats.atk,
+        def: b.baseStats.def,
+        agi: b.baseStats.agi,
+        mov: b.baseStats.mov,
+      };
+      mutated = true;
+    } else if (roster[id].promotionTier === undefined) {
+      roster[id] = { ...roster[id], promotionTier: roster[id].promoted ? 1 : 0 };
+      mutated = true;
+    }
+  }
+  return mutated ? { ...progress, roster } : progress;
 }
 
 function growthGain(grade: GrowthGrade, stat: 'hp' | 'mp' | 'stat', roll0to99: number): number {
@@ -772,7 +1164,8 @@ export function awardHeroXp(
     return cursor % 100;
   };
 
-  while (updated.xp >= 100 && updated.level < 20) {
+  const tier = getHeroPromotionTier(updated);
+  while (updated.xp >= 100 && updated.level < 60) {
     updated.xp -= 100;
     updated.level += 1;
     const gains = {
@@ -788,9 +1181,10 @@ export function awardHeroXp(
     updated.def += gains.def;
     updated.agi += gains.agi;
 
-    const newLearn = book.learnset.find(
-      (l) => l.level === updated.level && (!l.promotedOnly || updated.promoted)
-    );
+    const newLearn = book.learnset.find((l) => {
+      const reqTier = l.minPromotionTier ?? (l.promotedOnly ? 1 : 0);
+      return l.level === updated.level && tier >= reqTier;
+    });
     levelUps.push({
       heroId: member.heroId,
       heroName: book.name,
@@ -805,18 +1199,47 @@ export function awardHeroXp(
 }
 
 /**
- * Promotes a Lv 10+ Chronicles hero at the Camp Sanctuary (+stat boost, +1 MOV, promoted class & skills).
+ * Promotes a Chronicles hero through 3 chapter tiers at the Camp Sanctuary:
+ * - Tier 1 (Lv 10+): Book I Promotion (+6 HP, +4 MP, +3 ATK, +3 DEF, +2 AGI, +1 MOV)
+ * - Tier 2 (Lv 30+): Book II Ascension (+8 HP, +5 MP, +4 ATK, +3 DEF, +3 AGI)
+ * - Tier 3 (Lv 46+): Book III Paragon (+10 HP, +6 MP, +5 ATK, +4 DEF, +4 AGI)
  */
 export function promoteChroniclesHero(member: ChroniclesRosterMember): ChroniclesRosterMember {
-  if (member.promoted || member.level < 10) return member;
+  const req = getNextPromotionRequirement(member);
+  if (!req || member.level < req.requiredLevel) return member;
+  if (req.nextTier === 1) {
+    return {
+      ...member,
+      promoted: true,
+      promotionTier: 1,
+      maxHp: member.maxHp + 6,
+      maxMp: member.maxMp + 4,
+      atk: member.atk + 3,
+      def: member.def + 3,
+      agi: member.agi + 2,
+      mov: member.mov + 1,
+    };
+  }
+  if (req.nextTier === 2) {
+    return {
+      ...member,
+      promoted: true,
+      promotionTier: 2,
+      maxHp: member.maxHp + 8,
+      maxMp: member.maxMp + 5,
+      atk: member.atk + 4,
+      def: member.def + 3,
+      agi: member.agi + 3,
+    };
+  }
   return {
     ...member,
     promoted: true,
-    maxHp: member.maxHp + 6,
-    maxMp: member.maxMp + 4,
-    atk: member.atk + 3,
-    def: member.def + 3,
-    agi: member.agi + 2,
-    mov: member.mov + 1,
+    promotionTier: 3,
+    maxHp: member.maxHp + 10,
+    maxMp: member.maxMp + 6,
+    atk: member.atk + 5,
+    def: member.def + 4,
+    agi: member.agi + 4,
   };
 }

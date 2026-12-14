@@ -25,6 +25,10 @@ const BIOME_CUSTOM_TILES: Record<ChroniclesBiome, Set<ChroniclesTerrain>> = {
   alpine: new Set(['plains', 'road', 'woods', 'water', 'hill', 'ruins']),
   obsidian: new Set(['plains', 'road', 'water', 'wall', 'hill', 'ruins']),
   interior: new Set(['plains', 'road', 'ruins', 'wall']),
+  jungle: new Set(['plains', 'woods', 'road', 'water', 'hill', 'ruins']),
+  coral: new Set(['plains', 'water', 'road', 'ruins', 'hill']),
+  sky: new Set(['plains', 'water', 'road', 'hill', 'ruins']),
+  eclipse: new Set(['plains', 'water', 'road', 'hill', 'ruins']),
 };
 
 const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
@@ -34,6 +38,10 @@ const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
   alpine: 'rgba(186, 230, 253, 0.14)',
   obsidian: 'rgba(69, 10, 10, 0.18)',
   interior: null,
+  jungle: 'rgba(20, 83, 45, 0.14)',
+  coral: 'rgba(13, 148, 136, 0.14)',
+  sky: 'rgba(254, 240, 138, 0.1)',
+  eclipse: 'rgba(88, 28, 135, 0.18)',
 };
 
 const spriteCache = new Map<string, HTMLImageElement | 'failed'>();
@@ -62,13 +70,15 @@ function getChroniclesWallTileImage(
     if (indoor) return { img: indoor, isCustomBiomeTile: true };
   }
   const prefix =
-    biome === 'canyon'
-      ? 'canyon'
-      : biome === 'alpine'
-        ? 'alpine'
-        : biome === 'obsidian'
-          ? 'obsidian'
-          : 'wall';
+    biome === 'canyon' ||
+    biome === 'alpine' ||
+    biome === 'obsidian' ||
+    biome === 'jungle' ||
+    biome === 'coral' ||
+    biome === 'sky' ||
+    biome === 'eclipse'
+      ? biome
+      : 'wall';
 
   let piece: 'h' | 'v' | 'tower' | 'solid';
   if (hasN && hasS && hasW && hasE) {

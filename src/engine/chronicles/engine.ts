@@ -4,7 +4,11 @@ import {
   CHRONICLES_HERO_ORDER,
   CHRONICLES_SKILLS,
   CHRONICLES_TERRAIN_INFO,
+  ensureChroniclesProgressRoster,
+  getHeroClassName,
+  getHeroPromotionTier,
   getUnlockedSkillsForHero,
+  promoteChroniclesHero,
 } from '@/engine/chronicles/roster';
 import type {
   ChroniclesBattleDef,
@@ -100,23 +104,52 @@ export function createChroniclesBattleState(
     }))
   );
 
-  // Deploy unlocked party members up to maxPartySize (Kaelen always leads)
-  const eligibleHeroes = CHRONICLES_HERO_ORDER.filter(
+  const safeProgress = ensureChroniclesProgressRoster(progress);
+  const maxDeploy = Math.min(def.maxPartySize, def.partySpawns.length);
+  const unlockedHeroes = CHRONICLES_HERO_ORDER.filter(
     (hid) => CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= def.number
-  ).slice(0, Math.min(def.maxPartySize, def.partySpawns.length));
+  );
+
+  // Respect player's chosen activeLineup (Kaelen always leads, plus debut hero joins automatically!)
+  let eligibleHeroes: typeof unlockedHeroes;
+  if (safeProgress.activeLineup && safeProgress.activeLineup.length > 0) {
+    const picked = new Set<typeof unlockedHeroes[number]>(['kaelen']);
+    // Ensure any hero debuting in this exact battle is deployed!
+    for (const hid of unlockedHeroes) {
+      if (CHRONICLES_HERO_BOOKS[hid].joinsAtBattle === def.number) picked.add(hid);
+    }
+    for (const hid of safeProgress.activeLineup) {
+      if (picked.size >= maxDeploy) break;
+      if (unlockedHeroes.includes(hid)) picked.add(hid);
+    }
+    for (const hid of unlockedHeroes) {
+      if (picked.size >= maxDeploy) break;
+      picked.add(hid);
+    }
+    eligibleHeroes = Array.from(picked).slice(0, maxDeploy);
+  } else {
+    eligibleHeroes = unlockedHeroes.slice(0, maxDeploy);
+  }
 
   const units: ChroniclesUnit[] = [];
   eligibleHeroes.forEach((hid, idx) => {
     const book = CHRONICLES_HERO_BOOKS[hid];
-    let member = progress.roster[hid];
-    // Auto-scale newly joining late-act heroes up to battle readiness if still untouched at Lv 1
+    let member = safeProgress.roster[hid];
+    // Auto-scale newly joining late-act / Book II / Book III heroes up to battle readiness if untouched at Lv 1
     if (book.joinsAtBattle > 1 && member.level === 1 && member.xp === 0 && def.recommendedLevel > 2) {
       const levelsNeeded = Math.max(0, def.recommendedLevel - 2);
       if (levelsNeeded > 0) {
         const catchup = awardHeroXp(member, levelsNeeded * 100, seed + hid.length * 131);
         member = catchup.updated;
       }
+      if (member.level >= 10 && getHeroPromotionTier(member) < 1) {
+        member = promoteChroniclesHero(member);
+      }
+      if (member.level >= 30 && getHeroPromotionTier(member) < 2) {
+        member = promoteChroniclesHero(member);
+      }
     }
+    const tier = getHeroPromotionTier(member);
     const spawn = def.partySpawns[idx];
     units.push({
       id: `hero-${hid}`,
@@ -124,13 +157,15 @@ export function createChroniclesBattleState(
       faction: 'party',
       heroId: hid,
       isLeader: book.isLeader,
-      className: member.promoted ? book.promotedClass : book.baseClass,
+      className: getHeroClassName(book, member),
       portraitUrl: book.portraitUrl,
       accentColor: book.accentColor,
       level: member.level,
       xp: member.xp,
       promoted: member.promoted,
+      promotionTier: tier,
       flying: book.flying,
+      amphibious: book.amphibious,
       hp: member.maxHp,
       maxHp: member.maxHp,
       mp: member.maxMp,
@@ -141,7 +176,7 @@ export function createChroniclesBattleState(
       mov: member.mov,
       minRange: book.minRange,
       maxRange: book.maxRange,
-      skills: getUnlockedSkillsForHero(hid, member.level, member.promoted),
+      skills: getUnlockedSkillsForHero(hid, member.level, member.promoted, tier),
       x: spawn.x,
       y: spawn.y,
       actedThisRound: false,
@@ -161,6 +196,7 @@ export function createChroniclesBattleState(
       level: e.level,
       xp: 0,
       flying: e.flying,
+      amphibious: e.amphibious,
       hp: e.hp,
       maxHp: e.hp,
       mp: e.mp,
@@ -181,6 +217,7 @@ export function createChroniclesBattleState(
   const turnQueue = buildTurnQueue(units);
   return {
     battleId: def.id,
+    book: def.book ?? (def.number <= 25 ? 1 : def.number <= 50 ? 2 : 3),
     act: def.act,
     biome: def.biome,
     recommendedLevel: def.recommendedLevel,
@@ -235,7 +272,9 @@ export function computeChroniclesReachable(
         ? tile.terrain === 'wall'
           ? null
           : 1
-        : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
+        : unit.amphibious && tile.terrain === 'water'
+          ? 1
+          : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
       if (stepCost === null) continue;
 
       const occ = state.units.find((u) => u.hp > 0 && u.x === nx && u.y === ny);
@@ -297,7 +336,9 @@ export function findChroniclesPath(
         ? tile.terrain === 'wall'
           ? null
           : 1
-        : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
+        : unit.amphibious && tile.terrain === 'water'
+          ? 1
+          : CHRONICLES_TERRAIN_INFO[tile.terrain].moveCost;
       if (stepCost === null) continue;
       const occ = state.units.find((u) => u.hp > 0 && u.x === nx && u.y === ny);
       if (occ && occ.faction !== unit.faction) continue;

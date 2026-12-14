@@ -210,9 +210,9 @@ export function getPrologueAlarmLines(lang: LanguageId): StoryLine[] {
   }));
 }
 
-export function getActInterludeLines(act: 1 | 2 | 3 | 4 | 5, lang: LanguageId): StoryLine[] {
-  if (act === 1) return [];
-  return ACT_INTERLUDES[act].map((l) => ({
+export function getActInterludeLines(act: number, lang: LanguageId): StoryLine[] {
+  if (act <= 1 || !(act in ACT_INTERLUDES)) return [];
+  return ACT_INTERLUDES[act as 2 | 3 | 4 | 5].map((l) => ({
     speaker: l.speaker,
     portraitUrl: l.portraitUrl,
     text: l.text[lang],
@@ -369,21 +369,81 @@ const TOWN_CHATTER: Partial<
     portraitUrl: './portraits/garrick.jpg',
     byAct: {},
     fallback: {
-      en: 'An old soldier couldn’t ask for finer company. Wherever Malakor’s legions stand, my hammer and shield are yours.',
-      es: 'Un viejo soldado no podría pedir mejor compañía. Donde estén las legiones de Malakor, mi martillo y escudo son tuyos.',
-      pt: 'Um velho soldado não poderia pedir companhia melhor. Onde estiverem as legiões de Malakor, meu martelo e escudo são seus.',
+      en: 'An old soldier couldn’t ask for finer company. Wherever our enemies stand, my hammer and shield are yours.',
+      es: 'Un viejo soldado no podría pedir mejor compañía. Donde estén nuestros enemigos, mi martillo y escudo son tuyos.',
+      pt: 'Um velho soldado não poderia pedir companhia melhor. Onde estiverem nossos inimigos, meu martelo e escudo são seus.',
+    },
+  },
+  vespera: {
+    speaker: 'Admiral Vespera',
+    portraitUrl: './portraits/vespera.jpg',
+    byAct: {},
+    fallback: {
+      en: 'Thalassor’s storms are ancient, Kaelen — but together with Elder Aldric, my lightning will tear through his tide.',
+      es: 'Las tormentas de Thalassor son antiguas, Kaelen — pero junto a Aldric, mi rayo rasgará su marea.',
+      pt: 'As tempestades de Thalassor são antigas, Kaelen — mas junto a Aldric, meu raio rasgará sua maré.',
+    },
+  },
+  corvus: {
+    speaker: 'Captain Corvus',
+    portraitUrl: './portraits/scout.jpg',
+    byAct: {},
+    fallback: {
+      en: 'Give me open water and a sharp cutlass — I’ll flank straight through the reef channels while you hold the center!',
+      es: 'Dame agua abierta y un sable afilado — ¡flanquearé por los canales mientras ustedes sostienen el centro!',
+      pt: 'Dê-me mar aberto e um sabre afiado — flanquearei pelos canais enquanto vocês seguram o centro!',
+    },
+  },
+  naya: {
+    speaker: 'Sister Naya',
+    portraitUrl: './portraits/sera.jpg',
+    byAct: {},
+    fallback: {
+      en: 'Calm waters run deepest. Whether you need a swift strike or a healing breath, I stand ready.',
+      es: 'Las aguas tranquilas son las más profundas. Ya necesites un golpe veloz o sanación, estoy lista.',
+      pt: 'Águas calmas são as mais profundas. Seja para um golpe veloz ou cura, estou pronta.',
+    },
+  },
+  drakon: {
+    speaker: 'Sir Drakon',
+    portraitUrl: './portraits/kaelen.jpg',
+    byAct: {},
+    fallback: {
+      en: 'A thousand years of slumber, broken to fly beside the Dawnblade! The skies belong to Solaria once more.',
+      es: '¡Mil años de sueño rotos para volar junto al Alba! Los cielos pertenecen a Solaria una vez más.',
+      pt: 'Mil anos de sono rompidos para voar ao lado da Aurora! Os céus pertencem a Solaria novamente.',
+    },
+  },
+  solaris: {
+    speaker: 'Oracle Aurelia',
+    portraitUrl: './portraits/mona.jpg',
+    byAct: {},
+    fallback: {
+      en: 'The light of the First Dawn shines brightest in mortal hearts. When we face Thalassor again, his eclipse will break.',
+      es: 'La luz del Primer Alba brilla más en corazones mortales. Cuando enfrentemos a Thalassor de nuevo, su eclipse caerá.',
+      pt: 'A luz da Primeira Aurora brilha mais em corações mortais. Quando enfrentarmos Thalassor novamente, seu eclipse cairá.',
+    },
+  },
+  valen: {
+    speaker: 'Bastion Valen',
+    portraitUrl: './portraits/garrick.jpg',
+    byAct: {},
+    fallback: {
+      en: 'SUN-FORGED ARMOR AT 100%. POINT THIS SHIELD TOWARD THE ECLIPSE CITADEL, COMMANDER.',
+      es: 'ARMADURA SOLAR AL 100%. APUNTA ESTE ESCUDO HACIA LA CIUDADELA DEL ECLIPSE, COMANDANTE.',
+      pt: 'ARMADURA SOLAR EM 100%. APONTE ESTE ESCUDO PARA A CIDADELA DO ECLIPSE, COMANDANTE.',
     },
   },
 };
 
 export function getHeroTownDialogue(
   heroId: ChroniclesHeroId,
-  act: 1 | 2 | 3 | 4 | 5,
+  act: number,
   lang: LanguageId
 ): StoryLine | null {
   const entry = TOWN_CHATTER[heroId];
   if (!entry) return null;
-  const line = entry.byAct[act] ?? entry.fallback;
+  const line = entry.byAct[act as 1 | 2 | 3 | 4 | 5] ?? entry.fallback;
   return {
     speaker: entry.speaker,
     portraitUrl: entry.portraitUrl,

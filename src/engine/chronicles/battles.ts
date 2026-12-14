@@ -1,7 +1,42 @@
-import type { ChroniclesBattleDef, ChroniclesBiome } from '@/engine/chronicles/types';
+import { CHRONICLES_BOOK2_BATTLES } from '@/engine/chronicles/battlesBook2';
+import { CHRONICLES_BOOK3_BATTLES } from '@/engine/chronicles/battlesBook3';
+import { mkEnemy } from '@/engine/chronicles/enemyFactory';
+import type { ChroniclesAct, ChroniclesBattleDef, ChroniclesBiome, ChroniclesBook } from '@/engine/chronicles/types';
+
+export interface ChroniclesBookMeta {
+  book: ChroniclesBook;
+  roman: string;
+  title: string;
+  subtitle: string;
+  unlockAfterBattleId?: string;
+}
+
+export const CHRONICLES_BOOKS: ChroniclesBookMeta[] = [
+  {
+    book: 1,
+    roman: 'Book I',
+    title: 'The Dawnblade Company',
+    subtitle: 'Battles 1–25 • Lv 1–22 • Tier-1 Promotion (Lv 10)',
+  },
+  {
+    book: 2,
+    roman: 'Book II',
+    title: 'The Sunken Crown',
+    subtitle: 'Battles 26–50 • Lv 22–38 • Tier-2 Ascension (Lv 30)',
+    unlockAfterBattleId: 'chronicles_b25_obsidian_throne',
+  },
+  {
+    book: 3,
+    roman: 'Book III',
+    title: 'The Eclipse of Solaria',
+    subtitle: 'Battles 51–75 • Lv 38–55 • Tier-3 Paragon (Lv 46)',
+    unlockAfterBattleId: 'chronicles_b50_throne_sunken_crown',
+  },
+];
 
 export interface ChroniclesActMeta {
-  act: 1 | 2 | 3 | 4 | 5;
+  book: ChroniclesBook;
+  act: ChroniclesAct;
   roman: string;
   title: string;
   subtitle: string;
@@ -9,234 +44,30 @@ export interface ChroniclesActMeta {
 }
 
 export const CHRONICLES_ACTS: ChroniclesActMeta[] = [
-  {
-    act: 1,
-    roman: 'Act I',
-    title: 'The Solarian Heartland',
-    subtitle: 'Battles 1–5 • Lv 1–5 • Rallying the Dawnblade Company',
-    biome: 'heartland',
-  },
-  {
-    act: 2,
-    roman: 'Act II',
-    title: 'The Sunken Coast & Temple',
-    subtitle: 'Battles 6–10 • Lv 5–9 • Racing the Iron Fleet to the First Seal',
-    biome: 'coast',
-  },
-  {
-    act: 3,
-    roman: 'Act III',
-    title: 'The Redrock Canyons',
-    subtitle: 'Battles 11–15 • Lv 9–13 • Crossing the Badlands & Class Promotions',
-    biome: 'canyon',
-  },
-  {
-    act: 4,
-    roman: 'Act IV',
-    title: 'The Frostpeak Alps',
-    subtitle: 'Battles 16–20 • Lv 13–17 • Scaling the Frozen Frontier & Forge',
-    biome: 'alpine',
-  },
-  {
-    act: 5,
-    roman: 'Act V',
-    title: 'The Obsidian Citadel',
-    subtitle: 'Battles 21–25 • Lv 17–22 • Final Assault on High Regent Malakor',
-    biome: 'obsidian',
-  },
+  { book: 1, act: 1, roman: 'Act I', title: 'The Solarian Heartland', subtitle: 'Battles 1–5 • Lv 1–5 • Rallying the Dawnblade Company', biome: 'heartland' },
+  { book: 1, act: 2, roman: 'Act II', title: 'The Sunken Coast & Temple', subtitle: 'Battles 6–10 • Lv 5–9 • Racing the Iron Fleet to the First Seal', biome: 'coast' },
+  { book: 1, act: 3, roman: 'Act III', title: 'The Redrock Canyons', subtitle: 'Battles 11–15 • Lv 9–13 • Crossing the Badlands & Class Promotions', biome: 'canyon' },
+  { book: 1, act: 4, roman: 'Act IV', title: 'The Frostpeak Alps', subtitle: 'Battles 16–20 • Lv 13–17 • Scaling the Frozen Frontier & Forge', biome: 'alpine' },
+  { book: 1, act: 5, roman: 'Act V', title: 'The Obsidian Citadel', subtitle: 'Battles 21–25 • Lv 17–22 • Final Assault on High Regent Malakor', biome: 'obsidian' },
+  // Book II — The Sunken Crown (v11.0)
+  { book: 2, act: 6, roman: 'Act VI', title: 'The Shattered Sea', subtitle: 'Battles 26–30 • Lv 22–25 • Black Tides & Admiral Vespera', biome: 'coral' },
+  { book: 2, act: 7, roman: 'Act VII', title: 'The Emerald Canopy', subtitle: 'Battles 31–35 • Lv 26–29 • Jungle Ruins & Captain Corvus', biome: 'jungle' },
+  { book: 2, act: 8, roman: 'Act VIII', title: 'The Coral Citadel', subtitle: 'Battles 36–40 • Lv 30–32 • Tier-2 Ascension & Sister Naya', biome: 'coral' },
+  { book: 2, act: 9, roman: 'Act IX', title: 'The Drowned Empire', subtitle: 'Battles 41–45 • Lv 33–35 • Storming the Sunken Capital', biome: 'interior' },
+  { book: 2, act: 10, roman: 'Act X', title: 'The Abyssal Crown', subtitle: 'Battles 46–50 • Lv 36–38 • Confronting Tide-Sovereign Thalassor', biome: 'obsidian' },
+  // Book III — The Eclipse of Solaria (v11.5)
+  { book: 3, act: 11, roman: 'Act XI', title: 'The Dragon Sanctuary', subtitle: 'Battles 51–55 • Lv 38–41 • Awakening Sir Drakon', biome: 'sky' },
+  { book: 3, act: 12, roman: 'Act XII', title: 'Sanctuary of the Oracle', subtitle: 'Battles 56–60 • Lv 42–45 • Awakening Oracle Aurelia', biome: 'sky' },
+  { book: 3, act: 13, roman: 'Act XIII', title: 'The Sun-Forge Bastion', subtitle: 'Battles 61–65 • Lv 46–48 • Tier-3 Paragon & Bastion Valen', biome: 'sky' },
+  { book: 3, act: 14, roman: 'Act XIV', title: 'The Astral Wastes', subtitle: 'Battles 66–70 • Lv 49–52 • Breaching the Eclipse Citadel', biome: 'eclipse' },
+  { book: 3, act: 15, roman: 'Act XV', title: 'The Eclipse Sanctum', subtitle: 'Battles 71–75 • Lv 53–55 • Grand Trilogy Finale vs. Ascended Thalassor', biome: 'eclipse' },
 ];
-
-type EnemyArchetypeKey = 'raider' | 'archer' | 'mage' | 'knight' | 'wyvern' | 'boss';
-
-const ARCHETYPE_DEFAULTS: Record<
-  EnemyArchetypeKey,
-  {
-    className: string;
-    portraitUrl: string;
-    accentColor: string;
-    flying?: boolean;
-    mov: number;
-    minRange: number;
-    maxRange: number;
-    hpBase: number;
-    hpPerLv: number;
-    mpBase: number;
-    atkBase: number;
-    atkPerLv: number;
-    defBase: number;
-    defPerLv: number;
-    agiBase: number;
-    agiPerLv: number;
-    skills: string[];
-  }
-> = {
-  raider: {
-    className: 'Footman',
-    portraitUrl: './portraits/garrick.jpg',
-    accentColor: '#dc2626',
-    mov: 4,
-    minRange: 1,
-    maxRange: 1,
-    hpBase: 17,
-    hpPerLv: 2.3,
-    mpBase: 0,
-    atkBase: 10,
-    atkPerLv: 1.45,
-    defBase: 6,
-    defPerLv: 1.0,
-    agiBase: 7,
-    agiPerLv: 0.7,
-    skills: [],
-  },
-  archer: {
-    className: 'Crossbowman',
-    portraitUrl: './portraits/scout.jpg',
-    accentColor: '#b91c1c',
-    mov: 4,
-    minRange: 2,
-    maxRange: 2,
-    hpBase: 15,
-    hpPerLv: 2.0,
-    mpBase: 4,
-    atkBase: 11,
-    atkPerLv: 1.45,
-    defBase: 5,
-    defPerLv: 0.85,
-    agiBase: 9,
-    agiPerLv: 0.8,
-    skills: [],
-  },
-  mage: {
-    className: 'Dark Mage',
-    portraitUrl: './portraits/vespera.jpg',
-    accentColor: '#9333ea',
-    mov: 4,
-    minRange: 1,
-    maxRange: 2,
-    hpBase: 15,
-    hpPerLv: 1.9,
-    mpBase: 14,
-    atkBase: 9,
-    atkPerLv: 1.2,
-    defBase: 5,
-    defPerLv: 0.8,
-    agiBase: 8,
-    agiPerLv: 0.75,
-    skills: ['blaze_1'],
-  },
-  knight: {
-    className: 'Dread Knight',
-    portraitUrl: './portraits/garrick.jpg',
-    accentColor: '#7f1d1d',
-    mov: 4,
-    minRange: 1,
-    maxRange: 1,
-    hpBase: 22,
-    hpPerLv: 2.7,
-    mpBase: 4,
-    atkBase: 12,
-    atkPerLv: 1.55,
-    defBase: 9,
-    defPerLv: 1.25,
-    agiBase: 6,
-    agiPerLv: 0.6,
-    skills: [],
-  },
-  wyvern: {
-    className: 'Wyvern Rider',
-    portraitUrl: './portraits/vespera.jpg',
-    accentColor: '#be123c',
-    flying: true,
-    mov: 6,
-    minRange: 1,
-    maxRange: 1,
-    hpBase: 18,
-    hpPerLv: 2.2,
-    mpBase: 4,
-    atkBase: 11,
-    atkPerLv: 1.5,
-    defBase: 6,
-    defPerLv: 0.9,
-    agiBase: 10,
-    agiPerLv: 0.85,
-    skills: [],
-  },
-  boss: {
-    className: 'Commander',
-    portraitUrl: './portraits/malakor.jpg',
-    accentColor: '#7c3aed',
-    mov: 4,
-    minRange: 1,
-    maxRange: 2,
-    hpBase: 30,
-    hpPerLv: 3.4,
-    mpBase: 18,
-    atkBase: 13,
-    atkPerLv: 1.7,
-    defBase: 9,
-    defPerLv: 1.25,
-    agiBase: 9,
-    agiPerLv: 0.8,
-    skills: ['blaze_2'],
-  },
-};
-
-function mkEnemy(
-  id: string,
-  name: string,
-  archetype: EnemyArchetypeKey,
-  level: number,
-  x: number,
-  y: number,
-  overrides?: Partial<ChroniclesBattleDef['enemies'][number]>
-): ChroniclesBattleDef['enemies'][number] {
-  const d = ARCHETYPE_DEFAULTS[archetype];
-  const lvOffset = Math.max(0, level - 1);
-  const defaultSkills =
-    archetype === 'mage'
-      ? level >= 12
-        ? ['blaze_2', 'bolt_1']
-        : level >= 7
-          ? ['blaze_2']
-          : ['blaze_1']
-      : archetype === 'boss'
-        ? level >= 16
-          ? ['blaze_2', 'bolt_2']
-          : level >= 10
-            ? ['blaze_2', 'freeze_1']
-            : ['blaze_1']
-        : d.skills;
-
-  return {
-    id,
-    name,
-    archetype,
-    className: d.className,
-    portraitUrl: d.portraitUrl,
-    accentColor: d.accentColor,
-    isBoss: archetype === 'boss',
-    flying: d.flying,
-    level,
-    hp: Math.round(d.hpBase + lvOffset * d.hpPerLv),
-    mp: d.mpBase + (level >= 10 ? 6 : 0),
-    atk: Math.round(d.atkBase + lvOffset * d.atkPerLv),
-    def: Math.round(d.defBase + lvOffset * d.defPerLv),
-    agi: Math.round(d.agiBase + lvOffset * d.agiPerLv),
-    mov: d.mov,
-    minRange: d.minRange,
-    maxRange: d.maxRange,
-    skills: defaultSkills,
-    x,
-    y,
-    ...overrides,
-  };
-}
 
 /**
  * Tile Legend:
  * '.' plains | '=' road | 'T' woods | '^' hill | '~' water | 'B' bridge | 'R' ruins | '#' wall | 'S' shrine
  */
-export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
+const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
   // =========================================================================
   // ACT I — THE SOLARIAN HEARTLAND (Battles 1–5 • Lv 1–5)
   // =========================================================================
@@ -1977,6 +1808,12 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       }),
     ],
   },
+];
+
+export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
+  ...CHRONICLES_BOOK1_BATTLES.map((b) => ({ ...b, book: 1 as const })),
+  ...CHRONICLES_BOOK2_BATTLES,
+  ...CHRONICLES_BOOK3_BATTLES,
 ];
 
 export function getChroniclesBattleById(id: string): ChroniclesBattleDef | undefined {

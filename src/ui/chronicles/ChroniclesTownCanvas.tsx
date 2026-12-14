@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHRONICLES_HERO_BOOKS } from '@/engine/chronicles/roster';
-import type { ChroniclesHeroId } from '@/engine/chronicles/types';
+import type { ChroniclesAct, ChroniclesHeroId } from '@/engine/chronicles/types';
 import { useI18n, type LanguageId } from '@/i18n';
 
 interface ChroniclesTownCanvasProps {
-  act: 1 | 2 | 3 | 4 | 5;
+  act: ChroniclesAct;
   recruitedHeroes: ChroniclesHeroId[];
   promotableCount: number;
   prologueStage?: 'none' | 'peaceful' | 'alarm';
@@ -58,13 +58,23 @@ function loadCachedImg(url: string): HTMLImageElement | null {
   return null;
 }
 
-const TOWN_NAMES: Record<LanguageId, Record<1 | 2 | 3 | 4 | 5, string>> = {
+const TOWN_NAMES: Record<LanguageId, Record<number, string>> = {
   en: {
     1: 'Timbermill Square (Act I)',
     2: 'Stormport Harbor Camp (Act II)',
     3: 'Dustwater Oasis (Act III)',
     4: 'Snowdrift Village (Act IV)',
     5: 'Obsidian Forward Camp (Act V)',
+    6: 'Dawnblade Galleon Wharf (Book II • Act VI)',
+    7: 'Emerald Canopy Camp (Book II • Act VII)',
+    8: 'Coral Reef Outpost (Book II • Act VIII)',
+    9: 'Drowned Empire Staging (Book II • Act IX)',
+    10: 'Abyssal Threshold Camp (Book II • Act X)',
+    11: 'Dragon Aerie Overlook (Book III • Act XI)',
+    12: 'Sanctuary of the First Dawn (Book III • Act XII)',
+    13: 'Sun-Forge Bastion Camp (Book III • Act XIII)',
+    14: 'Astral Wastes Outpost (Book III • Act XIV)',
+    15: 'Eclipse Citadel Threshold (Book III • Act XV)',
   },
   es: {
     1: 'Plaza de Timbermill (Acto I)',
@@ -72,6 +82,16 @@ const TOWN_NAMES: Record<LanguageId, Record<1 | 2 | 3 | 4 | 5, string>> = {
     3: 'Oasis de Dustwater (Acto III)',
     4: 'Aldea Snowdrift (Acto IV)',
     5: 'Campamento Avanzado Obsidiana (Acto V)',
+    6: 'Muelle del Galeón Alba (Libro II • Acto VI)',
+    7: 'Campamento Selva Esmeralda (Libro II • Acto VII)',
+    8: 'Puesto del Arrecife Coral (Libro II • Acto VIII)',
+    9: 'Avanzada del Imperio Sumergido (Libro II • Acto IX)',
+    10: 'Umbral Abisal (Libro II • Acto X)',
+    11: 'Mirador del Nido Dragón (Libro III • Acto XI)',
+    12: 'Santuario del Primer Alba (Libro III • Acto XII)',
+    13: 'Campamento Forja Solar (Libro III • Acto XIII)',
+    14: 'Puesto Yermos Astrales (Libro III • Acto XIV)',
+    15: 'Umbral de la Ciudadela Eclipse (Libro III • Acto XV)',
   },
   pt: {
     1: 'Praça de Timbermill (Ato I)',
@@ -79,6 +99,16 @@ const TOWN_NAMES: Record<LanguageId, Record<1 | 2 | 3 | 4 | 5, string>> = {
     3: 'Oásis de Dustwater (Ato III)',
     4: 'Vila Snowdrift (Ato IV)',
     5: 'Acampamento Avançado Obsidiana (Ato V)',
+    6: 'Cais do Galeão Alvorada (Livro II • Ato VI)',
+    7: 'Acampamento Selva Esmeralda (Livro II • Ato VII)',
+    8: 'Posto do Recife Coral (Livro II • Ato VIII)',
+    9: 'Base do Império Submerso (Livro II • Ato IX)',
+    10: 'Limiar Abissal (Livro II • Ato X)',
+    11: 'Mirante do Ninho Dragão (Livro III • Ato XI)',
+    12: 'Santuário da Primeira Aurora (Livro III • Ato XII)',
+    13: 'Acampamento Forja Solar (Livro III • Ato XIII)',
+    14: 'Posto Ermos Astrais (Livro III • Ato XIV)',
+    15: 'Limiar da Cidadela Eclipse (Livro III • Ato XV)',
   },
 };
 
@@ -400,7 +430,7 @@ export function ChroniclesTownCanvas({
       >
         <strong style={{ color: prologueStage === 'alarm' ? '#f87171' : '#fde047', fontSize: '1rem' }}>
           {prologueStage === 'alarm' ? '🚨 ' : '🏘 '}
-          {TOWN_NAMES[lang][act]}
+          {TOWN_NAMES[lang][act] ?? TOWN_NAMES[lang][1]}
         </strong>
         <span className="muted small">{prologueHint ?? TOWN_HINTS[lang]}</span>
       </div>

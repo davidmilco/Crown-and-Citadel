@@ -19,13 +19,15 @@ import {
   promoteChroniclesHero,
 } from '@/engine/chronicles/roster';
 
-describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
-  it('validates all 25 story battles across 5 Acts, 11 Character Books, passable non-overlapping spawns, and AGI Queue', () => {
+describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
+  it('validates all 75 story battles across 15 Acts, 17 Character Books, passable non-overlapping spawns, and AGI Queue', () => {
     const progress = createInitialChroniclesProgress();
-    expect(CHRONICLES_HERO_ORDER.length).toBe(11);
+    expect(CHRONICLES_HERO_ORDER.length).toBe(17);
     expect(CHRONICLES_HERO_BOOKS.lyra.name).toBe('Lyra');
     expect(CHRONICLES_HERO_BOOKS.garrick.name).toBe('Warden Garrick');
-    expect(CHRONICLES_BATTLES.length).toBe(25);
+    expect(CHRONICLES_HERO_BOOKS.vespera.name).toBe('Admiral Vespera');
+    expect(CHRONICLES_HERO_BOOKS.drakon.name).toBe('Sir Drakon');
+    expect(CHRONICLES_BATTLES.length).toBe(75);
     expect(CHRONICLES_CAMPFIRE_SCENES.length).toBe(10);
 
     for (const def of CHRONICLES_BATTLES) {
@@ -33,15 +35,15 @@ describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
       expect(state.tiles.length).toBe(state.height);
       expect(state.tiles.every((r) => r.length === state.width)).toBe(true);
       expect(state.turnQueue.length).toBe(state.units.length);
-      // Verify no unit spawns on impassable wall/water (unless flying) and no two units overlap
+      // Verify no unit spawns on impassable wall/water (unless flying/amphibious) and no two units overlap
       const seen = new Set<string>();
       for (const u of state.units) {
         const key = `${u.x},${u.y}`;
         expect(seen.has(key), `Overlap in ${def.id} at ${key}`).toBe(false);
         seen.add(key);
         const terrain = state.tiles[u.y][u.x].terrain;
-        if (!u.flying) {
-          expect(terrain, `Impassable spawn in ${def.id} for ${u.name} at ${key}`).not.toBe('wall');
+        expect(terrain, `Wall spawn in ${def.id} for ${u.name} at ${key}`).not.toBe('wall');
+        if (!u.flying && !u.amphibious) {
           expect(terrain, `Water spawn in ${def.id} for ${u.name} at ${key}`).not.toBe('water');
         }
       }

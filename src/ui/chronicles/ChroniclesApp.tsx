@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
-import { CHRONICLES_ACTS, CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
+import { CHRONICLES_ACTS, CHRONICLES_BATTLES, CHRONICLES_BOOKS } from '@/engine/chronicles/battles';
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
 import { chroniclesManhattan, computeChroniclesForecast } from '@/engine/chronicles/engine';
 import {
@@ -12,13 +12,17 @@ import {
 } from '@/engine/chronicles/prologue';
 import { playTurnStartSfx } from '@/audio/sfx';
 import {
+  canPromoteChroniclesHero,
   CHRONICLES_HERO_BOOKS,
   CHRONICLES_HERO_ORDER,
   CHRONICLES_SKILLS,
   CHRONICLES_TERRAIN_INFO,
+  getHeroClassName,
+  getHeroPromotionTier,
+  getNextPromotionRequirement,
   getUnlockedSkillsForHero,
 } from '@/engine/chronicles/roster';
-import type { ChroniclesCoord } from '@/engine/chronicles/types';
+import type { ChroniclesAct, ChroniclesBook, ChroniclesCoord } from '@/engine/chronicles/types';
 import { useI18n } from '@/i18n';
 import {
   getLocalizedChroniclesAct,
@@ -70,6 +74,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     dismissLevelUp,
     proceedFromVictoryModal,
     promoteHero,
+    toggleLineupHero,
     devWinBattle,
     markPrologueSeen,
     markActInterludeSeen,
@@ -77,7 +82,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   } = useChroniclesStore();
 
   const { t, lang: locale } = useI18n();
-  const [selectedAct, setSelectedAct] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [selectedBook, setSelectedBook] = useState<ChroniclesBook>(1);
+  const [selectedAct, setSelectedAct] = useState<ChroniclesAct>(1);
   const [hoveredCoord, setHoveredCoord] = useState<ChroniclesCoord | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devMode, setDevMode] = useState(false);
@@ -188,10 +194,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   // 1. THREE-STATION CAMP HUB
   // ============================
   if (view === 'camp' || !battle) {
-    const promotableHeroes = recruitedHeroes.filter((hid) => {
-      const m = progress.roster[hid];
-      return m.level >= 10 && !m.promoted;
-    });
+    const promotableHeroes = recruitedHeroes.filter((hid) =>
+      canPromoteChroniclesHero(progress.roster[hid])
+    );
+    const activeLineup = progress.activeLineup ?? CHRONICLES_HERO_ORDER.slice(0, 11);
 
     return (
       <div
@@ -264,7 +270,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   fontWeight: 800,
                 }}
               >
-                🛠 DEV (All 25 Open)
+                🛠 DEV (All 75 Open)
               </span>
             )}
           </div>
@@ -286,14 +292,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           {campTab === 'town' && (
             <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
               <ChroniclesTownCanvas
-                act={
-                  (CHRONICLES_BATTLES.find((b) => b.number === highestUnlockedBattle)?.act ?? 1) as
-                    | 1
-                    | 2
-                    | 3
-                    | 4
-                    | 5
-                }
+                act={CHRONICLES_BATTLES.find((b) => b.number === highestUnlockedBattle)?.act ?? 1}
                 recruitedHeroes={recruitedHeroes}
                 promotableCount={promotableHeroes.length}
                 prologueStage={prologueStage}
@@ -373,6 +372,39 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             <>
               {/* 5-Act / 25-Battle Chronicle Selector */}
               <section>
+                {/* Book I / II / III Trilogy Selector */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                  {CHRONICLES_BOOKS.map((bm) => {
+                    const bookBattles = CHRONICLES_BATTLES.filter((b) => (b.book ?? 1) === bm.book);
+                    const bookCleared = bookBattles.filter((b) =>
+                      progress.clearedBattleIds.includes(b.id)
+                    ).length;
+                    const bookUnlocked =
+                      devMode ||
+                      !bm.unlockAfterBattleId ||
+                      progress.clearedBattleIds.includes(bm.unlockAfterBattleId);
+                    return (
+                      <button
+                        key={bm.book}
+                        className={`btn ${selectedBook === bm.book ? 'gold' : 'ghost'}`}
+                        disabled={!bookUnlocked}
+                        style={{
+                          padding: '8px 14px',
+                          fontSize: '0.88rem',
+                          opacity: bookUnlocked ? 1 : 0.55,
+                        }}
+                        onClick={() => {
+                          setSelectedBook(bm.book);
+                          const firstAct = CHRONICLES_ACTS.find((a) => a.book === bm.book)?.act ?? 1;
+                          setSelectedAct(firstAct);
+                        }}
+                      >
+                        {bookUnlocked ? '📖 ' : '🔒 '}
+                        {bm.roman}: {bm.title} ({bookCleared}/{bookBattles.length})
+                      </button>
+                    );
+                  })}
+                </div>
                 <div
                   style={{
                     display: 'flex',
@@ -387,7 +419,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     ⚔ {t('chronicles.selectBattle', { count: CHRONICLES_BATTLES.length })}
                   </h2>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {CHRONICLES_ACTS.map((rawActMeta) => {
+                    {CHRONICLES_ACTS.filter((a) => a.book === selectedBook).map((rawActMeta) => {
                       const actMeta = getLocalizedChroniclesAct(rawActMeta, locale);
                       const actBattles = CHRONICLES_BATTLES.filter((b) => b.act === actMeta.act);
                       const actCleared = actBattles.filter((b) =>
@@ -571,7 +603,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     const book = CHRONICLES_HERO_BOOKS[hid];
                     const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
                     const m = progress.roster[hid];
-                    const skills = getUnlockedSkillsForHero(hid, m.level, m.promoted);
+                    const tier = getHeroPromotionTier(m);
+                    const skills = getUnlockedSkillsForHero(hid, m.level, m.promoted, tier);
+                    const isDeployed = book.isLeader || activeLineup.includes(hid);
                     return (
                       <div
                         key={hid}
@@ -605,7 +639,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                               {book.name}
                             </strong>
                             <span style={{ fontSize: '0.78rem', color: '#fde047', fontWeight: 700 }}>
-                              Lv.{m.level} {m.promoted ? heroMeta.promotedClass : heroMeta.baseClass}
+                              Lv.{m.level} {tier >= 2 ? getHeroClassName(book, m) : m.promoted ? heroMeta.promotedClass : heroMeta.baseClass}
                             </span>
                           </div>
                           <div className="muted small" style={{ marginTop: 2 }}>
@@ -649,8 +683,19 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                               );
                             })}
                           </div>
-                          <div style={{ marginTop: 6, fontSize: '0.72rem', color: '#94a3b8' }}>
-                            {t('chronicles.joinsBattle', { xp: m.xp, n: book.joinsAtBattle })}
+                          <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                              {t('chronicles.joinsBattle', { xp: m.xp, n: book.joinsAtBattle })}
+                            </span>
+                            {recruitedHeroes.length > 11 && !book.isLeader && (
+                              <button
+                                className={`btn ${isDeployed ? 'gold' : 'ghost'}`}
+                                style={{ padding: '2px 8px', fontSize: '0.72rem' }}
+                                onClick={() => toggleLineupHero(hid)}
+                              >
+                                {isDeployed ? '⚔ Active' : 'Bench'}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -670,7 +715,15 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   const book = CHRONICLES_HERO_BOOKS[hid];
                   const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
                   const m = progress.roster[hid];
-                  const ready = m.level >= 10 && !m.promoted;
+                  const req = getNextPromotionRequirement(m);
+                  const ready = canPromoteChroniclesHero(m);
+                  const curClass = getHeroClassName(book, m);
+                  const nextClass =
+                    req?.nextTier === 1
+                      ? heroMeta.promotedClass
+                      : req?.nextTier === 2
+                        ? (book.ascendedClass ?? heroMeta.promotedClass)
+                        : (book.paragonClass ?? book.ascendedClass ?? heroMeta.promotedClass);
                   return (
                     <div
                       key={hid}
@@ -694,15 +747,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           <strong>{book.name}</strong>{' '}
                           <span className="muted small">
                             Lv.{m.level}{' '}
-                            {m.promoted
-                              ? `★ ${heroMeta.promotedClass}`
-                              : `${heroMeta.baseClass} → ${heroMeta.promotedClass}`}
+                            {req ? `${curClass} → ${nextClass}` : `★★★ ${curClass}`}
                           </span>
                         </div>
                       </div>
-                      {m.promoted ? (
+                      {!req ? (
                         <span style={{ color: '#4ade80', fontWeight: 700 }}>
-                          ★ {t('chronicles.promotedBadge')}
+                          ★★★ Paragon Max
                         </span>
                       ) : (
                         <button
@@ -711,8 +762,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           onClick={() => promoteHero(hid)}
                         >
                           {ready
-                            ? `✨ ${t('chronicles.promoteTo', { cls: heroMeta.promotedClass })}`
-                            : t('chronicles.reachLv10', { lv: m.level })}
+                            ? `✨ ${req.label} → ${nextClass}`
+                            : `Lv.${m.level} / ${req.requiredLevel}`}
                         </button>
                       )}
                     </div>

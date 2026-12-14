@@ -121,9 +121,20 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
 
 ---
 
-## 6. Execution Phases (`v11.0`)
+## 6. Execution Phases (`v11.0` & `v11.5`) — ✅ COMPLETE
 
-1. **Phase 1 — Engine & Progression:** Multi-book data model (`book: 1 | 2 | 3`), Tier-2 Ascension promotion at Lv 30, Tier-4 ultimate skills, 11-hero lineup/bench selector, and 3 new hero Character Books (`vespera`, `corvus`, `naya`) + 3 new enemy archetypes (`leviathan`, `assassin`, `colossus`).
-2. **Phase 2 — Art & Biomes:** Generate the 4 packed `2×2` sheets, slice via Pillow, generate Jungle & Coral wall/hill variants, wire new biomes into `ChroniclesMapCanvas.tsx`.
-3. **Phase 3 — Book II Campaign (Battles 26–50):** Author all 25 unique large-scale maps across Acts VI–X with proper `1.18×–1.45×` garrison scaling, Act interludes, and the dramatic Battle 50 cliffhanger ending.
-4. **Phase 4 — Localization & Verification:** Full EN / ES / PT-BR localization for Book II UI, heroes, skills, and act metadata + automated unit tests validating all 50 battles, Ascension math, and full build green.
+1. **Phase 1 — Engine & Progression:** ✅ Multi-book data model (`book: 1 | 2 | 3`), Tier-2 Ascension (Lv 30) & Tier-3 Paragon (Lv 46), 10 Tier-4/5 ultimate skills, 11-hero lineup/bench selector, 6 new hero Character Books (`vespera`, `corvus`, `naya`, `drakon`, `solaris`, `valen`), and 3 new enemy archetypes (`leviathan`, `assassin`, `colossus`).
+2. **Phase 2 — Art & Biomes:** ✅ Generated & sliced Emerald Jungle, Sunken Coral/Ship Deck, Astral Sky, and Eclipse Citadel terrain packs + 16 biome wall tiles + 4 Abyssal enemy/boss sprites + Vespera/Corvus/Naya/Drakon hero sprites.
+3. **Phase 3 — Book II & Book III Campaigns (Battles 26–75):** ✅ Authored all 50 unique large-scale maps across Acts VI–XV (`battlesBook2.ts`, `battlesBook3.ts`) with `14–16` enemy garrisons and the Battle 50 cliffhanger + Battle 75 Trilogy Finale.
+4. **Phase 4 — Localization & Verification:** ✅ Full EN / ES / PT-BR localization for all 15 Acts, 17 heroes, and 44 skills + `npm run build` & all 113 unit tests passing (including all 75 battles).
+
+---
+
+## 7. Follow-Up Art Polish Checklist *(Pending Image Generator Capacity)*
+
+> When `gemini-nano-banana-3` capacity is available again, generate these remaining optional polish sheets (all currently have working sun-gold/reused placeholders so `v11.5.0` is 100% playable):
+
+- [ ] **Sheet A (2×2 Sprites on `#FF00FF`):** Bespoke sprites for **Oracle Aurelia (`solaris.png`)**, **Bastion Valen (`valen.png`)**, **Eclipse Sentinel (`enemy_eclipse_sentinel.png`)**, and **Ascended Eclipse Thalassor (`enemy_eclipse_thalassor.png`)**.
+- [ ] **Sheet B (2×2 Portraits):** Custom anime/16-bit dialogue portraits for **Captain Corvus (`public/portraits/corvus.jpg`)**, **Sister Naya (`naya.jpg`)**, **Sir Drakon (`drakon.jpg`)**, and **Oracle Aurelia (`solaris.jpg`)**.
+- [ ] **Sheet C (2×2 Portraits):** Custom portraits for **Bastion Valen (`public/portraits/valen.jpg`)** and **Tide-Sovereign Thalassor (`thalassor.jpg`)**, then wire their `portraitUrl` paths in `roster.ts`, `battlesBook2.ts`, `battlesBook3.ts`, and `prologue.ts`.
+

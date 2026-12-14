@@ -9,7 +9,34 @@ export type ChroniclesHeroId =
   | 'bram'
   | 'aldric'
   | 'lyra'
-  | 'garrick';
+  | 'garrick'
+  // Book II — The Sunken Crown (v11.0)
+  | 'vespera'
+  | 'corvus'
+  | 'naya'
+  // Book III — The Eclipse of Solaria (v11.5)
+  | 'drakon'
+  | 'solaris'
+  | 'valen';
+
+export type ChroniclesBook = 1 | 2 | 3;
+
+export type ChroniclesAct =
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13
+  | 14
+  | 15;
 
 export type ChroniclesTerrain =
   | 'plains'
@@ -22,7 +49,17 @@ export type ChroniclesTerrain =
   | 'wall'
   | 'shrine';
 
-export type ChroniclesBiome = 'heartland' | 'coast' | 'canyon' | 'alpine' | 'obsidian' | 'interior';
+export type ChroniclesBiome =
+  | 'heartland'
+  | 'coast'
+  | 'canyon'
+  | 'alpine'
+  | 'obsidian'
+  | 'interior'
+  | 'jungle'
+  | 'coral'
+  | 'sky'
+  | 'eclipse';
 
 export type ChroniclesObjective = 'rout' | 'boss' | 'survive' | 'seize';
 
@@ -78,10 +115,15 @@ export interface ChroniclesHeroBook {
   isLeader?: boolean;
   baseClass: string;
   promotedClass: string;
+  /** Book II Tier-2 Ascension class title (Lv 30+) */
+  ascendedClass?: string;
+  /** Book III Tier-3 Paragon class title (Lv 46+) */
+  paragonClass?: string;
   portraitUrl: string;
   accentColor: string;
   roleSummary: string;
   flying?: boolean;
+  amphibious?: boolean;
   minRange: number;
   maxRange: number;
   baseStats: {
@@ -99,9 +141,14 @@ export interface ChroniclesHeroBook {
     def: GrowthGrade;
     agi: GrowthGrade;
   };
-  /** Ordered list of skills learned by level (level 11+ = promoted unlock) */
-  learnset: Array<{ level: number; promotedOnly?: boolean; skillId: string }>;
-  /** Unlocked from battle number (1 = start, 2 = joins in Battle 2, 3 = joins in Battle 3) */
+  /** Ordered list of skills learned by level (promotedOnly = Tier 1+, minPromotionTier = 1|2|3) */
+  learnset: Array<{
+    level: number;
+    promotedOnly?: boolean;
+    minPromotionTier?: 1 | 2 | 3;
+    skillId: string;
+  }>;
+  /** Unlocked from battle number (1 = start, 26+ = Book II, 51+ = Book III) */
   joinsAtBattle: number;
 }
 
@@ -110,6 +157,8 @@ export interface ChroniclesRosterMember {
   level: number;
   xp: number;
   promoted: boolean;
+  /** 0 = base, 1 = Book I Promoted (Lv 10+), 2 = Book II Ascended (Lv 30+), 3 = Book III Paragon (Lv 46+) */
+  promotionTier?: 0 | 1 | 2 | 3;
   maxHp: number;
   maxMp: number;
   atk: number;
@@ -124,6 +173,8 @@ export interface ChroniclesProgress {
   battlesPlayed: number;
   prologueSeen?: boolean;
   seenActInterludes?: number[];
+  /** Preferred active battle squad (up to 11 heroes; Kaelen always deployed) */
+  activeLineup?: ChroniclesHeroId[];
 }
 
 export interface ChroniclesCoord {
@@ -145,7 +196,9 @@ export interface ChroniclesUnit {
   level: number;
   xp: number;
   promoted?: boolean;
+  promotionTier?: 0 | 1 | 2 | 3;
   flying?: boolean;
+  amphibious?: boolean;
   hp: number;
   maxHp: number;
   mp: number;
@@ -226,7 +279,8 @@ export interface ChroniclesCutawayEvent {
 export interface ChroniclesBattleDef {
   id: string;
   number: number;
-  act: 1 | 2 | 3 | 4 | 5;
+  book?: ChroniclesBook;
+  act: ChroniclesAct;
   biome: ChroniclesBiome;
   recommendedLevel: number;
   softCapLevel: number;
@@ -251,6 +305,7 @@ export interface ChroniclesBattleDef {
     accentColor: string;
     isBoss?: boolean;
     flying?: boolean;
+    amphibious?: boolean;
     level: number;
     hp: number;
     mp: number;
@@ -268,7 +323,8 @@ export interface ChroniclesBattleDef {
 
 export interface ChroniclesBattleState {
   battleId: string;
-  act: 1 | 2 | 3 | 4 | 5;
+  book?: ChroniclesBook;
+  act: ChroniclesAct;
   biome: ChroniclesBiome;
   recommendedLevel: number;
   softCapLevel: number;
