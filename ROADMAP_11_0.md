@@ -149,6 +149,6 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
 - [x] **Sheet 8 (Wave B — Tier-3 Paragon 1):** ✅ `tilly_t3`, `mona_t3`, `percy_t3`, `sera_t3`
 - [x] **Sheet 9 (Wave B — Tier-3 Paragon 2):** ✅ `rowan_t3`, `bram_t3`, `aldric_t3`, `lyra_t3`
 - [x] **Sheet 10 (Wave B — Tier-3 Paragon 3):** ✅ `garrick_t3`, `vespera_t3`, `corvus_t3`, `naya_t3`
-- [ ] **Sheet 11 (Final 1 Sheet — Tier-3 Paragon 4 + 2 Bonus Bosses):** `drakon_t3` (Solar Wyrmlord), `solaris_t3` (Voice of the Sun), `enemy_vine_matriarch`, `enemy_coral_warlord` *(quota resets ~4h19m from `19:15Z`, ~23:34 UTC)*.
+- [ ] **Sheet 11 (Final 1 Sheet — Tier-3 Paragon 4 + Percy T3 Hair Fix + 1 Bonus Boss):** `drakon_t3` (Solar Wyrmlord), `solaris_t3` (Voice of the Sun), `percy_t3` *(re-roll with longer ginger hair + winged headband matching `percy`/`t1`/`t2`)*, and `enemy_coral_warlord` *(quota resets ~23:34 UTC)*.
 
 
