@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHRONICLES_HERO_BOOKS } from '@/engine/chronicles/roster';
 import type { ChroniclesHeroId } from '@/engine/chronicles/types';
+import { useI18n, type LanguageId } from '@/i18n';
 
 interface ChroniclesTownCanvasProps {
   act: 1 | 2 | 3 | 4 | 5;
@@ -57,12 +58,40 @@ function loadCachedImg(url: string): HTMLImageElement | null {
   return null;
 }
 
-const TOWN_NAMES: Record<1 | 2 | 3 | 4 | 5, string> = {
-  1: 'Timbermill Square (Act I)',
-  2: 'Stormport Harbor Camp (Act II)',
-  3: 'Dustwater Oasis (Act III)',
-  4: 'Snowdrift Village (Act IV)',
-  5: 'Obsidian Forward Camp (Act V)',
+const TOWN_NAMES: Record<LanguageId, Record<1 | 2 | 3 | 4 | 5, string>> = {
+  en: {
+    1: 'Timbermill Square (Act I)',
+    2: 'Stormport Harbor Camp (Act II)',
+    3: 'Dustwater Oasis (Act III)',
+    4: 'Snowdrift Village (Act IV)',
+    5: 'Obsidian Forward Camp (Act V)',
+  },
+  es: {
+    1: 'Plaza de Timbermill (Acto I)',
+    2: 'Campamento del Puerto Tormenta (Acto II)',
+    3: 'Oasis de Dustwater (Acto III)',
+    4: 'Aldea Snowdrift (Acto IV)',
+    5: 'Campamento Avanzado Obsidiana (Acto V)',
+  },
+  pt: {
+    1: 'Praça de Timbermill (Ato I)',
+    2: 'Acampamento do Porto Tormenta (Ato II)',
+    3: 'Oásis de Dustwater (Ato III)',
+    4: 'Vila Snowdrift (Ato IV)',
+    5: 'Acampamento Avançado Obsidiana (Ato V)',
+  },
+};
+
+const TOWN_HINTS: Record<LanguageId, string> = {
+  en: 'WASD / Arrows or tap any tile • Tap heroes to chat • ⛪ Sanctuary • ⚔ Gate to Battle',
+  es: 'WASD / Flechas o toca una casilla • Toca héroes para hablar • ⛪ Santuario • ⚔ Puerta a Batalla',
+  pt: 'WASD / Setas ou toque em um bloco • Toque heróis para conversar • ⛪ Santuário • ⚔ Portão da Batalha',
+};
+
+const TOWN_GO_LABEL: Record<LanguageId, string> = {
+  en: '⚔ GO!',
+  es: '⚔ ¡IR!',
+  pt: '⚔ IR!',
 };
 
 export function ChroniclesTownCanvas({
@@ -77,6 +106,7 @@ export function ChroniclesTownCanvas({
   onOpenCampfire,
   onTalkToHero,
 }: ChroniclesTownCanvasProps) {
+  const { lang } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playerPos, setPlayerPos] = useState({ x: 5, y: 4 });
   const [facingLeft, setFacingLeft] = useState(false);
@@ -332,14 +362,14 @@ export function ChroniclesTownCanvas({
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fef08a';
-        ctx.fillText('⚔ GO!', gx, gy - 14);
+        ctx.fillText(TOWN_GO_LABEL[lang], gx, gy - 14);
       }
 
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [act, companions, playerPos, facingLeft, promotableCount, prologueStage]);
+  }, [act, companions, playerPos, facingLeft, promotableCount, prologueStage, lang]);
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -370,12 +400,9 @@ export function ChroniclesTownCanvas({
       >
         <strong style={{ color: prologueStage === 'alarm' ? '#f87171' : '#fde047', fontSize: '1rem' }}>
           {prologueStage === 'alarm' ? '🚨 ' : '🏘 '}
-          {TOWN_NAMES[act]}
+          {TOWN_NAMES[lang][act]}
         </strong>
-        <span className="muted small">
-          {prologueHint ??
-            'WASD / Arrows or tap any tile • Tap heroes to chat • ⛪ Sanctuary • ⚔ Gate to Battle'}
-        </span>
+        <span className="muted small">{prologueHint ?? TOWN_HINTS[lang]}</span>
       </div>
       <canvas
         ref={canvasRef}
