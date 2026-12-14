@@ -24,6 +24,19 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'drakon',
   'solaris',
   'valen',
+  // Tier-1 Promoted & Tier-2 Ascended Hero Sprites (v11.5 Art Polish!)
+  'kaelen_t1',
+  'kaelen_t2',
+  'wren_t1',
+  'tilly_t1',
+  'mona_t1',
+  'percy_t1',
+  'sera_t1',
+  'rowan_t1',
+  'bram_t1',
+  'aldric_t1',
+  'lyra_t1',
+  'garrick_t1',
   // Enemy Archetypes & Bosses
   'enemy_raider',
   'enemy_archer',
@@ -35,6 +48,8 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'enemy_assassin',
   'enemy_colossus',
   'enemy_thalassor',
+  'enemy_eclipse_sentinel',
+  'enemy_eclipse_thalassor',
 ]);
 
 /**
@@ -44,7 +59,12 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
  */
 export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
   if (u.isBoss && u.name.toLowerCase().includes('thalassor')) {
-    return 'enemy_thalassor';
+    return u.name.toLowerCase().includes('ascended')
+      ? 'enemy_eclipse_thalassor'
+      : 'enemy_thalassor';
+  }
+  if (u.faction === 'enemy' && u.enemyArchetype === 'knight' && u.name.toLowerCase().includes('sentinel')) {
+    return 'enemy_eclipse_sentinel';
   }
   if (u.heroId) {
     const tier = u.promotionTier ?? (u.promoted ? 1 : 0);

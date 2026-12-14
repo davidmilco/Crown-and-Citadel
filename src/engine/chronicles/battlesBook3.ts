@@ -462,10 +462,10 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['wyvern', 'colossus', 'assassin', 'mage'],
     intro: [
-      { speaker: 'Sir Drakon', portraitUrl: './portraits/kaelen.jpg', text: 'For a thousand years I slumbered awaiting the true Dawnblade! Mount up — my solar dragon and I fly with you!' },
+      { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'For a thousand years I slumbered awaiting the true Dawnblade! Mount up — my solar dragon and I fly with you!' },
     ],
     victory: [
-      { speaker: 'Sir Drakon', portraitUrl: './portraits/kaelen.jpg', text: 'The Aerie is free! Next we fly to the Spire of Dawn to awaken Oracle Aurelia!' },
+      { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'The Aerie is free! Next we fly to the Spire of Dawn to awaken Oracle Aurelia!' },
     ],
   },
   {
@@ -482,7 +482,7 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Astral',
     rosterMix: ['wyvern', 'knight', 'mage', 'archer'],
     intro: [
-      { speaker: 'Sir Drakon', portraitUrl: './portraits/kaelen.jpg', text: 'Percy and I will dominate the sky over the ring while the ground company sweeps both marble arcs!' },
+      { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'Percy and I will dominate the sky over the ring while the ground company sweeps both marble arcs!' },
     ],
     victory: [
       { speaker: 'Rowan', portraitUrl: './portraits/rowan.jpg', text: 'Skies clear! Ahead rises the Gate of the First Dragon!' },
@@ -573,10 +573,10 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['assassin', 'colossus', 'mage', 'wyvern'],
     intro: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'My Starfall ritual needs five rounds to cleanse this sanctuary! Hold all four gates and I shall lend Solaria the light of the First Sun!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'My Starfall ritual needs five rounds to cleanse this sanctuary! Hold all four gates and I shall lend Solaria the light of the First Sun!' },
     ],
     victory: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'The First Sun shines once more! Only Bastion Valen in the Sun-Forge remains to be awakened!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'The First Sun shines once more! Only Bastion Valen in the Sun-Forge remains to be awakened!' },
     ],
   },
   {
@@ -594,7 +594,7 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['colossus', 'knight', 'mage', 'assassin'],
     intro: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'Clear both transept chapels and watch Starfall scatter their dark choir!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'Clear both transept chapels and watch Starfall scatter their dark choir!' },
     ],
     victory: [
       { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'The temple is pure again — ahead guards the Sun-Forge Warden!' },
@@ -623,7 +623,7 @@ const BOOK3_SPECS: B3Spec[] = [
       { speaker: 'Elder Aldric', portraitUrl: './portraits/sage.jpg', text: 'Defeat High Priestess Nyx — and our heroes will be ready for **Tier-3 Paragon Promotion at Level 46**!' },
     ],
     victory: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'The Sun Vault is open! Visit the Camp Sanctuary at Level 46 to claim your final Paragon vows!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'The Sun Vault is open! Visit the Camp Sanctuary at Level 46 to claim your final Paragon vows!' },
     ],
   },
 
@@ -667,7 +667,7 @@ const BOOK3_SPECS: B3Spec[] = [
       { speaker: 'Warden Garrick', portraitUrl: './portraits/garrick.jpg', text: 'Split around the molten crucible — Bastion Valen’s chamber is on the northern rim!' },
     ],
     victory: [
-      { speaker: 'Sister Naya', portraitUrl: './portraits/sera.jpg', text: 'The crucible seals are breaking — the Sun-Forged Colossus is waking!' },
+      { speaker: 'Sister Naya', portraitUrl: './portraits/naya.jpg', text: 'The crucible seals are breaking — the Sun-Forged Colossus is waking!' },
     ],
   },
   {
@@ -684,7 +684,7 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['colossus', 'knight', 'mage', 'archer'],
     intro: [
-      { speaker: 'Bastion Valen', portraitUrl: './portraits/garrick.jpg', text: 'THE SUN-FORGE LIVES. THALASSOR’S WARD SHALL CRUMBLE BENEATH MY HAMMER. FORWARD, DAWNBLADE!' },
+      { speaker: 'Bastion Valen', portraitUrl: './portraits/valen.jpg', text: 'THE SUN-FORGE LIVES. THALASSOR’S WARD SHALL CRUMBLE BENEATH MY HAMMER. FORWARD, DAWNBLADE!' },
     ],
     victory: [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'All three Ancient Allies stand with us — Drakon, Aurelia, and Valen! Now we take the fight to the Eclipse Citadel!' },
@@ -704,10 +704,10 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['assassin', 'colossus', 'wyvern', 'mage'],
     intro: [
-      { speaker: 'Sir Drakon', portraitUrl: './portraits/kaelen.jpg', text: 'We’ve touched down on the Eclipse Citadel! Stars beneath our boots and voidwyrms overhead — charge!' },
+      { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'We’ve touched down on the Eclipse Citadel! Stars beneath our boots and voidwyrms overhead — charge!' },
     ],
     victory: [
-      { speaker: 'Captain Corvus', portraitUrl: './portraits/scout.jpg', text: 'Beachhead secured! Ahead looms the Starlight Bastion!' },
+      { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'Beachhead secured! Ahead looms the Starlight Bastion!' },
     ],
   },
   {
@@ -730,7 +730,7 @@ const BOOK3_SPECS: B3Spec[] = [
       skills: ['eclipse_cleave', 'starfall'],
     },
     intro: [
-      { speaker: 'Bastion Valen', portraitUrl: './portraits/garrick.jpg', text: 'TWIN GATES DETECTED. BREACH BOTH FLANKS SIMULTANEOUSLY!' },
+      { speaker: 'Bastion Valen', portraitUrl: './portraits/valen.jpg', text: 'TWIN GATES DETECTED. BREACH BOTH FLANKS SIMULTANEOUSLY!' },
     ],
     victory: [
       { speaker: 'Wren', portraitUrl: './portraits/wren.jpg', text: 'The outer bastion is ours! Into the Astral Wastes of the Citadel!' },
@@ -774,7 +774,7 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['assassin', 'mage', 'colossus', 'knight'],
     intro: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'Thalassor’s void wardens are channeling darkness from the top terrace — ascend and silence them!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'Thalassor’s void wardens are channeling darkness from the top terrace — ascend and silence them!' },
     ],
     victory: [
       { speaker: 'Mona', portraitUrl: './portraits/mona.jpg', text: 'Their ritual collapsed! Look ahead — a split sanctuary over the void!' },
@@ -798,7 +798,7 @@ const BOOK3_SPECS: B3Spec[] = [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Hold the far sanctuary! Relief squad, smash across the astral bridges!' },
     ],
     victory: [
-      { speaker: 'Sir Drakon', portraitUrl: './portraits/kaelen.jpg', text: 'Reunited and unbroken! Ahead stands the Eclipse Choir!' },
+      { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'Reunited and unbroken! Ahead stands the Eclipse Choir!' },
     ],
   },
   {
@@ -844,7 +844,7 @@ const BOOK3_SPECS: B3Spec[] = [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Five battles left until dawn returns forever! Break the Eclipse Seraph!' },
     ],
     victory: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'The Inner Eclipse Sanctum lies open! Prepare every Paragon hero for the final five battles!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'The Inner Eclipse Sanctum lies open! Prepare every Paragon hero for the final five battles!' },
     ],
   },
 
@@ -885,7 +885,7 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['colossus', 'mage', 'assassin', 'wyvern'],
     intro: [
-      { speaker: 'Bastion Valen', portraitUrl: './portraits/garrick.jpg', text: 'ENCIRCLE THE CHASM. NO ENEMY ESCAPES THE LIGHT.' },
+      { speaker: 'Bastion Valen', portraitUrl: './portraits/valen.jpg', text: 'ENCIRCLE THE CHASM. NO ENEMY ESCAPES THE LIGHT.' },
     ],
     victory: [
       { speaker: 'Sera', portraitUrl: './portraits/sera.jpg', text: 'The ring is broken! Hold tight — they’re launching a desperate counter-assault!' },
@@ -930,7 +930,7 @@ const BOOK3_SPECS: B3Spec[] = [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Break Thalassor’s final royal guard — and then we end this trilogy once and for all!' },
     ],
     victory: [
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'The First Dawn burns bright within all of us! Step through the final doors!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'The First Dawn burns bright within all of us! Step through the final doors!' },
     ],
   },
   {
@@ -949,17 +949,17 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'Ascended Thalassor',
       className: 'Eclipse God-King',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/thalassor.jpg',
       hp: 320,
       skills: ['starfall', 'blaze_4', 'freeze_3'],
     },
     intro: [
-      { speaker: 'Ascended Thalassor', portraitUrl: './portraits/malakor.jpg', text: 'You crawled back from defeat bearing ancient ghosts? No matter — dragon, oracle, golem, and squire alike shall drown in eternal eclipse!' },
-      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/mona.jpg', text: 'His astral ward is shattered by the light of the First Dawn — now strike true, Kaelen!' },
+      { speaker: 'Ascended Thalassor', portraitUrl: './portraits/thalassor.jpg', text: 'You crawled back from defeat bearing ancient ghosts? No matter — dragon, oracle, golem, and squire alike shall drown in eternal eclipse!' },
+      { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'His astral ward is shattered by the light of the First Dawn — now strike true, Kaelen!' },
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Seventy-five battles, three Books, seventeen heroes united! Dawnblade Company — BRING BACK THE SUN!' },
     ],
     victory: [
-      { speaker: 'Ascended Thalassor', portraitUrl: './portraits/malakor.jpg', text: 'Impossible... the First Dawn... burns too bright...' },
+      { speaker: 'Ascended Thalassor', portraitUrl: './portraits/thalassor.jpg', text: 'Impossible... the First Dawn... burns too bright...' },
       { speaker: 'Wren', portraitUrl: './portraits/wren.jpg', text: 'The Eclipse Citadel is dissolving into golden light! The sun is shining over Solaria once again!' },
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'From Dawnbridge to the Sunken Crown to the Eclipse of Solaria — thank you for leading the Dawnblade Company through the entire trilogy, Commander!' },
     ],

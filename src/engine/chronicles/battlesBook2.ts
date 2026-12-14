@@ -722,10 +722,10 @@ const BOOK2_SPECS: B2Spec[] = [
     unitPrefix: 'Lagoon',
     rosterMix: ['leviathan', 'assassin', 'knight', 'archer'],
     intro: [
-      { speaker: 'Captain Corvus', portraitUrl: './portraits/scout.jpg', text: 'Name’s Corvus! These tide-freaks sank half my fleet — point me at the nearest sea serpent and watch me work!' },
+      { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'Name’s Corvus! These tide-freaks sank half my fleet — point me at the nearest sea serpent and watch me work!' },
     ],
     victory: [
-      { speaker: 'Captain Corvus', portraitUrl: './portraits/scout.jpg', text: 'Count me in, Kaelen! I know the secret tunnel right into the Heart of the Ziggurat!' },
+      { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'Count me in, Kaelen! I know the secret tunnel right into the Heart of the Ziggurat!' },
     ],
   },
   {
@@ -744,7 +744,7 @@ const BOOK2_SPECS: B2Spec[] = [
     boss: {
       name: 'Vine Matriarch',
       className: 'Abyssal Druid',
-      portraitUrl: './portraits/vespera.jpg',
+      portraitUrl: './portraits/vine_matriarch.jpg',
       skills: ['blaze_3', 'freeze_2'],
     },
     intro: [
@@ -792,7 +792,7 @@ const BOOK2_SPECS: B2Spec[] = [
     unitPrefix: 'Aqueduct',
     rosterMix: ['leviathan', 'knight', 'archer', 'mage'],
     intro: [
-      { speaker: 'Captain Corvus', portraitUrl: './portraits/scout.jpg', text: 'Snipers in both side alcoves! I’ll wade the reef channels while the heavy knights smash the center!' },
+      { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'Snipers in both side alcoves! I’ll wade the reef channels while the heavy knights smash the center!' },
     ],
     victory: [
       { speaker: 'Tilly', portraitUrl: './portraits/tilly.jpg', text: 'Aqueduct secured! Down below lies the Trench of Whispers!' },
@@ -833,10 +833,10 @@ const BOOK2_SPECS: B2Spec[] = [
     unitPrefix: 'Abyssal',
     rosterMix: ['assassin', 'knight', 'mage', 'leviathan'],
     intro: [
-      { speaker: 'Sister Naya', portraitUrl: './portraits/sera.jpg', text: 'Hold the four monastery gates for five rounds! My Tidal Palm and healing arts are with you!' },
+      { speaker: 'Sister Naya', portraitUrl: './portraits/naya.jpg', text: 'Hold the four monastery gates for five rounds! My Tidal Palm and healing arts are with you!' },
     ],
     victory: [
-      { speaker: 'Sister Naya', portraitUrl: './portraits/sera.jpg', text: 'Their assault broke against our wall! Come — the Reef Bastion is all that guards the Drowned Empire!' },
+      { speaker: 'Sister Naya', portraitUrl: './portraits/naya.jpg', text: 'Their assault broke against our wall! Come — the Reef Bastion is all that guards the Drowned Empire!' },
     ],
   },
   {
@@ -856,7 +856,7 @@ const BOOK2_SPECS: B2Spec[] = [
     boss: {
       name: 'Coral Warlord',
       className: 'Abyssal Titan',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/coral_warlord.jpg',
       skills: ['armor_crush', 'freeze_3'],
     },
     intro: [
@@ -904,7 +904,7 @@ const BOOK2_SPECS: B2Spec[] = [
     unitPrefix: 'Abyssal',
     rosterMix: ['leviathan', 'leviathan', 'mage', 'wyvern'],
     intro: [
-      { speaker: 'Captain Corvus', portraitUrl: './portraits/scout.jpg', text: 'A whole nest of sea serpents! Use our lightning mages and hold the bridgeheads!' },
+      { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'A whole nest of sea serpents! Use our lightning mages and hold the bridgeheads!' },
     ],
     victory: [
       { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'The pens are neutralized! Next lies the Hall of Mirrors!' },
@@ -927,7 +927,7 @@ const BOOK2_SPECS: B2Spec[] = [
       { speaker: 'Lyra', portraitUrl: './portraits/lyra.jpg', text: 'Assassins in both mirrored wings! Sweep left and right together so they can’t flank our center!' },
     ],
     victory: [
-      { speaker: 'Sister Naya', portraitUrl: './portraits/sera.jpg', text: 'The illusions shattered! Ahead rises the Abyssal Spire!' },
+      { speaker: 'Sister Naya', portraitUrl: './portraits/naya.jpg', text: 'The illusions shattered! Ahead rises the Abyssal Spire!' },
     ],
   },
   {
@@ -1077,16 +1077,16 @@ const BOOK2_SPECS: B2Spec[] = [
     boss: {
       name: 'Sovereign Thalassor',
       className: 'Tide-Sovereign',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/thalassor.jpg',
       hp: 210,
       skills: ['blaze_4', 'freeze_3', 'bolt_3'],
     },
     intro: [
-      { speaker: 'Sovereign Thalassor', portraitUrl: './portraits/malakor.jpg', text: 'Mortals with bright steel? You broke my prison and now dare climb my dais alone? Come — learn how small your dawn truly is!' },
+      { speaker: 'Sovereign Thalassor', portraitUrl: './portraits/thalassor.jpg', text: 'Mortals with bright steel? You broke my prison and now dare climb my dais alone? Come — learn how small your dawn truly is!' },
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'We stopped Malakor and we’ll stop you too! Dawnblade Company, ascend!' },
     ],
     victory: [
-      { speaker: 'Sovereign Thalassor', portraitUrl: './portraits/malakor.jpg', text: 'Impressive... you shattered my mortal shell! Yet without the First Dawn’s light, you cannot slay an Eclipse Sovereign! BEHOLD THE SKY CITADEL!' },
+      { speaker: 'Sovereign Thalassor', portraitUrl: './portraits/thalassor.jpg', text: 'Impressive... you shattered my mortal shell! Yet without the First Dawn’s light, you cannot slay an Eclipse Sovereign! BEHOLD THE SKY CITADEL!' },
       { speaker: 'Elder Aldric', portraitUrl: './portraits/sage.jpg', text: 'The entire sanctum is rising into the clouds — our blades can’t pierce his astral ward! Kaelen, cast Egress! We failed to stop him alone...' },
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'We live to fight another day. Aldric — tell us where to find the Ancient Solarian Allies. Book III begins now!' },
     ],

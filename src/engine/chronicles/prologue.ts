@@ -386,7 +386,7 @@ const TOWN_CHATTER: Partial<
   },
   corvus: {
     speaker: 'Captain Corvus',
-    portraitUrl: './portraits/scout.jpg',
+    portraitUrl: './portraits/corvus.jpg',
     byAct: {},
     fallback: {
       en: 'Give me open water and a sharp cutlass — I’ll flank straight through the reef channels while you hold the center!',
@@ -396,7 +396,7 @@ const TOWN_CHATTER: Partial<
   },
   naya: {
     speaker: 'Sister Naya',
-    portraitUrl: './portraits/sera.jpg',
+    portraitUrl: './portraits/naya.jpg',
     byAct: {},
     fallback: {
       en: 'Calm waters run deepest. Whether you need a swift strike or a healing breath, I stand ready.',
@@ -406,7 +406,7 @@ const TOWN_CHATTER: Partial<
   },
   drakon: {
     speaker: 'Sir Drakon',
-    portraitUrl: './portraits/kaelen.jpg',
+    portraitUrl: './portraits/drakon.jpg',
     byAct: {},
     fallback: {
       en: 'A thousand years of slumber, broken to fly beside the Dawnblade! The skies belong to Solaria once more.',
@@ -416,7 +416,7 @@ const TOWN_CHATTER: Partial<
   },
   solaris: {
     speaker: 'Oracle Aurelia',
-    portraitUrl: './portraits/mona.jpg',
+    portraitUrl: './portraits/solaris.jpg',
     byAct: {},
     fallback: {
       en: 'The light of the First Dawn shines brightest in mortal hearts. When we face Thalassor again, his eclipse will break.',
@@ -426,7 +426,7 @@ const TOWN_CHATTER: Partial<
   },
   valen: {
     speaker: 'Bastion Valen',
-    portraitUrl: './portraits/garrick.jpg',
+    portraitUrl: './portraits/valen.jpg',
     byAct: {},
     fallback: {
       en: 'SUN-FORGED ARMOR AT 100%. POINT THIS SHIELD TOWARD THE ECLIPSE CITADEL, COMMANDER.',
