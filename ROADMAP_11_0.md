@@ -141,5 +141,9 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
   - [x] **Sheet D (Tier-1 Promoted Core 1):** ✅ `kaelen_t1.png` (Dawn Hero), `wren_t1.png` (Dawn Paladin), `tilly_t1.png` (Thunder Paladin), `mona_t1.png` (Arch Wizard).
   - [x] **Sheet E (Tier-1 Promoted Core 2):** ✅ `percy_t1.png` (Sky Lord), `sera_t1.png` (High Vicar), `rowan_t1.png` (Grand Sniper), `bram_t1.png` (War Gladiator).
   - [x] **Sheet F (Tier-1 Promoted Core 3 + Ascended Kaelen):** ✅ `aldric_t1.png`, `lyra_t1.png`, `garrick_t1.png`, and `kaelen_t2.png` (Dawnblade Sovereign).
-  - [ ] **Sheet G (Optional Flagship Ascension & Paragon Glow-Ups):** `kaelen_t3.png` (Solar Paragon), `wren_t2.png`, `tilly_t2.png`, `mona_t2.png` *(quota resets in ~4h15m)*.
+  - [ ] **Sheet G (Optional Flagship Ascension & Paragon Glow-Ups):** `kaelen_t3.png` (Solar Paragon), `wren_t2.png`, `tilly_t2.png`, `mona_t2.png`.
+- [ ] **Style-Consistency Re-Roll Pass for Promoted Sprites (`_t1` / `_t2`):**
+  - **Style Lock Rule:** Always enforce **2.5-head-tall chibi 16-bit SNES pixel art** (chunky readable pixels, large expressive head, matching each hero's exact base hairstyle & silhouette) instead of taller 4-head *Fire Emblem* proportions so base and promoted heroes look 100% cohesive standing side-by-side on the 54px grid!
+  - Re-roll any `_t1` / `_t2` sheets (from `Sheets D, E, F`) that drifted taller or changed hairstyle (e.g. `kaelen_t1`, `kaelen_t2`, `lyra_t1` keeping loose flowing silver hair, plus any other promoted hero noted during playtesting).
+  - *Quota Note:* Image quota resets ~4h15m from `2026-12-14T14:17Z`. Run **1 packed `2×2` sheet at a time** to avoid `503` spikes.
 
