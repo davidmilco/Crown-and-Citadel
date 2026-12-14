@@ -175,7 +175,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     )
   );
   const recruitedHeroes = CHRONICLES_HERO_ORDER.filter(
-    (hid) => CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle
+    (hid) => devMode || CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle
   );
 
   // Smoothly auto-center the scrollable map viewport on the active unit each turn (Shining Force camera!)
@@ -370,6 +370,94 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
           {campTab === 'war_tent' && (
             <>
+              {/* Active 11-Hero Battle Squad Bar (appears once >11 heroes are recruited or in Dev Mode) */}
+              {recruitedHeroes.length > 11 && (
+                <section
+                  style={{
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    border: '1.5px solid rgba(250, 204, 21, 0.45)',
+                    borderRadius: 12,
+                    padding: '12px 14px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <strong style={{ color: '#fde047', fontSize: '0.95rem' }}>
+                      🛡{' '}
+                      {locale === 'es'
+                        ? `Escuadrón Activo (${activeLineup.length} / 11)`
+                        : locale === 'pt'
+                          ? `Esquadrão Ativo (${activeLineup.length} / 11)`
+                          : `Active Battle Squad (${activeLineup.length} / 11)`}
+                    </strong>
+                    <span className="muted small">
+                      {locale === 'es'
+                        ? 'Haz clic en cualquier héroe para activar o enviar a la banca • ★ Kaelen siempre lidera'
+                        : locale === 'pt'
+                          ? 'Clique em qualquer herói para ativar ou pôr no banco • ★ Kaelen sempre lidera'
+                          : 'Click any hero to swap Active / Bench • ★ Kaelen always leads'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {recruitedHeroes.map((hid) => {
+                      const b = CHRONICLES_HERO_BOOKS[hid];
+                      const m = progress.roster[hid];
+                      const isActive = b.isLeader || activeLineup.includes(hid);
+                      return (
+                        <button
+                          key={hid}
+                          onClick={() => !b.isLeader && toggleLineupHero(hid)}
+                          disabled={Boolean(b.isLeader)}
+                          title={`${b.name} (Lv.${m.level}) — ${isActive ? 'Active' : 'Bench'}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '4px 9px 4px 5px',
+                            borderRadius: 999,
+                            border: isActive
+                              ? '1.5px solid #facc15'
+                              : '1px solid rgba(148, 163, 184, 0.3)',
+                            background: isActive
+                              ? 'rgba(250, 204, 21, 0.16)'
+                              : 'rgba(15, 23, 42, 0.7)',
+                            color: isActive ? '#fef08a' : '#94a3b8',
+                            opacity: isActive ? 1 : 0.65,
+                            cursor: b.isLeader ? 'default' : 'pointer',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          <img
+                            src={b.portraitUrl}
+                            alt={b.name}
+                            style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: '50%',
+                              objectFit: 'cover',
+                              border: `1.5px solid ${b.accentColor}`,
+                            }}
+                          />
+                          <span>
+                            {b.isLeader ? '★ ' : isActive ? '✓ ' : ''}
+                            {b.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
               {/* 5-Act / 25-Battle Chronicle Selector */}
               <section>
                 {/* Book I / II / III Trilogy Selector */}

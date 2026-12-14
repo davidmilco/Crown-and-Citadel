@@ -44,6 +44,13 @@ const COMPANION_SPOTS: Array<{ x: number; y: number }> = [
   { x: 9, y: 5 },
   { x: 5, y: 6 },
   { x: 6, y: 6 },
+  // Book II & Book III Companions (6 additional unique plaza spots!)
+  { x: 2, y: 1 },
+  { x: 9, y: 1 },
+  { x: 5, y: 1 },
+  { x: 7, y: 1 },
+  { x: 4, y: 6 },
+  { x: 7, y: 6 },
 ];
 
 const imgCache = new Map<string, HTMLImageElement | 'failed'>();
