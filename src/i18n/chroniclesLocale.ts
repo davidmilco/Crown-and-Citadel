@@ -285,6 +285,14 @@ const SKILL_LOCALE: Record<string, { name: LocPair; description: LocPair }> = {
     name: { es: 'Tiro Inmovilizador', pt: 'Tiro Imobilizador' },
     description: { es: 'Flecha certera que reduce el movimiento enemigo.', pt: 'Flecha certeira que reduz o movimento inimigo.' },
   },
+  piercing_arrow: {
+    name: { es: 'Flecha Perforante', pt: 'Flecha Perfurante' },
+    description: { es: 'Flecha (1.3× daño) que reduce −25% DEF por 2 rondas.', pt: 'Flecha (1.3× dano) que reduz −25% DEF por 2 rodadas.' },
+  },
+  rain_of_arrows: {
+    name: { es: 'Lluvia de Flechas', pt: 'Chuva de Flechas' },
+    description: { es: 'Descarga en cruz (+) a distancia 2–3, letal contra voladores.', pt: 'Saraivada em cruz (+) a alcance 2–3, letal contra voadores.' },
+  },
   heavy_cleave: {
     name: { es: 'Hachazo Pesado', pt: 'Corte Pesado' },
     description: { es: 'Golpe demoledor de hacha (1.5× daño físico).', pt: 'Golpe demolidor de machado (1.5× dano físico).' },

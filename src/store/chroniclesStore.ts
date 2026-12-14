@@ -46,8 +46,18 @@ function loadChroniclesProgress(profileId: string): ChroniclesProgress {
     if (!raw) return createInitialChroniclesProgress();
     const parsed = JSON.parse(raw) as Partial<ChroniclesProgress>;
     const fallback = createInitialChroniclesProgress();
+    const mergedRoster = { ...fallback.roster, ...(parsed.roster ?? {}) };
+    // Ensure existing saves benefit from Rowan's v10.5 precision sniper stat floor
+    if (mergedRoster.rowan) {
+      mergedRoster.rowan = {
+        ...mergedRoster.rowan,
+        maxMp: Math.max(mergedRoster.rowan.maxMp, 10 + Math.max(0, mergedRoster.rowan.level - 1)),
+        atk: Math.max(mergedRoster.rowan.atk, 14 + Math.round(Math.max(0, mergedRoster.rowan.level - 1) * 1.4)),
+        agi: Math.max(mergedRoster.rowan.agi, 13 + Math.round(Math.max(0, mergedRoster.rowan.level - 1) * 1.2)),
+      };
+    }
     return {
-      roster: { ...fallback.roster, ...(parsed.roster ?? {}) },
+      roster: mergedRoster,
       clearedBattleIds: Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds : [],
       battlesPlayed: typeof parsed.battlesPlayed === 'number' ? parsed.battlesPlayed : 0,
       prologueSeen: Boolean(parsed.prologueSeen),

@@ -345,8 +345,10 @@ export function getAreaCoords(
 }
 
 /**
- * Fair Proportional Damage XP (Zero Last-Hit Homework!).
- * Dealing 95% of an enemy's HP pays ~32 XP; finishing off the last 5% pays ~4 XP + 6 KO bonus = 10 XP.
+ * Fair Proportional Damage XP (Zero Last-Hit Homework!) + Underdog Catch-Up Floor.
+ * - Equal-level: 95% HP pays ~32 XP; 5% last-hit pays ~4 + 6 = 10 XP.
+ * - Underdog (attacker below target level): guaranteed minimum floor (8 + gap * 6, up to 35 XP)
+ *   and up to 2.5x multiplier so lagging heroes rocket back up to party level!
  */
 export function computeProportionalDamageXp(
   damageDealt: number,
@@ -356,9 +358,40 @@ export function computeProportionalDamageXp(
   wasKo: boolean
 ): number {
   const ratio = Math.min(1, Math.max(0, damageDealt / Math.max(1, targetMaxHp)));
-  const levelScale = Math.max(0.7, Math.min(1.4, 1 + (targetLevel - attackerLevel) * 0.12));
-  const baseXp = Math.max(4, Math.round(34 * ratio * levelScale));
+  const gap = targetLevel - attackerLevel;
+  const levelScale = gap > 0 ? Math.min(2.5, 1 + gap * 0.25) : Math.max(0.7, 1 + gap * 0.12);
+  const minXp = gap > 0 ? Math.min(35, 8 + gap * 6) : 4;
+  const baseXp = Math.max(minXp, Math.round(34 * ratio * levelScale));
   return baseXp + (wasKo ? 6 : 0);
+}
+
+/**
+ * Physical base damage with a 22% ATK piercing chip-damage floor so under-leveled heroes
+ * still contribute meaningful damage instead of plinking armored foes for 1 HP.
+ */
+function computePhysicalBaseDamage(
+  actor: ChroniclesUnit,
+  target: ChroniclesUnit,
+  landEff: number
+): number {
+  const atk = getEffectiveAtk(actor);
+  const chipFloor = Math.max(2, Math.round(atk * 0.22));
+  return Math.max(chipFloor, atk - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+}
+
+/**
+ * Catch-Up Victory XP Pool: heroes lagging behind the battle's recommendedLevel
+ * earn +50 XP (1 level behind) or +85 XP (2+ levels behind) so nobody requires grinding!
+ */
+export function computeVictoryXpBonus(
+  heroLevel: number,
+  recommendedLevel: number,
+  isDeployed: boolean
+): number {
+  const behind = recommendedLevel - heroLevel;
+  if (behind >= 2) return 85;
+  if (behind === 1) return 50;
+  return isDeployed ? 25 : 15;
 }
 
 /**
@@ -546,7 +579,7 @@ export function executeChroniclesAction(
       for (const hid of CHRONICLES_HERO_ORDER) {
         const member = progress.roster[hid];
         if (alreadyCleared && member.level >= state.softCapLevel) continue;
-        const bonus = deployedIds.has(hid) ? 25 : 15;
+        const bonus = computeVictoryXpBonus(member.level, state.recommendedLevel, deployedIds.has(hid));
         const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
         progress.roster[hid] = res.updated;
         if (deployedIds.has(hid)) victoryLevelUps.push(...res.levelUps);
@@ -573,9 +606,12 @@ export function executeChroniclesAction(
     const target = state.units.find((u) => u.id === action.targetId && u.hp > 0);
     if (target) {
       const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
-      const raw = Math.max(1, getEffectiveAtk(actor) - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+      const baseRaw = computePhysicalBaseDamage(actor, target, landEff);
+      const innateAntiAir = actor.heroId === 'rowan' && target.flying ? 1.45 : 1;
+      const raw = Math.max(2, Math.round(baseRaw * innateAntiAir));
       const variance = 0.9 + roll() * 0.2;
-      const isCrit = roll() < 0.1 + getEffectiveAgi(actor) * 0.005;
+      const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.12 : 0;
+      const isCrit = roll() < 0.1 + getEffectiveAgi(actor) * 0.005 + underdogCrit;
       const isDouble = getEffectiveAgi(actor) >= getEffectiveAgi(target) + 5 && roll() < 0.45;
       let dmg = Math.max(1, Math.round(raw * variance * (isCrit ? 1.5 : 1)));
       if (isDouble) {
@@ -672,9 +708,10 @@ export function executeChroniclesAction(
         if (skill.targetKind === 'enemy') {
           if (skill.physicalMult) {
             const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
-            const raw = Math.max(1, getEffectiveAtk(actor) - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+            const raw = computePhysicalBaseDamage(actor, target, landEff);
             const flyerBonus = target.flying && skill.bonusVsFlyerMult ? skill.bonusVsFlyerMult : 1;
-            isCrit = roll() < 0.14 + getEffectiveAgi(actor) * 0.005;
+            const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.12 : 0;
+            isCrit = roll() < 0.14 + getEffectiveAgi(actor) * 0.005 + underdogCrit;
             dmg = Math.max(1, Math.round(raw * skill.physicalMult * flyerBonus * (isCrit ? 1.5 : 1)));
           } else if (skill.power > 0) {
             // Magic ignores physical DEF! Scales gently with caster level
@@ -867,11 +904,12 @@ export function computeChroniclesForecast(
 ): ChroniclesForecast {
   const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
   const dist = chroniclesManhattan(origin, target);
+  const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.12 : 0;
   if (skillId && CHRONICLES_SKILLS[skillId]) {
     const sk = CHRONICLES_SKILLS[skillId];
     let dmg = 0;
     if (sk.physicalMult) {
-      const raw = Math.max(1, getEffectiveAtk(actor) - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+      const raw = computePhysicalBaseDamage(actor, target, landEff);
       const flyerBonus = target.flying && sk.bonusVsFlyerMult ? sk.bonusVsFlyerMult : 1;
       dmg = Math.max(1, Math.round(raw * sk.physicalMult * flyerBonus));
     } else if (sk.power > 0) {
@@ -880,17 +918,21 @@ export function computeChroniclesForecast(
     return {
       expectedDamage: dmg,
       likelyKo: dmg >= target.hp,
-      critPct: sk.physicalMult ? Math.round((0.14 + getEffectiveAgi(actor) * 0.005) * 100) : 0,
+      critPct: sk.physicalMult
+        ? Math.round((0.14 + getEffectiveAgi(actor) * 0.005 + underdogCrit) * 100)
+        : 0,
       doublePct: 0,
       counterPct: 0,
     };
   }
-  const raw = Math.max(1, getEffectiveAtk(actor) - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+  const baseRaw = computePhysicalBaseDamage(actor, target, landEff);
+  const innateAntiAir = actor.heroId === 'rowan' && target.flying ? 1.45 : 1;
+  const raw = Math.max(2, Math.round(baseRaw * innateAntiAir));
   const doublePct = getEffectiveAgi(actor) >= getEffectiveAgi(target) + 5 ? 45 : 0;
   return {
     expectedDamage: raw,
     likelyKo: raw >= target.hp,
-    critPct: Math.round((0.1 + getEffectiveAgi(actor) * 0.005) * 100),
+    critPct: Math.round((0.1 + getEffectiveAgi(actor) * 0.005 + underdogCrit) * 100),
     doublePct,
     counterPct: dist === 1 && target.minRange === 1 && raw < target.hp ? 25 : 0,
   };

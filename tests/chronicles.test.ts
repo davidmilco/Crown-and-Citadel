@@ -6,6 +6,7 @@ import {
   computeChroniclesForecast,
   computeChroniclesReachable,
   computeProportionalDamageXp,
+  computeVictoryXpBonus,
   createChroniclesBattleState,
   executeChroniclesAction,
   getAreaCoords,
@@ -103,6 +104,13 @@ describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
     const heavyHitXp = computeProportionalDamageXp(19, 20, 1, 1, false);
     const lastHitXp = computeProportionalDamageXp(1, 20, 1, 1, true);
     expect(heavyHitXp).toBeGreaterThan(lastHitXp * 2);
+
+    // Underdog Catch-Up: Lv 2 chipping a Lv 5 enemy for 2 dmg still earns >= 26 XP!
+    const underdogChipXp = computeProportionalDamageXp(2, 28, 2, 5, false);
+    expect(underdogChipXp).toBeGreaterThanOrEqual(26);
+    expect(computeVictoryXpBonus(3, 5, true)).toBe(85);
+    expect(computeVictoryXpBonus(4, 5, false)).toBe(50);
+    expect(computeVictoryXpBonus(5, 5, true)).toBe(25);
 
     const progress = createInitialChroniclesProgress();
     const { updated, levelUps } = awardHeroXp(progress.roster.mona, 120, 42);
