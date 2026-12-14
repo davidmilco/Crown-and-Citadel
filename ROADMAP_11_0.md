@@ -130,20 +130,16 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
 
 ---
 
-## 7. Follow-Up Art Polish Checklist *(Pending Image Generator Capacity)*
+## 7. Follow-Up Art Polish Checklist *(Audited — 4-Sheet Chibi Cohesion Plan)*
 
-> When `gemini-nano-banana-3` capacity is available again, generate these remaining optional polish sheets (all currently have working sun-gold/reused placeholders so `v11.5.0` is 100% playable):
+> **Visual Audit Summary:**
+> - **✅ KEEP AS-IS (100% Cohesive):** All 8 new JRPG portraits (`corvus`, `naya`, `drakon`, `solaris`, `valen`, `thalassor`, `coral_warlord`, `vine_matriarch`), all 6 new Abyssal/Eclipse enemies & bosses (`leviathan`, `assassin`, `colossus`, `thalassor`, `enemy_eclipse_sentinel`, `enemy_eclipse_thalassor`), and new heroes `corvus`, `naya`, `drakon`, and `valen`.
+> - **🔄 RE-ROLL (4 Packed `2×2` Sheets Only):** Every `_t1`/`_t2` promoted hero sprite + `solaris` drifted to tall 4.5–5-head *Fire Emblem* proportions (and `kaelen_t2` turned blonde, `lyra_t1` got a ponytail, `garrick_t1` hid his face). Re-roll strictly locked to **2.5-head-tall chibi 16-bit SNES pixel art** (chunky readable pixels, large expressive head, exact base hair color & hairstyle!).
+> - *Quota Note:* Resets ~4h15m from `2026-12-14T14:17Z`. Run **1 sheet at a time** on pure `#FF00FF` magenta background.
 
-- [x] **Sheet A (2×2 Sprites on `#FF00FF`):** ✅ Bespoke sprites for **Oracle Aurelia (`solaris.png`)**, **Bastion Valen (`valen.png`)**, **Eclipse Sentinel (`enemy_eclipse_sentinel.png`)**, and **Ascended Eclipse Thalassor (`enemy_eclipse_thalassor.png`)**.
-- [x] **Sheet B (2×2 Portraits):** ✅ Custom anime/16-bit dialogue portraits for **Captain Corvus (`public/portraits/corvus.jpg`)**, **Sister Naya (`naya.jpg`)**, **Sir Drakon (`drakon.jpg`)**, and **Oracle Aurelia (`solaris.jpg`)**.
-- [x] **Sheet C (2×2 Portraits):** ✅ Custom portraits for **Bastion Valen (`public/portraits/valen.jpg`)**, **Tide-Sovereign Thalassor (`thalassor.jpg`)**, **Coral Warlord (`coral_warlord.jpg`)**, and **Vine Matriarch (`vine_matriarch.jpg`)**.
-- [x] **Promoted Hero Visual Evolution (Packed `2×2` Sheets on `#FF00FF` — auto-wired via `_t1` / `_t2` / `_t3` lookup in `chroniclesSprites.ts`!):**
-  - [x] **Sheet D (Tier-1 Promoted Core 1):** ✅ `kaelen_t1.png` (Dawn Hero), `wren_t1.png` (Dawn Paladin), `tilly_t1.png` (Thunder Paladin), `mona_t1.png` (Arch Wizard).
-  - [x] **Sheet E (Tier-1 Promoted Core 2):** ✅ `percy_t1.png` (Sky Lord), `sera_t1.png` (High Vicar), `rowan_t1.png` (Grand Sniper), `bram_t1.png` (War Gladiator).
-  - [x] **Sheet F (Tier-1 Promoted Core 3 + Ascended Kaelen):** ✅ `aldric_t1.png`, `lyra_t1.png`, `garrick_t1.png`, and `kaelen_t2.png` (Dawnblade Sovereign).
-  - [ ] **Sheet G (Optional Flagship Ascension & Paragon Glow-Ups):** `kaelen_t3.png` (Solar Paragon), `wren_t2.png`, `tilly_t2.png`, `mona_t2.png`.
-- [ ] **Style-Consistency Re-Roll Pass for Promoted Sprites (`_t1` / `_t2`):**
-  - **Style Lock Rule:** Always enforce **2.5-head-tall chibi 16-bit SNES pixel art** (chunky readable pixels, large expressive head, matching each hero's exact base hairstyle & silhouette) instead of taller 4-head *Fire Emblem* proportions so base and promoted heroes look 100% cohesive standing side-by-side on the 54px grid!
-  - Re-roll any `_t1` / `_t2` sheets (from `Sheets D, E, F`) that drifted taller or changed hairstyle (e.g. `kaelen_t1`, `kaelen_t2`, `lyra_t1` keeping loose flowing silver hair, plus any other promoted hero noted during playtesting).
-  - *Quota Note:* Image quota resets ~4h15m from `2026-12-14T14:17Z`. Run **1 packed `2×2` sheet at a time** to avoid `503` spikes.
+- [ ] **Re-Roll Sheet 1 (Chibi Tier-1 Core 1):** `kaelen_t1` (brown spiky hair, royal blue & gold plate), `wren_t1` (blonde hair, white & gold paladin), `tilly_t1` (auburn ponytail, armored horse), `mona_t1` (red hair, starry blue-gold wizard hat).
+- [ ] **Re-Roll Sheet 2 (Chibi Tier-1 Core 2):** `percy_t1` (ginger hair, crowned golden gryphon), `sera_t1` (brown braid, white & gold vicar vestments), `rowan_t1` (black spiky hair, emerald & gold cloak), `bram_t1` (bearded, crimson & gold warplate & golden twin-axe).
+- [ ] **Re-Roll Sheet 3 (Chibi Tier-1 Core 3 + Chibi Solaris):** `aldric_t1` (white beard, royal blue & gold archmage robes), `lyra_t1` (**loose flowing silver hair** + ice hairpin, frost-gold armor), `garrick_t1` (**open horned helm showing bearded face**, crimson-gold fortress armor), `solaris` (Oracle Aurelia in **2.5-head chibi** golden-ivory oracle robes & solar halo).
+- [ ] **Re-Roll Sheet 4 (Chibi Ascended/Paragon Kaelen + Vespera Polish):** `kaelen_t2` (**brown spiky hair!**, Dawnblade Sovereign), `kaelen_t3` (**brown spiky hair!**, Solar Paragon with golden halo & light-wings), `wren_t2` (chibi Aegis Grandmaster), `vespera` (2.5-head chibi proportion polish to match Wren/Mona).
+
 
