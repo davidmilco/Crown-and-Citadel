@@ -24,7 +24,17 @@ export type ChroniclesTerrain =
 
 export type ChroniclesBiome = 'heartland' | 'coast' | 'canyon' | 'alpine' | 'obsidian' | 'interior';
 
-export type ChroniclesObjective = 'rout' | 'boss';
+export type ChroniclesObjective = 'rout' | 'boss' | 'survive' | 'seize';
+
+export interface ChroniclesChest {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  rewardXp: number;
+  healPartyPct?: number;
+  opened?: boolean;
+}
 
 export type GrowthGrade = 'S' | 'A' | 'B' | 'C';
 
@@ -218,6 +228,9 @@ export interface ChroniclesBattleDef {
   recommendedLevel: number;
   softCapLevel: number;
   objective: ChroniclesObjective;
+  surviveRounds?: number;
+  seizeCoord?: ChroniclesCoord;
+  chests?: ChroniclesChest[];
   title: string;
   subtitle: string;
   backdropUrl: string;
@@ -257,6 +270,9 @@ export interface ChroniclesBattleState {
   recommendedLevel: number;
   softCapLevel: number;
   objective: ChroniclesObjective;
+  surviveRounds?: number;
+  seizeCoord?: ChroniclesCoord;
+  chests: ChroniclesChest[];
   title: string;
   backdropUrl: string;
   width: number;

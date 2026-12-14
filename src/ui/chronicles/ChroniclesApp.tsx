@@ -24,6 +24,7 @@ import {
 import { useChroniclesStore } from '@/store/chroniclesStore';
 import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
+import { ChroniclesTownCanvas } from '@/ui/chronicles/ChroniclesTownCanvas';
 import { SettingsModal } from '@/ui/SettingsModal';
 
 interface ChroniclesAppProps {
@@ -125,7 +126,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               })}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              className={`btn ${campTab === 'town' ? 'gold' : 'ghost'}`}
+              onClick={() => setCampTab('town')}
+            >
+              🏘 {t('chronicles.townTab')}
+            </button>
             <button
               className={`btn ${campTab === 'war_tent' ? 'gold' : 'ghost'}`}
               onClick={() => setCampTab('war_tent')}
@@ -169,6 +176,60 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             overflowY: 'auto',
           }}
         >
+          {campTab === 'town' && (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
+              <ChroniclesTownCanvas
+                act={
+                  (CHRONICLES_BATTLES.find((b) => b.number === highestUnlockedBattle)?.act ?? 1) as
+                    | 1
+                    | 2
+                    | 3
+                    | 4
+                    | 5
+                }
+                recruitedHeroes={recruitedHeroes}
+                promotableCount={promotableHeroes.length}
+                onOpenWarTent={() => setCampTab('war_tent')}
+                onOpenSanctuary={() => setCampTab('sanctuary')}
+                onOpenCampfire={() => setCampTab('campfire')}
+                onTalkToHero={(hid) => {
+                  const book = CHRONICLES_HERO_BOOKS[hid];
+                  const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
+                  const m = progress.roster[hid];
+                  // Prefer an unlocked campfire banter featuring this hero, else show greeting + live stats
+                  const matchingScene = CHRONICLES_CAMPFIRE_SCENES.filter(
+                    (s) =>
+                      progress.clearedBattleIds.length >= s.unlockAfterBattle &&
+                      s.lines.some((l) => l.portraitUrl === book.portraitUrl)
+                  ).pop();
+                  if (matchingScene) {
+                    setCampfireQueue([...getLocalizedChroniclesCampfire(matchingScene, locale).lines]);
+                  } else {
+                    setCampfireQueue([
+                      {
+                        speaker: book.name,
+                        portraitUrl: book.portraitUrl,
+                        text: `Lv.${m.level} ${m.promoted ? heroMeta.promotedClass : heroMeta.baseClass} — ${heroMeta.roleSummary} (HP ${m.maxHp}, MP ${m.maxMp}, ATK ${m.atk}, DEF ${m.def}, AGI ${m.agi})`,
+                      },
+                    ]);
+                  }
+                }}
+              />
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button className="btn gold" onClick={() => setCampTab('war_tent')}>
+                  ⚔ {t('chronicles.warTentTab')}
+                </button>
+                <button className="btn ghost" onClick={() => setCampTab('sanctuary')}>
+                  ⛪ {t('chronicles.sanctuaryTab')}
+                  {promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
+                </button>
+                <button className="btn ghost" onClick={() => setCampTab('campfire')}>
+                  🔥 {t('chronicles.campfireTab')}
+                </button>
+              </div>
+            </section>
+          )}
+
           {campTab === 'war_tent' && (
             <>
               {/* 5-Act / 25-Battle Chronicle Selector */}
@@ -314,7 +375,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                                   >
                                     {b.objective === 'boss'
                                       ? `👑 ${t('chronicles.objBoss')}`
-                                      : `⚔ ${t('chronicles.objRout')}`}
+                                      : b.objective === 'survive'
+                                        ? `🛡 ${t('chronicles.objSurvive', { n: b.surviveRounds ?? 5 })}`
+                                        : b.objective === 'seize'
+                                          ? `⚑ ${t('chronicles.objSeize')}`
+                                          : `⚔ ${t('chronicles.objRout')}`}
                                   </span>
                                   <span
                                     style={{
@@ -728,7 +793,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
       }}
     >
       {/* Top Bar + Live AGI Initiative Strip */}
-      <header className="top-bar" style={{ gap: 12, padding: '8px 16px' }}>
+      <header className="top-bar chronicles-top-bar" style={{ gap: 12, padding: '8px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost" onClick={returnToCamp}>
             ← {t('chronicles.campBtn')}
@@ -795,18 +860,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         </div>
       </header>
 
-      {/* Main Battle Stage + Right Action Sidebar */}
-      <main
-        style={{
-          flex: 1,
-          display: 'grid',
-          gridTemplateColumns: '1fr 310px',
-          gap: 14,
-          padding: 14,
-          minHeight: 0,
-        }}
-      >
+      {/* Main Battle Stage + Right Action Sidebar (stacks cleanly on mobile!) */}
+      <main className="chronicles-battle-main">
         <section
+          className="chronicles-battle-stage"
           style={{
             display: 'flex',
             alignItems: 'center',

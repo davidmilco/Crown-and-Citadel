@@ -603,6 +603,7 @@ export const EN_UI = {
   'chronicles.title': 'Shining Chronicles',
   'chronicles.subtitle': 'The Dawnblade Company • {cleared}/{total} Battles Cleared',
   'chronicles.warTentTab': 'War Tent & Books',
+  'chronicles.townTab': 'Town Square',
   'chronicles.sanctuaryTab': 'Sanctuary',
   'chronicles.campfireTab': 'Campfire',
   'chronicles.selectBattle': 'Select Chronicle Battle ({count} Battles)',
@@ -644,6 +645,8 @@ export const EN_UI = {
   'chronicles.recLevel': 'Rec. Lv.{rec} • XP Cap Lv.{cap}',
   'chronicles.objRout': 'Defeat All',
   'chronicles.objBoss': 'Defeat Boss',
+  'chronicles.objSurvive': 'Survive {n} Rounds',
+  'chronicles.objSeize': 'Seize Goal (Kaelen)',
   'chronicles.stagedHint': 'Position staged — pick an action or click another blue tile.',
   'chronicles.readyHint':
     'Click a blue tile to reposition, click an enemy in range, or act right here:',

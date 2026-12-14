@@ -329,7 +329,7 @@ export function TitleScreen({
             </button>
           )}
         </div>
-        <span className="title-version-stamp">v10.0.0</span>
+        <span className="title-version-stamp">v10.5.0</span>
       </div>
 
       {settingsOpen && (

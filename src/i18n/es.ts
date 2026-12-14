@@ -605,6 +605,7 @@ export const ES_UI: Record<UiKey, string> = {
   'chronicles.title': 'Crónicas Brillantes',
   'chronicles.subtitle': 'La Compañía del Alba • {cleared}/{total} Batallas Completadas',
   'chronicles.warTentTab': 'Tienda y Libros',
+  'chronicles.townTab': 'Plaza del Pueblo',
   'chronicles.sanctuaryTab': 'Santuario',
   'chronicles.campfireTab': 'Fogata',
   'chronicles.selectBattle': 'Elegir Batalla de Crónica ({count} Batallas)',
@@ -646,6 +647,8 @@ export const ES_UI: Record<UiKey, string> = {
   'chronicles.recLevel': 'Nv. Rec. {rec} • Límite EXP Nv.{cap}',
   'chronicles.objRout': 'Derrotar a Todos',
   'chronicles.objBoss': 'Derrotar al Jefe',
+  'chronicles.objSurvive': 'Sobrevivir {n} Rondas',
+  'chronicles.objSeize': 'Tomar Meta (Kaelen)',
   'chronicles.stagedHint': 'Posición lista — elige una acción o toca otra casilla azul.',
   'chronicles.readyHint':
     'Toca una casilla azul para moverte, un enemigo en alcance o actúa aquí mismo:',

@@ -6480,3 +6480,31 @@ body {
   outline: 3px solid #fde047 !important;
   outline-offset: 2px !important;
 }
+
+/* Shining Chronicles Responsive Battle & Camp Layout (v10.5) */
+.chronicles-battle-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 14px;
+  padding: 14px;
+  min-height: 0;
+}
+
+@media (max-width: 860px) {
+  .chronicles-battle-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(250px, 50dvh) auto;
+    gap: 10px;
+    padding: 8px;
+    overflow-y: auto;
+  }
+  .chronicles-battle-stage {
+    padding: 6px !important;
+  }
+  .chronicles-top-bar {
+    flex-wrap: wrap;
+    padding: 6px 10px !important;
+    gap: 6px !important;
+  }
+}

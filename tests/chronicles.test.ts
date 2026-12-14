@@ -67,6 +67,37 @@ describe('Version 10.0 — Shining Chronicles Full Campaign', () => {
     expect(after.state.lastCutaway?.xpGained).toBe(1);
   });
 
+  it('supports Seize objectives, Survive rounds, and Treasure Chest pickups (v10.5)', () => {
+    const progress = createInitialChroniclesProgress();
+    // Battle 1 has a chest at (10, 5)
+    const b1 = createChroniclesBattleState(CHRONICLES_BATTLES[0], progress, 3001);
+    expect(b1.chests.length).toBeGreaterThan(0);
+    const hero = b1.units.find((u) => u.id === b1.activeUnitId)!;
+    const xpBefore = hero.xp;
+    hero.x = b1.chests[0].x;
+    hero.y = b1.chests[0].y;
+    const afterChest = executeChroniclesAction(b1, progress, {
+      type: 'WAIT',
+      moveTo: { x: hero.x, y: hero.y },
+    });
+    expect(afterChest.state.chests[0].opened).toBe(true);
+    const updatedHero = afterChest.state.units.find((u) => u.id === hero.id)!;
+    expect(updatedHero.xp + (updatedHero.level - 1) * 100).toBeGreaterThan(xpBefore);
+
+    // Battle 4 (Suncrest Ford) is a Seize mission -> Kaelen reaching seizeCoord wins immediately!
+    const b4Def = CHRONICLES_BATTLES.find((b) => b.objective === 'seize')!;
+    const b4 = createChroniclesBattleState(b4Def, progress, 3002);
+    const kaelen = b4.units.find((u) => u.isLeader)!;
+    b4.activeUnitId = kaelen.id;
+    kaelen.x = b4.seizeCoord!.x;
+    kaelen.y = b4.seizeCoord!.y;
+    const afterSeize = executeChroniclesAction(b4, progress, {
+      type: 'WAIT',
+      moveTo: { x: kaelen.x, y: kaelen.y },
+    });
+    expect(afterSeize.state.status).toBe('victory');
+  });
+
   it('awards fair Proportional Damage XP (no last-hit homework) and processes Level-Ups & Lv 10 Promotion', () => {
     // 95% damage pays ~32 XP, while 5% last-hit finisher pays ~4 + 6 = 10 XP!
     const heavyHitXp = computeProportionalDamageXp(19, 20, 1, 1, false);

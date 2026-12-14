@@ -605,6 +605,7 @@ export const PT_UI: Record<UiKey, string> = {
   'chronicles.title': 'Crônicas Brilhantes',
   'chronicles.subtitle': 'A Companhia da Aurora • {cleared}/{total} Batalhas Concluídas',
   'chronicles.warTentTab': 'Tenda e Livros',
+  'chronicles.townTab': 'Praça da Vila',
   'chronicles.sanctuaryTab': 'Santuário',
   'chronicles.campfireTab': 'Fogueira',
   'chronicles.selectBattle': 'Escolher Batalha da Crônica ({count} Batalhas)',
@@ -646,6 +647,8 @@ export const PT_UI: Record<UiKey, string> = {
   'chronicles.recLevel': 'Nv. Rec. {rec} • Limite XP Nv.{cap}',
   'chronicles.objRout': 'Derrotar Todos',
   'chronicles.objBoss': 'Derrotar o Chefe',
+  'chronicles.objSurvive': 'Sobreviver {n} Rodadas',
+  'chronicles.objSeize': 'Tomar Meta (Kaelen)',
   'chronicles.stagedHint': 'Posição marcada — escolha uma ação ou clique em outro quadrado azul.',
   'chronicles.readyHint':
     'Clique em um quadrado azul para mover, em um inimigo no alcance ou aja daqui mesmo:',

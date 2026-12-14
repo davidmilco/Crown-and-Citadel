@@ -74,7 +74,7 @@ export interface ChroniclesMoveAnim {
 export interface ChroniclesStore {
   profileId: string;
   view: 'camp' | 'battle';
-  campTab: 'war_tent' | 'sanctuary' | 'campfire';
+  campTab: 'town' | 'war_tent' | 'sanctuary' | 'campfire';
   progress: ChroniclesProgress;
   battle: ChroniclesBattleState | null;
   activeBattleDef: ChroniclesBattleDef | null;
@@ -87,7 +87,7 @@ export interface ChroniclesStore {
   enemyBusy: boolean;
 
   loadForProfile: (profileId: string) => void;
-  setCampTab: (tab: 'war_tent' | 'sanctuary' | 'campfire') => void;
+  setCampTab: (tab: 'town' | 'war_tent' | 'sanctuary' | 'campfire') => void;
   startBattle: (battleId: string) => void;
   dismissDialogue: () => void;
   clickTile: (coord: ChroniclesCoord) => void;
@@ -236,7 +236,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
   return {
     profileId: 'wren',
     view: 'camp',
-    campTab: 'war_tent',
+    campTab: 'town',
     progress: createInitialChroniclesProgress(),
     battle: null,
     activeBattleDef: null,

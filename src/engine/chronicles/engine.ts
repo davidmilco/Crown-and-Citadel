@@ -186,6 +186,9 @@ export function createChroniclesBattleState(
     recommendedLevel: def.recommendedLevel,
     softCapLevel: def.softCapLevel,
     objective: def.objective,
+    surviveRounds: def.surviveRounds,
+    seizeCoord: def.seizeCoord ? { ...def.seizeCoord } : undefined,
+    chests: (def.chests ?? []).map((c) => ({ ...c, opened: false })),
     title: def.title,
     backdropUrl: def.backdropUrl,
     width,
@@ -374,18 +377,29 @@ function advanceTurn(state: ChroniclesBattleState): ChroniclesBattleState['statu
   const enemiesAlive = state.units.some((u) => u.faction === 'enemy' && u.hp > 0);
   const hasBoss = state.units.some((u) => u.faction === 'enemy' && u.isBoss);
   const bossAlive = state.units.some((u) => u.faction === 'enemy' && u.isBoss && u.hp > 0);
-  if (!enemiesAlive || (state.objective === 'boss' && hasBoss && !bossAlive)) {
+  const leader = state.units.find((u) => u.faction === 'party' && u.isLeader && u.hp > 0);
+  const seizedGoal = Boolean(
+    state.objective === 'seize' &&
+      state.seizeCoord &&
+      leader &&
+      leader.x === state.seizeCoord.x &&
+      leader.y === state.seizeCoord.y
+  );
+
+  if (!enemiesAlive || (state.objective === 'boss' && hasBoss && !bossAlive) || seizedGoal) {
     state.status = 'victory';
     state.activeUnitId = null;
     state.turnQueue = [];
     state.log.push(
-      state.objective === 'boss' && hasBoss && !bossAlive
-        ? 'Enemy Commander defeated! Victory — the Dawnblade Company prevails!'
-        : 'Victory! The Dawnblade Company prevails!'
+      seizedGoal
+        ? 'Goal seized! Victory — the Dawnblade Company breaks through!'
+        : state.objective === 'boss' && hasBoss && !bossAlive
+          ? 'Enemy Commander defeated! Victory — the Dawnblade Company prevails!'
+          : 'Victory! The Dawnblade Company prevails!'
     );
     return 'victory';
   }
-  const leaderAlive = state.units.some((u) => u.faction === 'party' && u.isLeader && u.hp > 0);
+  const leaderAlive = Boolean(leader);
   const partyAlive = state.units.some((u) => u.faction === 'party' && u.hp > 0);
   if (!leaderAlive || !partyAlive) {
     state.status = 'retreat';
@@ -399,6 +413,19 @@ function advanceTurn(state: ChroniclesBattleState): ChroniclesBattleState['statu
   if (nextQueue.length === 0) {
     // New Round! Reset acted flags and tick down status durations
     state.round += 1;
+    if (
+      state.objective === 'survive' &&
+      state.surviveRounds &&
+      state.round > state.surviveRounds
+    ) {
+      state.status = 'victory';
+      state.activeUnitId = null;
+      state.turnQueue = [];
+      state.log.push(
+        `Held the line for ${state.surviveRounds} rounds! Victory — the enemy assault collapses!`
+      );
+      return 'victory';
+    }
     for (const u of state.units) {
       if (u.hp <= 0) continue;
       u.actedThisRound = false;
@@ -420,6 +447,40 @@ function advanceTurn(state: ChroniclesBattleState): ChroniclesBattleState['statu
   state.turnQueue = nextQueue;
   state.activeUnitId = nextQueue[0] ?? null;
   return 'active';
+}
+
+function applyChestPickup(
+  state: ChroniclesBattleState,
+  progress: ChroniclesProgress,
+  actor: ChroniclesUnit
+): void {
+  if (actor.faction !== 'party' || actor.hp <= 0) return;
+  const chest = state.chests.find((c) => !c.opened && c.x === actor.x && c.y === actor.y);
+  if (!chest) return;
+  chest.opened = true;
+  if (chest.healPartyPct) {
+    for (const u of state.units) {
+      if (u.faction === 'party' && u.hp > 0) {
+        u.hp = Math.min(u.maxHp, u.hp + Math.max(1, Math.round((u.maxHp * chest.healPartyPct) / 100)));
+        u.mp = Math.min(u.maxMp, u.mp + 3);
+      }
+    }
+    state.log.push(`🎁 ${actor.name} opened ${chest.label} — Party restored +${chest.healPartyPct}% HP & +3 MP!`);
+  }
+  if (chest.rewardXp > 0 && actor.heroId) {
+    const res = awardHeroXp(progress.roster[actor.heroId], chest.rewardXp, state.rngState + 77);
+    progress.roster[actor.heroId] = res.updated;
+    actor.level = res.updated.level;
+    actor.xp = res.updated.xp;
+    actor.maxHp = res.updated.maxHp;
+    actor.maxMp = res.updated.maxMp;
+    actor.atk = res.updated.atk;
+    actor.def = res.updated.def;
+    actor.agi = res.updated.agi;
+    actor.mov = res.updated.mov;
+    actor.skills = getUnlockedSkillsForHero(actor.heroId, res.updated.level, res.updated.promoted);
+    state.log.push(`🎁 ${actor.name} opened ${chest.label} (+${chest.rewardXp} XP)!`);
+  }
 }
 
 function applyShrineEndOfTurnHeal(state: ChroniclesBattleState, unit: ChroniclesUnit): void {
@@ -465,8 +526,24 @@ export function executeChroniclesAction(
   if (action.type === 'WAIT') {
     actor.actedThisRound = true;
     state.lastCutaway = null;
+    applyChestPickup(state, progress, actor);
     applyShrineEndOfTurnHeal(state, actor);
-    advanceTurn(state);
+    const waitStatus = advanceTurn(state);
+    if (waitStatus === 'victory') {
+      const alreadyCleared = progress.clearedBattleIds.includes(state.battleId);
+      progress.battlesPlayed += 1;
+      if (!alreadyCleared) progress.clearedBattleIds.push(state.battleId);
+      const deployedIds = new Set(
+        state.units.filter((u) => u.faction === 'party' && u.heroId).map((u) => u.heroId!)
+      );
+      for (const hid of CHRONICLES_HERO_ORDER) {
+        const member = progress.roster[hid];
+        if (alreadyCleared && member.level >= state.softCapLevel) continue;
+        const bonus = deployedIds.has(hid) ? 25 : 15;
+        const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
+        progress.roster[hid] = res.updated;
+      }
+    }
     return { state, progress };
   }
 
@@ -707,6 +784,7 @@ export function executeChroniclesAction(
   }
 
   actor.actedThisRound = true;
+  applyChestPickup(state, progress, actor);
   applyShrineEndOfTurnHeal(state, actor);
 
   if (hits.length > 0) {

@@ -18,27 +18,47 @@ import { getChroniclesSpriteKey } from '@/ui/chronicles/chroniclesSprites';
 
 const CELL = 54;
 
+const BIOME_CUSTOM_TILES: Record<ChroniclesBiome, Set<ChroniclesTerrain>> = {
+  heartland: new Set(),
+  coast: new Set(),
+  canyon: new Set(['plains', 'road', 'hill', 'wall']),
+  alpine: new Set(['plains', 'road', 'woods', 'water']),
+  obsidian: new Set(['plains', 'road', 'water', 'wall']),
+  interior: new Set(['plains', 'road', 'ruins', 'wall']),
+};
+
 const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
   heartland: null,
   coast: 'rgba(14, 116, 144, 0.14)',
-  canyon: 'rgba(194, 65, 12, 0.24)',
-  alpine: 'rgba(186, 230, 253, 0.28)',
-  obsidian: 'rgba(69, 10, 10, 0.34)',
-  interior: 'rgba(30, 27, 75, 0.24)',
+  canyon: 'rgba(194, 65, 12, 0.12)',
+  alpine: 'rgba(186, 230, 253, 0.14)',
+  obsidian: 'rgba(69, 10, 10, 0.18)',
+  interior: null,
 };
 
 const spriteCache = new Map<string, HTMLImageElement | 'failed'>();
-const terrainTileCache = new Map<ChroniclesTerrain, HTMLImageElement | 'failed'>();
+const terrainTileCache = new Map<string, HTMLImageElement | 'failed'>();
 
-function getChroniclesTerrainImage(terrain: ChroniclesTerrain): HTMLImageElement | null {
-  const cached = terrainTileCache.get(terrain);
+function loadTileUrl(url: string): HTMLImageElement | null {
+  const cached = terrainTileCache.get(url);
   if (cached === 'failed') return null;
   if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
   const img = new Image();
-  img.src = `./chronicles/tiles/${terrain}.png`;
-  img.onerror = () => terrainTileCache.set(terrain, 'failed');
-  terrainTileCache.set(terrain, img);
+  img.src = url;
+  img.onerror = () => terrainTileCache.set(url, 'failed');
+  terrainTileCache.set(url, img);
   return null;
+}
+
+function getChroniclesTerrainImage(
+  biome: ChroniclesBiome,
+  terrain: ChroniclesTerrain
+): { img: HTMLImageElement | null; isCustomBiomeTile: boolean } {
+  if (BIOME_CUSTOM_TILES[biome]?.has(terrain)) {
+    const custom = loadTileUrl(`./chronicles/tiles/${biome}/${terrain}.png`);
+    if (custom) return { img: custom, isCustomBiomeTile: true };
+  }
+  return { img: loadTileUrl(`./chronicles/tiles/${terrain}.png`), isCustomBiomeTile: false };
 }
 
 function getChroniclesSpriteImage(u: ChroniclesUnit): HTMLImageElement | null {
@@ -272,7 +292,10 @@ export function ChroniclesMapCanvas({
           const px = x * CELL;
           const py = y * CELL;
           const checker = (x + y) % 2 === 0;
-          const tileImg = getChroniclesTerrainImage(tile.terrain);
+          const { img: tileImg, isCustomBiomeTile } = getChroniclesTerrainImage(
+            battle.biome,
+            tile.terrain
+          );
 
           if (tileImg) {
             // Auto-orient bridges vertically if water is on the left/right sides
@@ -293,8 +316,8 @@ export function ChroniclesMapCanvas({
               ctx.drawImage(tileImg, px, py, CELL, CELL);
             }
 
-            // Atmospheric biome color grading so each Act's region feels distinct
-            const biomeTint = BIOME_OVERLAY_TINT[battle.biome];
+            // Atmospheric biome color grading only on fallback tiles that don't have dedicated biome art
+            const biomeTint = !isCustomBiomeTile ? BIOME_OVERLAY_TINT[battle.biome] : null;
             if (biomeTint && tile.terrain !== 'shrine') {
               ctx.fillStyle = biomeTint;
               ctx.fillRect(px, py, CELL, CELL);
@@ -357,6 +380,41 @@ export function ChroniclesMapCanvas({
           ctx.lineWidth = 1;
           ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
         }
+      }
+
+      // 1b. Draw Map Treasure Chests & Seize Goal Banner
+      const chestTileImg = loadTileUrl('./chronicles/tiles/town/chest.png');
+      const bannerTileImg = loadTileUrl('./chronicles/tiles/town/banner.png');
+      for (const ch of battle.chests) {
+        if (ch.opened) continue;
+        const cx = ch.x * CELL;
+        const cy = ch.y * CELL;
+        if (chestTileImg) {
+          ctx.drawImage(chestTileImg, cx + 4, cy + 4, CELL - 8, CELL - 8);
+        } else {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(cx + 12, cy + 16, CELL - 24, CELL - 26);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(cx + 12, cy + 16, CELL - 24, CELL - 26);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(cx + CELL / 2 - 3, cy + 25, 6, 6);
+        }
+      }
+      if (battle.objective === 'seize' && battle.seizeCoord) {
+        const sx = battle.seizeCoord.x * CELL;
+        const sy = battle.seizeCoord.y * CELL;
+        const pulse = 0.55 + Math.sin(now / 220) * 0.35;
+        if (bannerTileImg) {
+          ctx.drawImage(bannerTileImg, sx + 2, sy + 2, CELL - 4, CELL - 4);
+        }
+        ctx.strokeStyle = `rgba(250, 204, 21, ${pulse})`;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx + 3, sy + 3, CELL - 6, CELL - 6);
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('⚑ GOAL', sx + CELL / 2, sy + 14);
       }
 
       const activeUnit = battle.units.find((u) => u.id === battle.activeUnitId && u.hp > 0);

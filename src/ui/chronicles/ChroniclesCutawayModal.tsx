@@ -317,8 +317,8 @@ export function ChroniclesCutawayModal({
         <div
           style={{
             position: 'relative',
-            width: 154,
-            height: 154,
+            width: 'clamp(96px, 22vw, 154px)',
+            height: 'clamp(96px, 22vw, 154px)',
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
@@ -328,8 +328,8 @@ export function ChroniclesCutawayModal({
             style={{
               position: 'absolute',
               bottom: 6,
-              width: 96,
-              height: 20,
+              width: '62%',
+              height: 16,
               borderRadius: '50%',
               background: 'rgba(0, 0, 0, 0.52)',
               filter: 'blur(3px)',
@@ -339,8 +339,8 @@ export function ChroniclesCutawayModal({
             src={spriteUrl}
             alt={name}
             style={{
-              width: 152,
-              height: 152,
+              width: '100%',
+              height: '100%',
               objectFit: 'contain',
               imageRendering: 'pixelated',
               transform: faceLeft ? 'scaleX(-1)' : 'none',
@@ -401,7 +401,7 @@ export function ChroniclesCutawayModal({
   return (
     <div
       className="modal-backdrop"
-      style={{ zIndex: 90, background: 'rgba(2, 6, 23, 0.82)' }}
+      style={{ zIndex: 90, background: 'rgba(2, 6, 23, 0.82)', padding: '10px 8px' }}
       onClick={onDismiss}
     >
       <div
@@ -410,7 +410,10 @@ export function ChroniclesCutawayModal({
           onDismiss();
         }}
         style={{
-          width: 'min(820px, 94vw)',
+          width: 'min(820px, 96vw)',
+          maxHeight: '92dvh',
+          display: 'flex',
+          flexDirection: 'column',
           borderRadius: 16,
           overflow: 'hidden',
           border: `2px solid ${elem.badge}`,
@@ -419,18 +422,19 @@ export function ChroniclesCutawayModal({
           cursor: 'pointer',
         }}
       >
-        {/* Painted HD-2D Cutaway Stage */}
+        {/* Painted HD-2D Cutaway Stage (fluid height so Continue is NEVER pushed off-screen on mobile!) */}
         <div
           style={{
             position: 'relative',
-            height: 310,
+            height: 'clamp(195px, 40dvh, 310px)',
+            flexShrink: 0,
             backgroundImage: `linear-gradient(to bottom, rgba(15,23,42,0.22), rgba(15,23,42,0.75)), url('${cutaway.backdropUrl}')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: isSelfTarget ? 'center' : 'space-between',
-            padding: '24px 40px',
+            padding: '16px clamp(12px, 4vw, 40px)',
             overflow: 'hidden',
           }}
         >
@@ -892,17 +896,19 @@ export function ChroniclesCutawayModal({
           )}
         </div>
 
-        {/* Footer XP & Level-Up Strip */}
+        {/* Footer XP & Level-Up Strip (always visible & scrollable if many level-ups on mobile) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: 10,
-            padding: '12px 20px',
+            gap: 8,
+            padding: '10px 16px',
             background: '#0b1220',
             borderTop: '1px solid rgba(255,255,255,0.12)',
+            overflowY: 'auto',
+            flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

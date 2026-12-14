@@ -1,7 +1,7 @@
 // Crown & Citadel — Offline PWA Service Worker (Phase 8.2)
 // Compatible with GitHub Pages subpath hosting (base: './').
 
-const CACHE_VERSION = 'v10.0.0';
+const CACHE_VERSION = 'v10.5.0';
 const SHELL_CACHE = `crown-citadel-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `crown-citadel-runtime-${CACHE_VERSION}`;
 const AUDIO_CACHE = `crown-citadel-audio-${CACHE_VERSION}`;
