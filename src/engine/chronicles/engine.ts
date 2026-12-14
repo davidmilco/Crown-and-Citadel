@@ -355,15 +355,43 @@ export function findChroniclesPath(
 }
 
 /**
- * Returns all tiles affected by a spell/skill AoE shape centered on `center`.
+ * Returns all tiles affected by a spell/skill AoE shape centered on `center` (with optional `origin` for directional `line3`).
  */
 export function getAreaCoords(
   state: ChroniclesBattleState,
   center: ChroniclesCoord,
-  area: SkillAreaShape
+  area: SkillAreaShape,
+  origin?: ChroniclesCoord
 ): ChroniclesCoord[] {
-  const radius = area === 'single' ? 0 : area === 'cross' ? 1 : 2;
   const coords: ChroniclesCoord[] = [];
+  if (area === 'line3') {
+    const dx = origin ? Math.sign(center.x - origin.x) : 1;
+    const dy = origin ? Math.sign(center.y - origin.y) : 0;
+    const stepX = dx === 0 && dy === 0 ? 1 : dx;
+    const stepY = dx === 0 && dy === 0 ? 0 : dy;
+    for (let i = 0; i < 3; i++) {
+      const x = center.x + stepX * i;
+      const y = center.y + stepY * i;
+      if (x >= 0 && y >= 0 && x < state.width && y < state.height) {
+        coords.push({ x, y });
+      }
+    }
+    return coords;
+  }
+  if (area === 'ring8') {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const x = center.x + dx;
+        const y = center.y + dy;
+        if (x >= 0 && y >= 0 && x < state.width && y < state.height) {
+          coords.push({ x, y });
+        }
+      }
+    }
+    return coords;
+  }
+  const radius = area === 'single' ? 0 : area === 'cross' ? 1 : 2;
   for (let y = center.y - radius; y <= center.y + radius; y++) {
     for (let x = center.x - radius; x <= center.x + radius; x++) {
       if (x < 0 || y < 0 || x >= state.width || y >= state.height) continue;
@@ -774,7 +802,7 @@ export function executeChroniclesAction(
         return { state, progress };
       }
 
-      const areaCoords = getAreaCoords(state, action.targetCoord, skill.area);
+      const areaCoords = getAreaCoords(state, action.targetCoord, skill.area, actor);
       const affected = state.units.filter((u) => {
         if (u.hp <= 0) return false;
         if (!areaCoords.some((c) => c.x === u.x && c.y === u.y)) return false;
@@ -802,9 +830,9 @@ export function executeChroniclesAction(
             isCrit = roll() < 0.14 + getEffectiveAgi(actor) * 0.005 + underdogCrit;
             dmg = Math.max(1, Math.round(raw * skill.physicalMult * flyerBonus * (isCrit ? 1.5 : 1)));
           } else if (skill.power > 0) {
-            // Magic ignores physical DEF! Scales gently with caster level
+            // Magic/Holy ignores physical DEF & terrain cover! Scales cleanly across Books I–III
             const variance = 0.92 + roll() * 0.16;
-            dmg = Math.max(1, Math.round((skill.power + Math.floor(actor.level / 2)) * variance));
+            dmg = Math.max(1, Math.round(computeMagicSkillDamage(actor, skill.power) * variance));
           }
           if (dmg > 0) {
             target.hp = Math.max(0, target.hp - dmg);
@@ -957,6 +985,18 @@ export function executeChroniclesAction(
   return { state, progress };
 }
 
+/**
+ * Computes armor-ignoring magic / holy skill damage:
+ * - Lv 1–12 (Book I): `basePower + Math.floor(level / 2)`
+ * - Lv 13+ (Books II & III): adds `+0.95/lv` for heroes (`+0.45/lv` for enemies) so mages & hybrid skills scale smoothly alongside Lv 22–55 HP pools!
+ */
+export function computeMagicSkillDamage(actor: ChroniclesUnit, basePower: number): number {
+  const baseScale = Math.floor(actor.level / 2);
+  const lateLevels = Math.max(0, actor.level - 12);
+  const lateBonus = Math.round(lateLevels * (actor.faction === 'party' ? 0.95 : 0.45));
+  return basePower + baseScale + lateBonus;
+}
+
 export interface ChroniclesForecast {
   expectedDamage: number;
   likelyKo: boolean;
@@ -986,7 +1026,7 @@ export function computeChroniclesForecast(
       const flyerBonus = target.flying && sk.bonusVsFlyerMult ? sk.bonusVsFlyerMult : 1;
       dmg = Math.max(1, Math.round(raw * sk.physicalMult * flyerBonus));
     } else if (sk.power > 0) {
-      dmg = sk.power + Math.floor(actor.level / 2);
+      dmg = computeMagicSkillDamage(actor, sk.power);
     }
     return {
       expectedDamage: dmg,
@@ -1084,9 +1124,9 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
         if (dist < sk.minRange || dist > sk.maxRange) continue;
         // Bosses holding their dais only step <= 2 tiles out to cast
         if (bossHoldingDais && chroniclesManhattan(actor, dest) > 2) continue;
-        const area = getAreaCoords(state, h, sk.area);
+        const area = getAreaCoords(state, h, sk.area, dest);
         const caught = heroes.filter((t) => area.some((c) => c.x === t.x && c.y === t.y));
-        const estDmg = sk.power > 0 ? sk.power + Math.floor(actor.level / 2) : Math.max(2, Math.round(getEffectiveAtk(actor) * (sk.physicalMult ?? 1.2) - getEffectiveDef(h)));
+        const estDmg = sk.power > 0 ? computeMagicSkillDamage(actor, sk.power) : Math.max(2, Math.round(getEffectiveAtk(actor) * (sk.physicalMult ?? 1.2) - getEffectiveDef(h)));
         const lethalCount = caught.filter((t) => estDmg >= t.hp).length;
         const rangeSafety = isRanged ? (dist >= 2 ? 20 : -16) - adjMelee * 14 : 0;
         const score =

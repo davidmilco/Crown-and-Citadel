@@ -75,7 +75,7 @@ export interface ChroniclesChest {
 
 export type GrowthGrade = 'S' | 'A' | 'B' | 'C';
 
-export type SkillAreaShape = 'single' | 'cross' | 'diamond';
+export type SkillAreaShape = 'single' | 'cross' | 'diamond' | 'line3' | 'ring8';
 
 export type SkillTargetKind = 'enemy' | 'ally' | 'self';
 

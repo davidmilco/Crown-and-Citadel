@@ -319,6 +319,14 @@ const SKILL_LOCALE: Record<string, { name: LocPair; description: LocPair }> = {
     name: { es: 'Égida Solar', pt: 'Égide Solar' },
     description: { es: 'Restaura PV y otorga +30% DEF a aliados cercanos.', pt: 'Restaura PV e concede +30% DEF a aliados próximos.' },
   },
+  shield_crash: {
+    name: { es: 'Choque de Escudo', pt: 'Impacto de Escudo' },
+    description: { es: 'Onda radiante en línea recta de 3 casillas (ignora DEF y −15% DEF).', pt: 'Onda radiante em linha reta de 3 blocos (ignora DEF e −15% DEF).' },
+  },
+  whirlwind_axe: {
+    name: { es: 'Hacha Torbellino', pt: 'Machado Furacão' },
+    description: { es: 'Giro de 360° que golpea las 8 casillas alrededor (incluyendo diagonales, 1.25× daño).', pt: 'Giro de 360° que atinge os 8 blocos ao redor (incluindo diagonais, 1.25× dano).' },
+  },
   gallop_strike: {
     name: { es: 'Carga de Lanza', pt: 'Investida de Lança' },
     description: { es: 'Estocada veloz de caballería (alcance 1–2).', pt: 'Estocada veloz de cavalaria (alcance 1–2).' },

@@ -59,6 +59,18 @@ function loadChroniclesProgress(profileId: string): ChroniclesProgress {
         agi: Math.max(mergedRoster.rowan.agi, 13 + Math.round(Math.max(0, mergedRoster.rowan.level - 1) * 1.2)),
       };
     }
+    // Ensure existing saves benefit from Wren's v11.5 A-rank ATK growth floor
+    if (mergedRoster.wren) {
+      const wrenTier = mergedRoster.wren.promotionTier ?? (mergedRoster.wren.promoted ? 1 : 0);
+      const tierBonus = (wrenTier >= 1 ? 3 : 0) + (wrenTier >= 2 ? 4 : 0) + (wrenTier >= 3 ? 5 : 0);
+      mergedRoster.wren = {
+        ...mergedRoster.wren,
+        atk: Math.max(
+          mergedRoster.wren.atk,
+          12 + Math.round(Math.max(0, mergedRoster.wren.level - 1) * 1.65) + tierBonus
+        ),
+      };
+    }
     const loaded: ChroniclesProgress = {
       roster: mergedRoster,
       clearedBattleIds: Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds : [],
@@ -476,13 +488,19 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       if (st.actionMode === 'skill' && st.selectedSkillId) {
         const skill = CHRONICLES_SKILLS[st.selectedSkillId];
         if (!skill || actor.mp < skill.mpCost) return;
-        const dist = chroniclesManhattan(origin, coord);
-        if (dist < skill.minRange || dist > skill.maxRange) return;
+        let targetCoord = coord;
+        if (skill.area === 'ring8') {
+          if (Math.abs(coord.x - origin.x) > 1 || Math.abs(coord.y - origin.y) > 1) return;
+          targetCoord = origin;
+        } else {
+          const dist = chroniclesManhattan(origin, coord);
+          if (dist < skill.minRange || dist > skill.maxRange) return;
+        }
 
         const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
           st.battle,
           st.progress,
-          { type: 'SKILL', moveTo: origin, skillId: skill.id, targetCoord: coord }
+          { type: 'SKILL', moveTo: origin, skillId: skill.id, targetCoord }
         );
         saveChroniclesProgress(st.profileId, nextProgress);
         playCutawayAudio(nextBattle.lastCutaway, nextBattle.status);

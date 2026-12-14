@@ -560,10 +560,21 @@ export function ChroniclesMapCanvas({
                 }
               }
             }
-            if (hoveredCoord) {
+            if (sk.area === 'ring8') {
+              // Always preview the full 360° 8-tile ring around the hero!
+              const ringArea = getAreaCoords(battle, origin, 'ring8', origin);
+              const pulse = 0.45 + Math.sin(now / 170) * 0.18;
+              for (const ac of ringArea) {
+                ctx.fillStyle = `rgba(251, 146, 60, ${pulse})`;
+                ctx.fillRect(ac.x * CELL + 2, ac.y * CELL + 2, CELL - 4, CELL - 4);
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(ac.x * CELL + 3, ac.y * CELL + 3, CELL - 6, CELL - 6);
+              }
+            } else if (hoveredCoord) {
               const dist = chroniclesManhattan(origin, hoveredCoord);
               if (dist >= sk.minRange && dist <= sk.maxRange) {
-                const area = getAreaCoords(battle, hoveredCoord, sk.area);
+                const area = getAreaCoords(battle, hoveredCoord, sk.area, origin);
                 const pulse = 0.45 + Math.sin(now / 170) * 0.18;
                 for (const ac of area) {
                   ctx.fillStyle = isAlly
