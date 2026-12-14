@@ -2,9 +2,9 @@ export const EN_UI = {
   // Title Screen & Profile Chrome
   'title.continue': 'Continue Battle',
   'title.turn': 'Turn {turn}',
-  'title.campaign': 'Campaign',
-  'title.chronicles': 'Chronicles',
-  'title.chroniclesMeta': 'RPG',
+  'title.campaign': 'Realm at War',
+  'title.chronicles': 'Dawnblade Saga',
+  'title.chroniclesMeta': 'Hero RPG',
   'title.start': 'Start',
   'title.warRoom': 'War Room',
   'title.warRoomMeta': 'Skirmish • 2P',
@@ -600,7 +600,7 @@ export const EN_UI = {
   'tutorial.startMission1': 'Start Mission 1: Border Keep!',
 
   // Shining Chronicles (v10.0)
-  'chronicles.title': 'Shining Chronicles',
+  'chronicles.title': 'Dawnblade Saga',
   'chronicles.subtitle': 'The Dawnblade Company • {cleared}/{total} Battles Cleared',
   'chronicles.warTentTab': 'War Tent & Books',
   'chronicles.townTab': 'Town Square',

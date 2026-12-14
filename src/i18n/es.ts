@@ -4,9 +4,9 @@ export const ES_UI: Record<UiKey, string> = {
   // Title Screen & Profile Chrome
   'title.continue': 'Continuar Batalla',
   'title.turn': 'Turno {turn}',
-  'title.campaign': 'Campaña',
-  'title.chronicles': 'Crónicas',
-  'title.chroniclesMeta': 'RPG',
+  'title.campaign': 'Reino en Guerra',
+  'title.chronicles': 'Saga Alba',
+  'title.chroniclesMeta': 'RPG de Héroes',
   'title.start': 'Iniciar',
   'title.warRoom': 'Sala de Guerra',
   'title.warRoomMeta': 'Escaramuza • 2J',
@@ -602,7 +602,7 @@ export const ES_UI: Record<UiKey, string> = {
   'tutorial.startMission1': '¡Iniciar Misión 1: Fuerte Fronterizo!',
 
   // Shining Chronicles (v10.0)
-  'chronicles.title': 'Crónicas Brillantes',
+  'chronicles.title': 'Saga Alba',
   'chronicles.subtitle': 'La Compañía del Alba • {cleared}/{total} Batallas Completadas',
   'chronicles.warTentTab': 'Tienda y Libros',
   'chronicles.townTab': 'Plaza del Pueblo',

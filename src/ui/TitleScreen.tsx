@@ -255,6 +255,22 @@ export function TitleScreen({
         </div>
 
         <nav className="title-menu-stack" aria-label="Main Menu">
+          {onEnterChronicles && (
+            <button className="title-menu-btn primary" onClick={onEnterChronicles}>
+              <span className="menu-btn-main">✨ {t('title.chronicles')}</span>
+              <span className="menu-btn-meta">
+                {chroniclesCleared > 0
+                  ? `${chroniclesCleared} / ${CHRONICLES_BATTLES.length}`
+                  : t('title.chroniclesMeta')}
+              </span>
+            </button>
+          )}
+          <button className="title-menu-btn" onClick={onEnterCampaign}>
+            <span className="menu-btn-main">⚔ {t('title.campaign')}</span>
+            <span className="menu-btn-meta">
+              {clearedCount > 0 ? `${clearedCount} / ${TOTAL_STORY_MISSIONS}` : t('title.start')}
+            </span>
+          </button>
           {quicksave && (
             <button
               className="title-menu-btn continue"
@@ -263,22 +279,6 @@ export function TitleScreen({
               <span className="menu-btn-main">▶ {t('title.continue')}</span>
               <span className="menu-btn-meta">
                 {t('title.turn', { turn: quicksave.game.turn })}
-              </span>
-            </button>
-          )}
-          <button className="title-menu-btn primary" onClick={onEnterCampaign}>
-            <span className="menu-btn-main">⚔ {t('title.campaign')}</span>
-            <span className="menu-btn-meta">
-              {clearedCount > 0 ? `${clearedCount} / ${TOTAL_STORY_MISSIONS}` : t('title.start')}
-            </span>
-          </button>
-          {onEnterChronicles && (
-            <button className="title-menu-btn" onClick={onEnterChronicles}>
-              <span className="menu-btn-main">✨ {t('title.chronicles')}</span>
-              <span className="menu-btn-meta">
-                {chroniclesCleared > 0
-                  ? `${chroniclesCleared} / ${CHRONICLES_BATTLES.length}`
-                  : t('title.chroniclesMeta')}
               </span>
             </button>
           )}
