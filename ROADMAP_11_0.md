@@ -137,4 +137,9 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
 - [ ] **Sheet A (2×2 Sprites on `#FF00FF`):** Bespoke sprites for **Oracle Aurelia (`solaris.png`)**, **Bastion Valen (`valen.png`)**, **Eclipse Sentinel (`enemy_eclipse_sentinel.png`)**, and **Ascended Eclipse Thalassor (`enemy_eclipse_thalassor.png`)**.
 - [ ] **Sheet B (2×2 Portraits):** Custom anime/16-bit dialogue portraits for **Captain Corvus (`public/portraits/corvus.jpg`)**, **Sister Naya (`naya.jpg`)**, **Sir Drakon (`drakon.jpg`)**, and **Oracle Aurelia (`solaris.jpg`)**.
 - [ ] **Sheet C (2×2 Portraits):** Custom portraits for **Bastion Valen (`public/portraits/valen.jpg`)** and **Tide-Sovereign Thalassor (`thalassor.jpg`)**, then wire their `portraitUrl` paths in `roster.ts`, `battlesBook2.ts`, `battlesBook3.ts`, and `prologue.ts`.
+- [ ] **Promoted Hero Visual Evolution (Packed `2×2` Sheets on `#FF00FF` — auto-wired via `_t1` / `_t2` / `_t3` lookup in `chroniclesSprites.ts`!):**
+  - **Sheet D (Tier-1 Promoted Core 1):** `kaelen_t1.png` (Dawn Hero), `wren_t1.png` (Dawn Paladin), `tilly_t1.png` (Thunder Paladin), `mona_t1.png` (Arch Wizard).
+  - **Sheet E (Tier-1 Promoted Core 2):** `percy_t1.png` (Sky Lord), `sera_t1.png` (High Vicar), `rowan_t1.png` (Grand Sniper), `bram_t1.png` (War Gladiator).
+  - **Sheet F (Tier-1 Promoted Core 3 + Ascended Kaelen):** `aldric_t1.png`, `lyra_t1.png`, `garrick_t1.png`, and `kaelen_t2.png` (Dawnblade Sovereign).
+  - **Sheet G (Flagship Ascension & Paragon Glow-Ups):** `kaelen_t3.png` (Solar Paragon), `wren_t2.png`, `tilly_t2.png`, `mona_t2.png` (plus additional Book II/III hero tier upgrades as desired).
 

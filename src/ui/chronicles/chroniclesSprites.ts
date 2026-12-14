@@ -38,13 +38,23 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
 ]);
 
 /**
- * Resolves the sprite key for a live battle unit (used on the tactical map).
+ * Resolves the sprite key for a live battle unit (used on the tactical map & cutaways).
+ * Automatically prefers tier-specific promoted sprites (`${heroId}_t3` -> `_t2` -> `_t1`)
+ * whenever they are added to `AVAILABLE_CHRONICLES_SPRITES`, falling back to base `${heroId}`.
  */
 export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
   if (u.isBoss && u.name.toLowerCase().includes('thalassor')) {
     return 'enemy_thalassor';
   }
-  const key = u.heroId ?? (u.enemyArchetype ? `enemy_${u.enemyArchetype}` : null);
+  if (u.heroId) {
+    const tier = u.promotionTier ?? (u.promoted ? 1 : 0);
+    for (let t = tier; t >= 1; t--) {
+      const tieredKey = `${u.heroId}_t${t}`;
+      if (AVAILABLE_CHRONICLES_SPRITES.has(tieredKey)) return tieredKey;
+    }
+    return AVAILABLE_CHRONICLES_SPRITES.has(u.heroId) ? u.heroId : null;
+  }
+  const key = u.enemyArchetype ? `enemy_${u.enemyArchetype}` : null;
   return key && AVAILABLE_CHRONICLES_SPRITES.has(key) ? key : null;
 }
 
