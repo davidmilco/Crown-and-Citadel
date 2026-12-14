@@ -142,4 +142,13 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
 - [x] **Re-Roll Sheet 3 (Chibi Tier-1 Core 3 + Chibi Solaris):** ✅ `aldric_t1`, `lyra_t1` (loose silver hair), `garrick_t1` (open horned helm), `solaris` — 2.5-head chibi locked!
 - [x] **Re-Roll Sheet 4 (Chibi Ascended/Paragon Kaelen + Vespera Polish):** ✅ `kaelen_t2` (brown hair), `kaelen_t3` (Solar Paragon), `wren_t2`, `vespera` — 2.5-head chibi locked!
 
+### Remaining Tier-2 Ascended & Tier-3 Paragon Sprites *(All 2.5-Head Chibi 16-Bit Pixel Art on `#FF00FF`)*
+- [x] **Sheet 5 (Wave A — Tier-2 Core 1):** ✅ `tilly_t2`, `mona_t2`, `percy_t2`, `sera_t2`
+- [x] **Sheet 6 (Wave A — Tier-2 Core 2):** ✅ `rowan_t2`, `bram_t2`, `aldric_t2`, `lyra_t2`
+- [x] **Sheet 7 (Wave A — Tier-2 Core 3 + Wren T3):** ✅ `garrick_t2`, `vespera_t2`, `corvus_t2`, `wren_t3`
+- [x] **Sheet 8 (Wave B — Tier-3 Paragon 1):** ✅ `tilly_t3`, `mona_t3`, `percy_t3`, `sera_t3`
+- [x] **Sheet 9 (Wave B — Tier-3 Paragon 2):** ✅ `rowan_t3`, `bram_t3`, `aldric_t3`, `lyra_t3`
+- [x] **Sheet 10 (Wave B — Tier-3 Paragon 3):** ✅ `garrick_t3`, `vespera_t3`, `corvus_t3`, `naya_t3`
+- [ ] **Sheet 11 (Final 1 Sheet — Tier-3 Paragon 4 + 2 Bonus Bosses):** `drakon_t3` (Solar Wyrmlord), `solaris_t3` (Voice of the Sun), `enemy_vine_matriarch`, `enemy_coral_warlord` *(quota resets ~4h19m from `19:15Z`, ~23:34 UTC)*.
+
 
