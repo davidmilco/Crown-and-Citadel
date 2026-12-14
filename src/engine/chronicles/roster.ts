@@ -748,6 +748,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 3,
+    joinLevel: 3,
   },
   rowan: {
     id: 'rowan',
@@ -771,6 +772,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 30, minPromotionTier: 2, skillId: 'bolt_3' },
     ],
     joinsAtBattle: 5,
+    joinLevel: 5,
   },
   bram: {
     id: 'bram',
@@ -794,6 +796,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 7,
+    joinLevel: 6,
   },
   aldric: {
     id: 'aldric',
@@ -818,6 +821,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 10,
+    joinLevel: 9,
   },
   lyra: {
     id: 'lyra',
@@ -841,6 +845,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'eclipse_cleave' },
     ],
     joinsAtBattle: 16,
+    joinLevel: 13,
+    joinPromotionTier: 1,
   },
   garrick: {
     id: 'garrick',
@@ -864,6 +870,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'eclipse_cleave' },
     ],
     joinsAtBattle: 18,
+    joinLevel: 15,
+    joinPromotionTier: 1,
   },
   // =========================================================================
   // BOOK II — THE SUNKEN CROWN RECRUITS (v11.0)
@@ -890,6 +898,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 30,
+    joinLevel: 25,
+    joinPromotionTier: 1,
   },
   corvus: {
     id: 'corvus',
@@ -913,6 +923,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'dragon_dive' },
     ],
     joinsAtBattle: 34,
+    joinLevel: 28,
+    joinPromotionTier: 1,
   },
   naya: {
     id: 'naya',
@@ -936,6 +948,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 39,
+    joinLevel: 31,
+    joinPromotionTier: 2,
   },
   // =========================================================================
   // BOOK III — THE ECLIPSE OF SOLARIA ANCIENT ALLIES (v11.5)
@@ -962,6 +976,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 53,
+    joinLevel: 40,
+    joinPromotionTier: 2,
   },
   solaris: {
     id: 'solaris',
@@ -984,6 +1000,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
     joinsAtBattle: 58,
+    joinLevel: 43,
+    joinPromotionTier: 2,
   },
   valen: {
     id: 'valen',
@@ -1006,6 +1024,8 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
     joinsAtBattle: 63,
+    joinLevel: 47,
+    joinPromotionTier: 3,
   },
 };
 
@@ -1079,23 +1099,36 @@ export function getUnlockedSkillsForHero(
     .map((entry) => entry.skillId);
 }
 
+export function createCanonicalHeroState(id: ChroniclesHeroId): ChroniclesRosterMember {
+  const b = CHRONICLES_HERO_BOOKS[id];
+  let member: ChroniclesRosterMember = {
+    heroId: id,
+    level: 1,
+    xp: 0,
+    promoted: false,
+    promotionTier: 0,
+    maxHp: b.baseStats.hp,
+    maxMp: b.baseStats.mp,
+    atk: b.baseStats.atk,
+    def: b.baseStats.def,
+    agi: b.baseStats.agi,
+    mov: b.baseStats.mov,
+  };
+  const targetLv = b.joinLevel ?? 1;
+  const targetTier = b.joinPromotionTier ?? 0;
+  if (targetLv > 1) {
+    member = awardHeroXp(member, (targetLv - 1) * 100, 4242 + id.length * 131 + b.joinsAtBattle * 17).updated;
+  }
+  while (getHeroPromotionTier(member) < targetTier && canPromoteChroniclesHero(member)) {
+    member = promoteChroniclesHero(member);
+  }
+  return member;
+}
+
 export function createInitialChroniclesProgress(): ChroniclesProgress {
   const roster = {} as Record<ChroniclesHeroId, ChroniclesRosterMember>;
   for (const id of CHRONICLES_HERO_ORDER) {
-    const b = CHRONICLES_HERO_BOOKS[id];
-    roster[id] = {
-      heroId: id,
-      level: 1,
-      xp: 0,
-      promoted: false,
-      promotionTier: 0,
-      maxHp: b.baseStats.hp,
-      maxMp: b.baseStats.mp,
-      atk: b.baseStats.atk,
-      def: b.baseStats.def,
-      agi: b.baseStats.agi,
-      mov: b.baseStats.mov,
-    };
+    roster[id] = createCanonicalHeroState(id);
   }
   return {
     roster,
@@ -1104,31 +1137,36 @@ export function createInitialChroniclesProgress(): ChroniclesProgress {
   };
 }
 
-/** Ensures legacy v10.x saves smoothly receive newly added Book II & III roster slots */
+/** Ensures legacy v10.x saves receive Book II/III heroes AND upgrades under-leveled late recruits to their canonical joinLevel & tier */
 export function ensureChroniclesProgressRoster(progress: ChroniclesProgress): ChroniclesProgress {
   let mutated = false;
   const roster = { ...progress.roster };
   for (const id of CHRONICLES_HERO_ORDER) {
+    const b = CHRONICLES_HERO_BOOKS[id];
+    const minLv = b.joinLevel ?? 1;
+    const minTier = b.joinPromotionTier ?? 0;
     if (!roster[id]) {
-      const b = CHRONICLES_HERO_BOOKS[id];
-      roster[id] = {
-        heroId: id,
-        level: 1,
-        xp: 0,
-        promoted: false,
-        promotionTier: 0,
-        maxHp: b.baseStats.hp,
-        maxMp: b.baseStats.mp,
-        atk: b.baseStats.atk,
-        def: b.baseStats.def,
-        agi: b.baseStats.agi,
-        mov: b.baseStats.mov,
-      };
+      roster[id] = createCanonicalHeroState(id);
       mutated = true;
-    } else if (roster[id].promotionTier === undefined) {
-      roster[id] = { ...roster[id], promotionTier: roster[id].promoted ? 1 : 0 };
+      continue;
+    }
+    let m = roster[id];
+    if (m.promotionTier === undefined) {
+      m = { ...m, promotionTier: m.promoted ? 1 : 0 };
       mutated = true;
     }
+    if (m.level < minLv) {
+      const levelsNeeded = minLv - m.level;
+      const savedXp = m.xp;
+      m = awardHeroXp({ ...m, xp: 0 }, levelsNeeded * 100, 4242 + id.length * 131 + m.level * 37).updated;
+      m = { ...m, xp: savedXp };
+      mutated = true;
+    }
+    while (getHeroPromotionTier(m) < minTier && canPromoteChroniclesHero(m)) {
+      m = promoteChroniclesHero(m);
+      mutated = true;
+    }
+    roster[id] = m;
   }
   return mutated ? { ...progress, roster } : progress;
 }

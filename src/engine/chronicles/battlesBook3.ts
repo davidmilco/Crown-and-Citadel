@@ -387,7 +387,7 @@ function buildBook3Battle(s: B3Spec): ChroniclesBattleDef {
     act: s.act,
     biome: s.biome,
     recommendedLevel: s.recommendedLevel,
-    softCapLevel: s.number === 75 ? 99 : s.recommendedLevel + 2,
+    softCapLevel: s.number === 75 ? 99 : s.recommendedLevel + 3,
     objective: s.objective,
     surviveRounds: s.surviveRounds,
     chests: s.chest ? [s.chest] : undefined,

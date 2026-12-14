@@ -514,7 +514,7 @@ function buildBook2Battle(s: B2Spec): ChroniclesBattleDef {
     act: s.act,
     biome: s.biome,
     recommendedLevel: s.recommendedLevel,
-    softCapLevel: s.recommendedLevel + 2,
+    softCapLevel: s.recommendedLevel + 3,
     objective: s.objective,
     surviveRounds: s.surviveRounds,
     chests: s.chest ? [s.chest] : undefined,

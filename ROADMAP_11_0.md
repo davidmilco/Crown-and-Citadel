@@ -137,9 +137,9 @@ To stay well within image generation quotas while keeping 16-bit HD-2D visual fi
 > - **🔄 RE-ROLL (4 Packed `2×2` Sheets Only):** Every `_t1`/`_t2` promoted hero sprite + `solaris` drifted to tall 4.5–5-head *Fire Emblem* proportions (and `kaelen_t2` turned blonde, `lyra_t1` got a ponytail, `garrick_t1` hid his face). Re-roll strictly locked to **2.5-head-tall chibi 16-bit SNES pixel art** (chunky readable pixels, large expressive head, exact base hair color & hairstyle!).
 > - *Quota Note:* Resets ~4h15m from `2026-12-14T14:17Z`. Run **1 sheet at a time** on pure `#FF00FF` magenta background.
 
-- [ ] **Re-Roll Sheet 1 (Chibi Tier-1 Core 1):** `kaelen_t1` (brown spiky hair, royal blue & gold plate), `wren_t1` (blonde hair, white & gold paladin), `tilly_t1` (auburn ponytail, armored horse), `mona_t1` (red hair, starry blue-gold wizard hat).
-- [ ] **Re-Roll Sheet 2 (Chibi Tier-1 Core 2):** `percy_t1` (ginger hair, crowned golden gryphon), `sera_t1` (brown braid, white & gold vicar vestments), `rowan_t1` (black spiky hair, emerald & gold cloak), `bram_t1` (bearded, crimson & gold warplate & golden twin-axe).
-- [ ] **Re-Roll Sheet 3 (Chibi Tier-1 Core 3 + Chibi Solaris):** `aldric_t1` (white beard, royal blue & gold archmage robes), `lyra_t1` (**loose flowing silver hair** + ice hairpin, frost-gold armor), `garrick_t1` (**open horned helm showing bearded face**, crimson-gold fortress armor), `solaris` (Oracle Aurelia in **2.5-head chibi** golden-ivory oracle robes & solar halo).
-- [ ] **Re-Roll Sheet 4 (Chibi Ascended/Paragon Kaelen + Vespera Polish):** `kaelen_t2` (**brown spiky hair!**, Dawnblade Sovereign), `kaelen_t3` (**brown spiky hair!**, Solar Paragon with golden halo & light-wings), `wren_t2` (chibi Aegis Grandmaster), `vespera` (2.5-head chibi proportion polish to match Wren/Mona).
+- [x] **Re-Roll Sheet 1 (Chibi Tier-1 Core 1):** ✅ `kaelen_t1`, `wren_t1`, `tilly_t1`, `mona_t1` — 2.5-head chibi locked!
+- [x] **Re-Roll Sheet 2 (Chibi Tier-1 Core 2):** ✅ `percy_t1`, `sera_t1`, `rowan_t1`, `bram_t1` — 2.5-head chibi locked!
+- [x] **Re-Roll Sheet 3 (Chibi Tier-1 Core 3 + Chibi Solaris):** ✅ `aldric_t1`, `lyra_t1` (loose silver hair), `garrick_t1` (open horned helm), `solaris` — 2.5-head chibi locked!
+- [x] **Re-Roll Sheet 4 (Chibi Ascended/Paragon Kaelen + Vespera Polish):** ✅ `kaelen_t2` (brown hair), `kaelen_t3` (Solar Paragon), `wren_t2`, `vespera` — 2.5-head chibi locked!
 
 

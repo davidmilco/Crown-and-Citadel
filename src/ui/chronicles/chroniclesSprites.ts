@@ -24,10 +24,12 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'drakon',
   'solaris',
   'valen',
-  // Tier-1 Promoted & Tier-2 Ascended Hero Sprites (v11.5 Art Polish!)
+  // Tier-1 Promoted, Tier-2 Ascended & Tier-3 Paragon Hero Sprites (v11.5 Chibi Art Polish!)
   'kaelen_t1',
   'kaelen_t2',
+  'kaelen_t3',
   'wren_t1',
+  'wren_t2',
   'tilly_t1',
   'mona_t1',
   'percy_t1',
@@ -82,8 +84,23 @@ export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
  * Resolves a custom standing sprite URL from a cutaway spriteKey or unit ID.
  */
 export function getChroniclesCutawaySpriteUrl(unitId: string, spriteKey?: string): string | null {
-  if (spriteKey && AVAILABLE_CHRONICLES_SPRITES.has(spriteKey)) {
-    return `./chronicles/sprites/${spriteKey}.png`;
+  if (spriteKey) {
+    if (AVAILABLE_CHRONICLES_SPRITES.has(spriteKey)) {
+      return `./chronicles/sprites/${spriteKey}.png`;
+    }
+    // Gracefully step down promoted tier keys (e.g. kaelen_t3 -> kaelen_t2 -> kaelen_t1 -> kaelen)
+    const tierMatch = spriteKey.match(/^(.+)_t([1-3])$/);
+    if (tierMatch) {
+      const base = tierMatch[1];
+      for (let t = Number(tierMatch[2]) - 1; t >= 1; t--) {
+        if (AVAILABLE_CHRONICLES_SPRITES.has(`${base}_t${t}`)) {
+          return `./chronicles/sprites/${base}_t${t}.png`;
+        }
+      }
+      if (AVAILABLE_CHRONICLES_SPRITES.has(base)) {
+        return `./chronicles/sprites/${base}.png`;
+      }
+    }
   }
   if (unitId.startsWith('hero-') || unitId.startsWith('hero_')) {
     const heroId = unitId.slice(5);

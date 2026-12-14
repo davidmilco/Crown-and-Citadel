@@ -59,14 +59,19 @@ function loadChroniclesProgress(profileId: string): ChroniclesProgress {
         agi: Math.max(mergedRoster.rowan.agi, 13 + Math.round(Math.max(0, mergedRoster.rowan.level - 1) * 1.2)),
       };
     }
-    return ensureChroniclesProgressRoster({
+    const loaded: ChroniclesProgress = {
       roster: mergedRoster,
       clearedBattleIds: Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds : [],
       battlesPlayed: typeof parsed.battlesPlayed === 'number' ? parsed.battlesPlayed : 0,
       prologueSeen: Boolean(parsed.prologueSeen),
       seenActInterludes: Array.isArray(parsed.seenActInterludes) ? parsed.seenActInterludes : [],
       activeLineup: Array.isArray(parsed.activeLineup) ? parsed.activeLineup : undefined,
-    });
+    };
+    const upgraded = ensureChroniclesProgressRoster(loaded);
+    if (upgraded !== loaded) {
+      saveChroniclesProgress(profileId, upgraded);
+    }
+    return upgraded;
   } catch {
     return createInitialChroniclesProgress();
   }
@@ -310,10 +315,15 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
     startBattle: (battleId) => {
       const def = getChroniclesBattleById(battleId) ?? CHRONICLES_BATTLES[0];
       const st = get();
-      const battle = createChroniclesBattleState(def, st.progress, Date.now() & 0x7fffffff);
+      const upgraded = ensureChroniclesProgressRoster(st.progress);
+      if (upgraded !== st.progress) {
+        saveChroniclesProgress(st.profileId, upgraded);
+      }
+      const battle = createChroniclesBattleState(def, upgraded, Date.now() & 0x7fffffff);
       setBgmTrack(bgmForChroniclesAct(def.act));
       playSelectSfx();
       set({
+        progress: upgraded,
         view: 'battle',
         battle,
         activeBattleDef: def,

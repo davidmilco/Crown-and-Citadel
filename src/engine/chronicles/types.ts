@@ -150,6 +150,10 @@ export interface ChroniclesHeroBook {
   }>;
   /** Unlocked from battle number (1 = start, 26+ = Book II, 51+ = Book III) */
   joinsAtBattle: number;
+  /** Canonical starting level when recruited (defaults to 1) */
+  joinLevel?: number;
+  /** Canonical starting promotion tier when recruited (0 = base, 1 = Promoted, 2 = Ascended, 3 = Paragon) */
+  joinPromotionTier?: 0 | 1 | 2 | 3;
 }
 
 export interface ChroniclesRosterMember {
@@ -321,6 +325,17 @@ export interface ChroniclesBattleDef {
   }>;
 }
 
+export interface ChroniclesVictoryXpEntry {
+  heroId: ChroniclesHeroId;
+  levelBefore: number;
+  xpBefore: number;
+  xpGained: number;
+  levelAfter: number;
+  xpAfter: number;
+  leveledUp: boolean;
+  catchUpSurge?: boolean;
+}
+
 export interface ChroniclesBattleState {
   battleId: string;
   book?: ChroniclesBook;
@@ -348,5 +363,6 @@ export interface ChroniclesBattleState {
   lastCutaway: ChroniclesCutawayEvent | null;
   recentLevelUps?: ChroniclesLevelUpEvent[];
   victoryLevelUps?: ChroniclesLevelUpEvent[];
+  victoryXpSummary?: ChroniclesVictoryXpEntry[];
   cutawaySeq: number;
 }

@@ -8,7 +8,6 @@ import {
   getHeroClassName,
   getHeroPromotionTier,
   getUnlockedSkillsForHero,
-  promoteChroniclesHero,
 } from '@/engine/chronicles/roster';
 import type {
   ChroniclesBattleDef,
@@ -20,6 +19,7 @@ import type {
   ChroniclesTerrain,
   ChroniclesTile,
   ChroniclesUnit,
+  ChroniclesVictoryXpEntry,
   SkillAreaShape,
 } from '@/engine/chronicles/types';
 
@@ -134,21 +134,7 @@ export function createChroniclesBattleState(
   const units: ChroniclesUnit[] = [];
   eligibleHeroes.forEach((hid, idx) => {
     const book = CHRONICLES_HERO_BOOKS[hid];
-    let member = safeProgress.roster[hid];
-    // Auto-scale newly joining late-act / Book II / Book III heroes up to battle readiness if untouched at Lv 1
-    if (book.joinsAtBattle > 1 && member.level === 1 && member.xp === 0 && def.recommendedLevel > 2) {
-      const levelsNeeded = Math.max(0, def.recommendedLevel - 2);
-      if (levelsNeeded > 0) {
-        const catchup = awardHeroXp(member, levelsNeeded * 100, seed + hid.length * 131);
-        member = catchup.updated;
-      }
-      if (member.level >= 10 && getHeroPromotionTier(member) < 1) {
-        member = promoteChroniclesHero(member);
-      }
-      if (member.level >= 30 && getHeroPromotionTier(member) < 2) {
-        member = promoteChroniclesHero(member);
-      }
-    }
+    const member = safeProgress.roster[hid];
     const tier = getHeroPromotionTier(member);
     const spawn = def.partySpawns[idx];
     units.push({
@@ -580,10 +566,80 @@ function applyShrineEndOfTurnHeal(state: ChroniclesBattleState, unit: Chronicles
   }
 }
 
+function resolveCutawaySpriteKey(u: ChroniclesUnit): string | undefined {
+  if (u.heroId) {
+    const tier = u.promotionTier ?? (u.promoted ? 1 : 0);
+    return tier >= 1 ? `${u.heroId}_t${tier}` : u.heroId;
+  }
+  if (u.isBoss && u.name.toLowerCase().includes('thalassor')) {
+    return u.name.toLowerCase().includes('ascended')
+      ? 'enemy_eclipse_thalassor'
+      : 'enemy_thalassor';
+  }
+  if (u.faction === 'enemy' && u.enemyArchetype === 'knight' && u.name.toLowerCase().includes('sentinel')) {
+    return 'enemy_eclipse_sentinel';
+  }
+  return u.enemyArchetype ? `enemy_${u.enemyArchetype}` : undefined;
+}
+
 export type ChroniclesAction =
   | { type: 'WAIT'; moveTo: ChroniclesCoord }
   | { type: 'ATTACK'; moveTo: ChroniclesCoord; targetId: string }
   | { type: 'SKILL'; moveTo: ChroniclesCoord; skillId: string; targetCoord: ChroniclesCoord };
+
+function applyVictoryRewards(
+  state: ChroniclesBattleState,
+  progress: ChroniclesProgress,
+  victoryLevelUps: ChroniclesLevelUpEvent[]
+): void {
+  const alreadyCleared = progress.clearedBattleIds.includes(state.battleId);
+  progress.battlesPlayed += 1;
+  if (!alreadyCleared) {
+    progress.clearedBattleIds.push(state.battleId);
+  }
+  const deployedIds = new Set(
+    state.units.filter((u) => u.faction === 'party' && u.heroId).map((u) => u.heroId!)
+  );
+  const summary: ChroniclesVictoryXpEntry[] = [];
+  for (const hid of CHRONICLES_HERO_ORDER) {
+    const member = progress.roster[hid];
+    const isDeployed = deployedIds.has(hid);
+    const cappedReplay = alreadyCleared && member.level >= state.softCapLevel;
+    const bonus = cappedReplay
+      ? 0
+      : computeVictoryXpBonus(member.level, state.recommendedLevel, isDeployed);
+    const levelBefore = member.level;
+    const xpBefore = member.xp;
+    if (bonus > 0) {
+      const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
+      progress.roster[hid] = res.updated;
+      if (isDeployed) {
+        victoryLevelUps.push(...res.levelUps);
+        summary.push({
+          heroId: hid,
+          levelBefore,
+          xpBefore,
+          xpGained: bonus,
+          levelAfter: res.updated.level,
+          xpAfter: res.updated.xp,
+          leveledUp: res.updated.level > levelBefore,
+          catchUpSurge: bonus >= 50,
+        });
+      }
+    } else if (isDeployed) {
+      summary.push({
+        heroId: hid,
+        levelBefore,
+        xpBefore,
+        xpGained: 0,
+        levelAfter: levelBefore,
+        xpAfter: xpBefore,
+        leveledUp: false,
+      });
+    }
+  }
+  state.victoryXpSummary = summary;
+}
 
 export function executeChroniclesAction(
   prevState: ChroniclesBattleState,
@@ -615,20 +671,7 @@ export function executeChroniclesAction(
     applyShrineEndOfTurnHeal(state, actor);
     const waitStatus = advanceTurn(state);
     if (waitStatus === 'victory') {
-      const alreadyCleared = progress.clearedBattleIds.includes(state.battleId);
-      progress.battlesPlayed += 1;
-      if (!alreadyCleared) progress.clearedBattleIds.push(state.battleId);
-      const deployedIds = new Set(
-        state.units.filter((u) => u.faction === 'party' && u.heroId).map((u) => u.heroId!)
-      );
-      for (const hid of CHRONICLES_HERO_ORDER) {
-        const member = progress.roster[hid];
-        if (alreadyCleared && member.level >= state.softCapLevel) continue;
-        const bonus = computeVictoryXpBonus(member.level, state.recommendedLevel, deployedIds.has(hid));
-        const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
-        progress.roster[hid] = res.updated;
-        if (deployedIds.has(hid)) victoryLevelUps.push(...res.levelUps);
-      }
+      applyVictoryRewards(state, progress, victoryLevelUps);
     }
     state.recentLevelUps = actionLevelUps;
     state.victoryLevelUps = victoryLevelUps;
@@ -668,7 +711,7 @@ export function executeChroniclesAction(
 
       hits.push({
         targetId: target.id,
-        targetSpriteKey: target.heroId ?? (target.enemyArchetype ? `enemy_${target.enemyArchetype}` : undefined),
+        targetSpriteKey: resolveCutawaySpriteKey(target),
         targetName: target.name,
         targetPortraitUrl: target.portraitUrl,
         damage: dmg,
@@ -815,7 +858,7 @@ export function executeChroniclesAction(
 
         hits.push({
           targetId: target.id,
-          targetSpriteKey: target.heroId ?? (target.enemyArchetype ? `enemy_${target.enemyArchetype}` : undefined),
+          targetSpriteKey: resolveCutawaySpriteKey(target),
           targetName: target.name,
           targetPortraitUrl: target.portraitUrl,
           damage: dmg,
@@ -885,7 +928,7 @@ export function executeChroniclesAction(
       id: state.cutawaySeq++,
       backdropUrl: state.backdropUrl,
       actorId: actor.id,
-      actorSpriteKey: actor.heroId ?? (actor.enemyArchetype ? `enemy_${actor.enemyArchetype}` : undefined),
+      actorSpriteKey: resolveCutawaySpriteKey(actor),
       actorName: actor.name,
       actorClass: actor.className,
       actorFaction: actor.faction,
@@ -904,24 +947,9 @@ export function executeChroniclesAction(
 
   const nextStatus = advanceTurn(state);
 
-  // Shared Victory XP Pool on battle clear (respects Soft Level Cap on replays so Battle 1 can't be farmed!)
+  // Shared Victory XP Pool on battle clear (uses Catch-Up Surge + respects Soft Level Cap on replays!)
   if (nextStatus === 'victory') {
-    const alreadyCleared = progress.clearedBattleIds.includes(state.battleId);
-    progress.battlesPlayed += 1;
-    if (!alreadyCleared) {
-      progress.clearedBattleIds.push(state.battleId);
-    }
-    const deployedIds = new Set(
-      state.units.filter((u) => u.faction === 'party' && u.heroId).map((u) => u.heroId!)
-    );
-    for (const hid of CHRONICLES_HERO_ORDER) {
-      const member = progress.roster[hid];
-      if (alreadyCleared && member.level >= state.softCapLevel) continue;
-      const bonus = deployedIds.has(hid) ? 25 : 15;
-      const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
-      progress.roster[hid] = res.updated;
-      if (deployedIds.has(hid)) victoryLevelUps.push(...res.levelUps);
-    }
+    applyVictoryRewards(state, progress, victoryLevelUps);
   }
 
   state.recentLevelUps = actionLevelUps;
@@ -984,8 +1012,10 @@ export function computeChroniclesForecast(
 }
 
 /**
- * Smart single-unit RPG Enemy AI:
- * Picks the highest-value attack or spell from reachable tiles, or advances toward the nearest hero.
+ * Tactical Shining Force-style RPG Enemy AI:
+ * - Respects Zone Aggro (distant squads hold their posts until heroes approach, except on Survive maps)
+ * - Anchors Bosses to their throne/dais until heroes enter their inner sanctum or injure them
+ * - Uses class-smart positioning (ranged kiting, flanker backline hunting, vanguard cover holding, shrine healing)
  */
 export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): ChroniclesAction {
   const actor = state.units.find((u) => u.id === state.activeUnitId && u.hp > 0);
@@ -995,25 +1025,81 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
   const heroes = state.units.filter((u) => u.faction === 'party' && u.hp > 0);
   if (heroes.length === 0) return { type: 'WAIT', moveTo: { x: actor.x, y: actor.y } };
 
-  let bestScore = -Infinity;
-  let bestAction: ChroniclesAction = { type: 'WAIT', moveTo: { x: actor.x, y: actor.y } };
+  const enemiesRemaining = state.units.filter((u) => u.faction === 'enemy' && u.hp > 0).length;
+  const injured = actor.hp < actor.maxHp;
+  const lowHp = actor.hp < actor.maxHp * 0.45;
+  const isRanged =
+    actor.minRange >= 2 || actor.enemyArchetype === 'archer' || actor.enemyArchetype === 'mage';
+  const isFlanker = Boolean(actor.flying) || actor.enemyArchetype === 'assassin';
+  const isVanguard =
+    actor.enemyArchetype === 'knight' || actor.enemyArchetype === 'colossus';
+
+  const curNearestHeroDist = Math.min(...heroes.map((h) => chroniclesManhattan(actor, h)));
+  const isSurvive = state.objective === 'survive';
+  // Bosses stay anchored to their dais/sanctum until heroes approach within 6 tiles or wound them
+  const bossHoldingDais = Boolean(actor.isBoss) && !injured && curNearestHeroDist > 6;
+  // Distant squads hold formation until heroes enter their aggro zone (or late-game cleanup)
+  const aggroRadius = actor.flying ? 10 : 8;
+  const garrisonHoldingPost =
+    !isSurvive &&
+    !actor.isBoss &&
+    !injured &&
+    curNearestHeroDist > aggroRadius &&
+    !(state.round >= 6 && enemiesRemaining <= 3);
+
+  const countAdjacentMeleeHeroes = (coord: ChroniclesCoord) =>
+    heroes.filter((h) => h.minRange === 1 && chroniclesManhattan(coord, h) === 1).length;
+
+  const targetPriorityBonus = (h: ChroniclesUnit): number => {
+    let bonus = 0;
+    // Flankers actively hunt low-DEF backliners (mages, healers, archers)
+    if (isFlanker) {
+      if (h.def <= 10 || h.heroId === 'mona' || h.heroId === 'sera' || h.heroId === 'rowan' || h.heroId === 'aldric' || h.heroId === 'solaris') {
+        bonus += 18;
+      }
+    }
+    // Mild focus on already wounded heroes
+    if (h.hp < h.maxHp * 0.5) bonus += 10;
+    return bonus;
+  };
+
+  let bestAttackScore = -Infinity;
+  let bestAttackAction: ChroniclesAction | null = null;
+  let bestMoveScore = -Infinity;
+  let bestMoveAction: ChroniclesAction = { type: 'WAIT', moveTo: { x: actor.x, y: actor.y } };
 
   for (const dest of reachable) {
-    const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[dest.y][dest.x].terrain].landEffect;
+    const terrain = state.tiles[dest.y][dest.x].terrain;
+    const landEff = CHRONICLES_TERRAIN_INFO[terrain].landEffect;
+    const adjMelee = countAdjacentMeleeHeroes(dest);
+    const shrineBonus = lowHp && terrain === 'shrine' ? 24 : 0;
+    const coverWeight = isVanguard ? 30 : isRanged ? 28 : 16;
 
-    // 1. Evaluate offensive skills (prefer hitting multiple heroes with AoE!)
+    // 1. Evaluate offensive skills (prefer multi-target AoE, safe range, and lethal KOs!)
     for (const sid of actor.skills) {
       const sk = CHRONICLES_SKILLS[sid];
       if (!sk || actor.mp < sk.mpCost || sk.targetKind !== 'enemy') continue;
       for (const h of heroes) {
         const dist = chroniclesManhattan(dest, h);
         if (dist < sk.minRange || dist > sk.maxRange) continue;
+        // Bosses holding their dais only step <= 2 tiles out to cast
+        if (bossHoldingDais && chroniclesManhattan(actor, dest) > 2) continue;
         const area = getAreaCoords(state, h, sk.area);
         const caught = heroes.filter((t) => area.some((c) => c.x === t.x && c.y === t.y));
-        const score = caught.length * 42 + (sk.power || getEffectiveAtk(actor)) + landEff * 15;
-        if (score > bestScore) {
-          bestScore = score;
-          bestAction = { type: 'SKILL', moveTo: dest, skillId: sid, targetCoord: { x: h.x, y: h.y } };
+        const estDmg = sk.power > 0 ? sk.power + Math.floor(actor.level / 2) : Math.max(2, Math.round(getEffectiveAtk(actor) * (sk.physicalMult ?? 1.2) - getEffectiveDef(h)));
+        const lethalCount = caught.filter((t) => estDmg >= t.hp).length;
+        const rangeSafety = isRanged ? (dist >= 2 ? 20 : -16) - adjMelee * 14 : 0;
+        const score =
+          caught.length * 46 +
+          lethalCount * 42 +
+          estDmg +
+          targetPriorityBonus(h) +
+          rangeSafety +
+          landEff * coverWeight +
+          shrineBonus;
+        if (score > bestAttackScore) {
+          bestAttackScore = score;
+          bestAttackAction = { type: 'SKILL', moveTo: dest, skillId: sid, targetCoord: { x: h.x, y: h.y } };
         }
       }
     }
@@ -1022,27 +1108,52 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
     for (const h of heroes) {
       const dist = chroniclesManhattan(dest, h);
       if (dist < actor.minRange || dist > actor.maxRange) continue;
-      const dmgEst = Math.max(1, getEffectiveAtk(actor) - getEffectiveDef(h));
-      const killBonus = dmgEst >= h.hp ? 45 : 0;
-      const score = 25 + dmgEst * 2 + killBonus + landEff * 15;
-      if (score > bestScore) {
-        bestScore = score;
-        bestAction = { type: 'ATTACK', moveTo: dest, targetId: h.id };
+      if (bossHoldingDais && chroniclesManhattan(actor, dest) > 2) continue;
+      const targetLand = CHRONICLES_TERRAIN_INFO[state.tiles[h.y][h.x].terrain].landEffect;
+      const dmgEst = computePhysicalBaseDamage(actor, h, targetLand);
+      const killBonus = dmgEst >= h.hp ? (isFlanker ? 58 : 48) : 0;
+      const rangeSafety = isRanged ? (dist >= 2 ? 22 : -18) - adjMelee * 14 : 0;
+      const score =
+        28 +
+        dmgEst * 2.2 +
+        killBonus +
+        targetPriorityBonus(h) +
+        rangeSafety +
+        landEff * coverWeight +
+        shrineBonus;
+      if (score > bestAttackScore) {
+        bestAttackScore = score;
+        bestAttackAction = { type: 'ATTACK', moveTo: dest, targetId: h.id };
       }
     }
 
-    // 3. Otherwise advance toward nearest hero
-    let minDist = Infinity;
-    for (const h of heroes) {
-      const d = chroniclesManhattan(dest, h);
-      if (d < minDist) minDist = d;
-    }
-    const moveScore = 10 - minDist * 2 + landEff * 8;
-    if (moveScore > bestScore) {
-      bestScore = moveScore;
-      bestAction = { type: 'WAIT', moveTo: dest };
+    // 3. Movement positioning (only if not holding dais/post!)
+    if (!bossHoldingDais && !garrisonHoldingPost) {
+      let minDist = Infinity;
+      for (const h of heroes) {
+        const d = chroniclesManhattan(dest, h);
+        if (d < minDist) minDist = d;
+      }
+      // Ranged units try to stop at ~3 tiles out rather than walking straight into melee range
+      const distScore = isRanged
+        ? minDist === 1
+          ? -14
+          : minDist <= 3
+            ? 14
+            : 14 - (minDist - 3) * 2
+        : 12 - minDist * 2;
+      const moveScore = distScore + landEff * (isVanguard ? 18 : 10) + shrineBonus;
+      if (moveScore > bestMoveScore) {
+        bestMoveScore = moveScore;
+        bestMoveAction = { type: 'WAIT', moveTo: dest };
+      }
     }
   }
 
-  return bestAction;
+  if (bestAttackAction) return bestAttackAction;
+  if (bossHoldingDais || garrisonHoldingPost) {
+    // Hold post / dais cleanly until heroes enter our engagement zone
+    return { type: 'WAIT', moveTo: { x: actor.x, y: actor.y } };
+  }
+  return bestMoveAction;
 }

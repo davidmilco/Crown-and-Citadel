@@ -38,6 +38,7 @@ import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
 import { ChroniclesLevelUpModal } from '@/ui/chronicles/ChroniclesLevelUpModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
 import { ChroniclesTownCanvas } from '@/ui/chronicles/ChroniclesTownCanvas';
+import { ChroniclesVictoryModal } from '@/ui/chronicles/ChroniclesVictoryModal';
 import { SettingsModal } from '@/ui/SettingsModal';
 
 interface ChroniclesAppProps {
@@ -86,6 +87,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   const [selectedAct, setSelectedAct] = useState<ChroniclesAct>(1);
   const [hoveredCoord, setHoveredCoord] = useState<ChroniclesCoord | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [devMode, setDevMode] = useState(false);
   const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
   const stageScrollRef = useRef<HTMLElement | null>(null);
@@ -1018,7 +1020,48 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             </div>
           </div>
         )}
-        {settingsOpen && (
+        {confirmLeaveOpen && (
+        <div className="modal-backdrop" style={{ zIndex: 96 }}>
+          <div className="modal-card" style={{ maxWidth: 420 }}>
+            <div className="modal-body" style={{ textAlign: 'center', padding: 24 }}>
+              <h2 style={{ margin: '0 0 8px 0', color: '#fde047' }}>
+                ⛺{' '}
+                {locale === 'es'
+                  ? '¿Regresar al Campamento?'
+                  : locale === 'pt'
+                    ? 'Retornar ao Acampamento?'
+                    : 'Return to Camp?'}
+              </h2>
+              <p className="muted" style={{ margin: '0 0 18px 0' }}>
+                {locale === 'es'
+                  ? 'Saldrás de la batalla actual. ¡No te preocupes — conservarás el 100% de toda la EXP y subidas de nivel ganadas en este combate!'
+                  : locale === 'pt'
+                    ? 'Você sairá da batalha atual. Não se preocupe — você manterá 100% de toda a XP e níveis ganhos neste combate!'
+                    : 'Leave the current battle and return to Camp? Don’t worry — you keep 100% of all XP and Level-Ups earned so far!'}
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="btn ghost" onClick={() => setConfirmLeaveOpen(false)}>
+                  {locale === 'es'
+                    ? 'Seguir en Batalla'
+                    : locale === 'pt'
+                      ? 'Ficar na Batalha'
+                      : 'Stay in Battle'}
+                </button>
+                <button
+                  className="btn gold"
+                  onClick={() => {
+                    setConfirmLeaveOpen(false);
+                    returnToCamp();
+                  }}
+                >
+                  ⛺ {t('chronicles.returnToCamp')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {settingsOpen && (
           <SettingsModal
             bgmOn={bgmOn}
             onToggleBgm={toggleBgm}
@@ -1095,7 +1138,16 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
       {/* Top Bar + Live AGI Initiative Strip */}
       <header className="top-bar chronicles-top-bar" style={{ gap: 12, padding: '8px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button className="btn ghost" onClick={returnToCamp}>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              if (battle.status === 'active') {
+                setConfirmLeaveOpen(true);
+              } else {
+                returnToCamp();
+              }
+            }}
+          >
             ← {t('chronicles.campBtn')}
           </button>
           <div>
@@ -1589,34 +1641,75 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         />
       )}
 
-      {/* Victory / Retreat Summary Modal */}
-      {battle.status !== 'active' &&
+      {/* Animated Victory XP Tally Screen */}
+      {battle.status === 'victory' &&
+        !cutaway &&
+        levelUpQueue.length === 0 &&
+        dialogueQueue.length === 0 && (
+          <ChroniclesVictoryModal
+            battle={battle}
+            roster={progress.roster}
+            hasVictoryLevelUps={victoryLevelUpQueue.length > 0}
+            onProceed={proceedFromVictoryModal}
+          />
+        )}
+
+      {/* Retreat Summary Modal */}
+      {battle.status === 'retreat' &&
         !cutaway &&
         levelUpQueue.length === 0 &&
         dialogueQueue.length === 0 && (
         <div className="modal-backdrop" style={{ zIndex: 88 }}>
           <div className="settings-modal" style={{ maxWidth: 460, textAlign: 'center' }}>
             <div className="settings-header">
-              <h2>
-                {battle.status === 'victory'
-                  ? `🏆 ${t('chronicles.victoryTitle')}`
-                  : `↩ ${t('chronicles.retreatTitle')}`}
-              </h2>
+              <h2>↩ {t('chronicles.retreatTitle')}</h2>
             </div>
             <div className="settings-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <p className="muted">
-                {battle.status === 'victory'
-                  ? t('chronicles.victoryDesc')
-                  : t('chronicles.retreatDesc')}
-              </p>
-              <button
-                className="btn gold"
-                onClick={battle.status === 'victory' ? proceedFromVictoryModal : returnToCamp}
-              >
-                {battle.status === 'victory' && victoryLevelUpQueue.length > 0
-                  ? `★ ${t('chronicles.cutawayContinue')}`
-                  : `⛺ ${t('chronicles.returnToCamp')}`}
+              <p className="muted">{t('chronicles.retreatDesc')}</p>
+              <button className="btn gold" onClick={returnToCamp}>
+                ⛺ {t('chronicles.returnToCamp')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmLeaveOpen && (
+        <div className="modal-backdrop" style={{ zIndex: 96 }}>
+          <div className="modal-card" style={{ maxWidth: 420 }}>
+            <div className="modal-body" style={{ textAlign: 'center', padding: 24 }}>
+              <h2 style={{ margin: '0 0 8px 0', color: '#fde047' }}>
+                ⛺{' '}
+                {locale === 'es'
+                  ? '¿Regresar al Campamento?'
+                  : locale === 'pt'
+                    ? 'Retornar ao Acampamento?'
+                    : 'Return to Camp?'}
+              </h2>
+              <p className="muted" style={{ margin: '0 0 18px 0' }}>
+                {locale === 'es'
+                  ? 'Saldrás de la batalla actual. ¡No te preocupes — conservarás el 100% de toda la EXP y subidas de nivel ganadas en este combate!'
+                  : locale === 'pt'
+                    ? 'Você sairá da batalha atual. Não se preocupe — você manterá 100% de toda a XP e níveis ganhos neste combate!'
+                    : 'Leave the current battle and return to Camp? Don’t worry — you keep 100% of all XP and Level-Ups earned so far!'}
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="btn ghost" onClick={() => setConfirmLeaveOpen(false)}>
+                  {locale === 'es'
+                    ? 'Seguir en Batalla'
+                    : locale === 'pt'
+                      ? 'Ficar na Batalha'
+                      : 'Stay in Battle'}
+                </button>
+                <button
+                  className="btn gold"
+                  onClick={() => {
+                    setConfirmLeaveOpen(false);
+                    returnToCamp();
+                  }}
+                >
+                  ⛺ {t('chronicles.returnToCamp')}
+                </button>
+              </div>
             </div>
           </div>
         </div>
