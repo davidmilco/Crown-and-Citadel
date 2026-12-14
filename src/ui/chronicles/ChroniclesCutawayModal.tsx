@@ -927,27 +927,6 @@ export function ChroniclesCutawayModal({
                 ★ +{cutaway.xpGained} XP
               </span>
             )}
-            {cutaway.levelUps.map((lu) => (
-              <span
-                key={`${lu.heroId}-${lu.newLevel}`}
-                style={{
-                  background: 'rgba(74, 222, 128, 0.16)',
-                  border: '1px solid #4ade80',
-                  color: '#bbf7d0',
-                  borderRadius: 999,
-                  padding: '3px 12px',
-                  fontWeight: 800,
-                  fontSize: '0.84rem',
-                }}
-              >
-                🎉 {lu.heroName} Lv.{lu.newLevel}! (+{lu.gains.hp} HP, +{lu.gains.atk} ATK, +
-                {lu.gains.def} DEF
-                {lu.learnedSkillName
-                  ? t('chronicles.cutawayLearned', { skill: lu.learnedSkillName })
-                  : ''}
-                )
-              </span>
-            ))}
           </div>
           <button className="btn gold" onClick={onDismiss}>
             {t('chronicles.cutawayContinue')}

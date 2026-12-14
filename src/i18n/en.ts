@@ -677,6 +677,16 @@ export const EN_UI = {
   'chronicles.cutawayFell': ' — {name} FELL!',
   'chronicles.cutawayLearned': ' • Learned {skill}!',
   'chronicles.cutawayContinue': 'Continue ▸',
+  'chronicles.prologuePeacefulHint':
+    'Prologue: Stroll Solaria Square — chat with 2 Sisters or head to the Eastern Gate!',
+  'chronicles.prologueAlarmHint':
+    'ALARM! Ironhold raiders sighted at the Eastern Gate — march out to Dawnbridge!',
+  'chronicles.marchToDawnbridge': 'March to Dawnbridge (Battle 1)',
+  'chronicles.replayPrologue': 'Replay Prologue',
+  'chronicles.levelUpBanner': 'LEVEL UP!',
+  'chronicles.newSkillLearned': 'New Skill Learned',
+  'chronicles.promotionReady': 'Ready for Class Promotion at the Camp Sanctuary!',
+  'chronicles.acknowledgeLevelUp': 'Awesome! Continue ▸',
 } as const;
 
 export type UiKey = keyof typeof EN_UI;

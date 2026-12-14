@@ -6,6 +6,9 @@ interface ChroniclesTownCanvasProps {
   act: 1 | 2 | 3 | 4 | 5;
   recruitedHeroes: ChroniclesHeroId[];
   promotableCount: number;
+  prologueStage?: 'none' | 'peaceful' | 'alarm';
+  prologueHint?: string;
+  onReachEastGate?: () => void;
   onOpenWarTent: () => void;
   onOpenSanctuary: () => void;
   onOpenCampfire: () => void;
@@ -66,6 +69,9 @@ export function ChroniclesTownCanvas({
   act,
   recruitedHeroes,
   promotableCount,
+  prologueStage = 'none',
+  prologueHint,
+  onReachEastGate,
   onOpenWarTent,
   onOpenSanctuary,
   onOpenCampfire,
@@ -92,7 +98,15 @@ export function ChroniclesTownCanvas({
   const triggerTileInteraction = (x: number, y: number): boolean => {
     const ch = TOWN_GRID[y]?.[x];
     if (ch === 'W') {
-      onOpenWarTent();
+      if (prologueStage !== 'none' && onReachEastGate) {
+        onReachEastGate();
+      } else {
+        onOpenWarTent();
+      }
+      return true;
+    }
+    if (prologueStage === 'peaceful' && x >= 9 && onReachEastGate) {
+      onReachEastGate();
       return true;
     }
     if (ch === 'S') {
@@ -276,11 +290,56 @@ export function ChroniclesTownCanvas({
         ctx.restore();
       }
 
+      // Prologue Alarm: Live Ironhold Raider sightings + drifting dark smoke from the East!
+      if (prologueStage === 'alarm') {
+        const raiderImg = loadCachedImg('./chronicles/sprites/enemy_raider.png');
+        const raidSpots = [
+          { x: 11, y: 2 },
+          { x: 11, y: 4 },
+        ];
+        for (const rs of raidSpots) {
+          const rx = rs.x * CELL + CELL / 2;
+          const ry = rs.y * CELL + CELL - 8;
+          const alertPulse = 0.5 + Math.sin(now / 150) * 0.4;
+          ctx.strokeStyle = `rgba(239, 68, 68, ${alertPulse})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 18, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          if (raiderImg) {
+            const sz = Math.round(CELL * 1.06);
+            ctx.drawImage(raiderImg, rx - sz / 2, ry - sz + 4, sz, sz);
+          }
+        }
+        // Drifting dark smoke plumes along eastern sky
+        for (let i = 0; i < 9; i++) {
+          const drift = ((now / 32 + i * 58) % 210);
+          const sx = w - 18 - drift * 0.9;
+          const sy = 40 + ((i * 53) % (h - 80)) - Math.sin(now / 600 + i) * 10;
+          const r = 18 + (drift / 210) * 26;
+          ctx.fillStyle = `rgba(15, 23, 42, ${Math.max(0.05, 0.45 - (drift / 210) * 0.38)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Pulsing golden MARCH beacon on Eastern Gate (11, 3)
+        const gx = 11 * CELL + CELL / 2;
+        const gy = 3 * CELL + CELL / 2;
+        const gatePulse = 0.55 + Math.sin(now / 170) * 0.4;
+        ctx.strokeStyle = `rgba(250, 204, 21, ${gatePulse})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(11 * CELL + 3, 3 * CELL + 3, CELL - 6, CELL - 6);
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('⚔ GO!', gx, gy - 14);
+      }
+
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [act, companions, playerPos, facingLeft, promotableCount]);
+  }, [act, companions, playerPos, facingLeft, promotableCount, prologueStage]);
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -309,9 +368,13 @@ export function ChroniclesTownCanvas({
           gap: 8,
         }}
       >
-        <strong style={{ color: '#fde047', fontSize: '1rem' }}>🏘 {TOWN_NAMES[act]}</strong>
+        <strong style={{ color: prologueStage === 'alarm' ? '#f87171' : '#fde047', fontSize: '1rem' }}>
+          {prologueStage === 'alarm' ? '🚨 ' : '🏘 '}
+          {TOWN_NAMES[act]}
+        </strong>
         <span className="muted small">
-          WASD / Arrows or tap any tile • Tap heroes to chat • ⛪ Sanctuary • ⚔ Gate to Battle
+          {prologueHint ??
+            'WASD / Arrows or tap any tile • Tap heroes to chat • ⛪ Sanctuary • ⚔ Gate to Battle'}
         </span>
       </div>
       <canvas

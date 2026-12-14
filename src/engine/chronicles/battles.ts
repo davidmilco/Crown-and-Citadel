@@ -256,17 +256,17 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
-        text: 'Ironhold raiders have seized Dawnbridge! Stay sharp — even at 1 HP we strike at full power!',
+        text: 'Ironhold raiders have seized Dawnbridge! Hold the line, everyone — we don’t yield an inch of Solaria!',
       },
       {
         speaker: 'Mona',
         portraitUrl: './portraits/mona.jpg',
-        text: 'Watch the Agility strip at the top to chain our turns. My Blaze spells pierce right through heavy armor!',
+        text: 'Let them hide behind heavy iron — my Blaze flames will cut right through their shields!',
       },
       {
         speaker: 'Wren',
         portraitUrl: './portraits/wren.jpg',
-        text: 'And there’s a glowing Sun Shrine past the bridge — wait on it to restore HP and MP!',
+        text: 'And the old Sun Shrine still glows across the river. If anyone takes a hard hit, fall back to its light!',
       },
     ],
     victoryLines: [
@@ -386,7 +386,7 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
-        text: 'Welcome to the Dawnblade Company, Sera! Use the woods for 25% Land Effect cover and sweep them out!',
+        text: 'Welcome to the Dawnblade Company, Sera! Use the treeline for cover and drive these scouts back!',
       },
     ],
     victoryLines: [
@@ -745,7 +745,7 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Mona',
         portraitUrl: './portraits/mona.jpg',
-        text: 'Ancient temple columns everywhere — they grant solid Land Effect defense! Use them as cover against Vespera’s mages!',
+        text: 'Ancient temple pillars everywhere — use the stonework for cover while we close in on Vespera’s mages!',
       },
     ],
     victoryLines: [
@@ -817,7 +817,7 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
-        text: 'Remember everyone — once any hero reaches Level 10, visit the Camp Sanctuary for Class Promotion!',
+        text: 'We’re growing stronger with every fight — stop by the Sanctuary at camp whenever you’re ready to take your higher vows!',
       },
     ],
     grid: [
@@ -1124,7 +1124,7 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
-        text: 'Onward to the Frostpeak Alps! Act IV begins!',
+        text: 'Onward to the Frostpeak Alps — let’s see what Malakor is hiding in the snow!',
       },
     ],
     grid: [
@@ -1439,7 +1439,7 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Elder Aldric',
         portraitUrl: './portraits/sage.jpg',
-        text: 'Kael’s war-engine is broken! Beyond these peaks lie the Ashfall Wastes and Malakor’s Obsidian Citadel. Act V — the final march!',
+        text: 'Kael’s war-engine is broken! Beyond these peaks lie the Ashfall Wastes and Malakor’s Obsidian Citadel — the final march begins!',
       },
     ],
     grid: [
@@ -1682,7 +1682,7 @@ export const CHRONICLES_BATTLES: ChroniclesBattleDef[] = [
       {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
-        text: 'The Seal ritual is broken! Take a breath, check the Camp Sanctuary for any last Promotions — next is the Obsidian Throne!',
+        text: 'The Seal ritual is broken! Catch your breath and make any final preparations at camp — next is the Obsidian Throne!',
       },
     ],
     grid: [

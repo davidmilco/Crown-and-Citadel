@@ -4,6 +4,14 @@ import { CHRONICLES_ACTS, CHRONICLES_BATTLES } from '@/engine/chronicles/battles
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
 import { chroniclesManhattan, computeChroniclesForecast } from '@/engine/chronicles/engine';
 import {
+  getActInterludeLines,
+  getHeroTownDialogue,
+  getPrologueAlarmLines,
+  getPrologueOpeningLines,
+  getPrologueSisterChat,
+} from '@/engine/chronicles/prologue';
+import { playTurnStartSfx } from '@/audio/sfx';
+import {
   CHRONICLES_HERO_BOOKS,
   CHRONICLES_HERO_ORDER,
   CHRONICLES_SKILLS,
@@ -23,6 +31,7 @@ import {
 } from '@/i18n/chroniclesLocale';
 import { useChroniclesStore } from '@/store/chroniclesStore';
 import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
+import { ChroniclesLevelUpModal } from '@/ui/chronicles/ChroniclesLevelUpModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
 import { ChroniclesTownCanvas } from '@/ui/chronicles/ChroniclesTownCanvas';
 import { SettingsModal } from '@/ui/SettingsModal';
@@ -45,6 +54,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     actionMode,
     selectedSkillId,
     cutaway,
+    levelUpQueue,
+    victoryLevelUpQueue,
     enemyBusy,
     loadForProfile,
     setCampTab,
@@ -56,7 +67,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     chooseSkillMode,
     cancelAction,
     dismissCutaway,
+    dismissLevelUp,
+    proceedFromVictoryModal,
     promoteHero,
+    markPrologueSeen,
+    markActInterludeSeen,
     returnToCamp,
   } = useChroniclesStore();
 
@@ -68,6 +83,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   const [campfireQueue, setCampfireQueue] = useState<
     Array<{ speaker: string; portraitUrl: string; text: string }>
   >([]);
+  const [prologueStage, setPrologueStage] = useState<'none' | 'peaceful' | 'alarm'>('none');
+  const [prologueTalked, setPrologueTalked] = useState<string[]>([]);
+  const [pendingAlarmAfterChat, setPendingAlarmAfterChat] = useState(false);
 
   const toggleBgm = () => {
     const next = !bgmOn;
@@ -78,6 +96,53 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   useEffect(() => {
     loadForProfile(profileId);
   }, [profileId, loadForProfile]);
+
+  // Trigger interactive Prologue on first-ever visit (0 cleared battles & !prologueSeen)
+  useEffect(() => {
+    if (
+      view === 'camp' &&
+      progress.clearedBattleIds.length === 0 &&
+      !progress.prologueSeen &&
+      prologueStage === 'none'
+    ) {
+      setPrologueStage('peaceful');
+      setPrologueTalked([]);
+      setCampTab('town');
+      setCampfireQueue(getPrologueOpeningLines(locale));
+    }
+  }, [view, progress.clearedBattleIds.length, progress.prologueSeen, prologueStage, locale, setCampTab]);
+
+  // Trigger Act II-V Story Interlude once when the player unlocks a new Act
+  useEffect(() => {
+    if (view !== 'camp' || prologueStage !== 'none' || campfireQueue.length > 0) return;
+    const highestAct = (CHRONICLES_BATTLES.find(
+      (b, idx) =>
+        idx > 0 &&
+        progress.clearedBattleIds.includes(CHRONICLES_BATTLES[idx - 1].id) &&
+        !progress.clearedBattleIds.includes(b.id)
+    )?.act ?? 1) as 1 | 2 | 3 | 4 | 5;
+    const seen = progress.seenActInterludes ?? [];
+    if (highestAct > 1 && !seen.includes(highestAct)) {
+      const lines = getActInterludeLines(highestAct, locale);
+      if (lines.length > 0) {
+        markActInterludeSeen(highestAct);
+        setSelectedAct(highestAct);
+        setCampfireQueue(lines);
+      }
+    }
+  }, [view, progress.clearedBattleIds, progress.seenActInterludes, prologueStage, campfireQueue.length, locale, markActInterludeSeen]);
+
+  const triggerPrologueAlarm = () => {
+    playTurnStartSfx(false);
+    setPrologueStage('alarm');
+    setCampfireQueue(getPrologueAlarmLines(locale));
+  };
+
+  const launchPrologueBattle1 = () => {
+    markPrologueSeen();
+    setPrologueStage('none');
+    startBattle(CHRONICLES_BATTLES[0].id);
+  };
 
   // Spoiler-free roster: only show heroes the player has actually recruited so far
   const highestUnlockedBattle = Math.max(
@@ -189,36 +254,68 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 }
                 recruitedHeroes={recruitedHeroes}
                 promotableCount={promotableHeroes.length}
+                prologueStage={prologueStage}
+                prologueHint={
+                  prologueStage === 'peaceful'
+                    ? t('chronicles.prologuePeacefulHint')
+                    : prologueStage === 'alarm'
+                      ? t('chronicles.prologueAlarmHint')
+                      : undefined
+                }
+                onReachEastGate={() => {
+                  if (prologueStage === 'peaceful') {
+                    triggerPrologueAlarm();
+                  } else if (prologueStage === 'alarm') {
+                    launchPrologueBattle1();
+                  }
+                }}
                 onOpenWarTent={() => setCampTab('war_tent')}
                 onOpenSanctuary={() => setCampTab('sanctuary')}
                 onOpenCampfire={() => setCampTab('campfire')}
                 onTalkToHero={(hid) => {
+                  if (prologueStage === 'peaceful') {
+                    const chat = getPrologueSisterChat(hid, locale);
+                    if (chat) {
+                      const nextTalked = prologueTalked.includes(hid)
+                        ? prologueTalked
+                        : [...prologueTalked, hid];
+                      setPrologueTalked(nextTalked);
+                      setCampfireQueue([chat]);
+                      if (nextTalked.length >= 2) {
+                        setPendingAlarmAfterChat(true);
+                      }
+                      return;
+                    }
+                  }
                   const book = CHRONICLES_HERO_BOOKS[hid];
-                  const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
-                  const m = progress.roster[hid];
-                  // Prefer an unlocked campfire banter featuring this hero, else show greeting + live stats
-                  const matchingScene = CHRONICLES_CAMPFIRE_SCENES.filter(
-                    (s) =>
-                      progress.clearedBattleIds.length >= s.unlockAfterBattle &&
-                      s.lines.some((l) => l.portraitUrl === book.portraitUrl)
-                  ).pop();
-                  if (matchingScene) {
-                    setCampfireQueue([...getLocalizedChroniclesCampfire(matchingScene, locale).lines]);
+                  const currentAct = (CHRONICLES_BATTLES.find(
+                    (b) => b.number === highestUnlockedBattle
+                  )?.act ?? 1) as 1 | 2 | 3 | 4 | 5;
+                  const townLine = getHeroTownDialogue(hid, currentAct, locale);
+                  if (townLine) {
+                    setCampfireQueue([townLine]);
                   } else {
+                    const heroMeta = getLocalizedChroniclesHeroMeta(hid, book, locale);
                     setCampfireQueue([
                       {
                         speaker: book.name,
                         portraitUrl: book.portraitUrl,
-                        text: `Lv.${m.level} ${m.promoted ? heroMeta.promotedClass : heroMeta.baseClass} — ${heroMeta.roleSummary} (HP ${m.maxHp}, MP ${m.maxMp}, ATK ${m.atk}, DEF ${m.def}, AGI ${m.agi})`,
+                        text: heroMeta.roleSummary,
                       },
                     ]);
                   }
                 }}
               />
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button className="btn gold" onClick={() => setCampTab('war_tent')}>
-                  ⚔ {t('chronicles.warTentTab')}
-                </button>
+                {prologueStage === 'alarm' ? (
+                  <button className="btn gold" onClick={launchPrologueBattle1}>
+                    ⚔ {t('chronicles.marchToDawnbridge')}
+                  </button>
+                ) : (
+                  <button className="btn gold" onClick={() => setCampTab('war_tent')}>
+                    ⚔ {t('chronicles.warTentTab')}
+                  </button>
+                )}
                 <button className="btn ghost" onClick={() => setCampTab('sanctuary')}>
                   ⛪ {t('chronicles.sanctuaryTab')}
                   {promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
@@ -585,9 +682,23 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           {campTab === 'campfire' && (
             <section style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div>
-                <h2 style={{ color: '#fde047', marginBottom: 10 }}>
-                  🔥 {t('chronicles.campfireBanterTitle')}
-                </h2>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+                  <h2 style={{ color: '#fde047', margin: 0 }}>
+                    🔥 {t('chronicles.campfireBanterTitle')}
+                  </h2>
+                  <button
+                    className="btn ghost"
+                    onClick={() => {
+                      setPrologueStage('peaceful');
+                      setPrologueTalked([]);
+                      setPendingAlarmAfterChat(false);
+                      setCampTab('town');
+                      setCampfireQueue(getPrologueOpeningLines(locale));
+                    }}
+                  >
+                    ▶ {t('chronicles.replayPrologue')}
+                  </button>
+                </div>
                 <div
                   style={{
                     display: 'grid',
@@ -674,12 +785,19 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           )}
         </main>
 
-        {/* Campfire Banter Dialogue Overlay */}
+        {/* Campfire Banter / Prologue Dialogue Overlay */}
         {campfireQueue[0] && (
           <div
             className="modal-backdrop"
             style={{ zIndex: 90, alignItems: 'flex-end', paddingBottom: 36 }}
-            onClick={() => setCampfireQueue((q) => q.slice(1))}
+            onClick={() => {
+              const remaining = campfireQueue.slice(1);
+              setCampfireQueue(remaining);
+              if (remaining.length === 0 && pendingAlarmAfterChat) {
+                setPendingAlarmAfterChat(false);
+                triggerPrologueAlarm();
+              }
+            }}
           >
             <div
               style={{
@@ -910,51 +1028,123 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             {activeUnit && activeUnit.faction === 'party' && battle.status === 'active' && (
               <>
                 {(actionMode === 'move' || actionMode === 'menu') && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <p className="muted small" style={{ margin: '0 0 4px 0' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <p className="muted small" style={{ margin: 0 }}>
                       {stagedMove ? t('chronicles.stagedHint') : t('chronicles.readyHint')}
                     </p>
-                    <button className="btn gold" onClick={chooseAttackMode}>
-                      ⚔ {t('chronicles.attackRange', { min: activeUnit.minRange, max: activeUnit.maxRange })}
-                    </button>
-                    {activeUnit.skills.map((sid) => {
-                      const rawSk = CHRONICLES_SKILLS[sid];
-                      if (!rawSk) return null;
-                      const sk = getLocalizedChroniclesSkill(rawSk, locale);
-                      const canAfford = activeUnit.mp >= sk.mpCost;
-                      return (
-                        <button
-                          key={sid}
-                          className="btn ghost"
-                          disabled={!canAfford}
-                          onClick={() => chooseSkillMode(sid)}
-                          title={sk.description}
+
+                    {/* Pinned Top Command Bar (Attack | Wait | Reset — ALWAYS in the exact same position!) */}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr auto',
+                        gap: 6,
+                      }}
+                    >
+                      <button
+                        className="btn gold"
+                        style={{ padding: '8px 6px', fontSize: '0.84rem' }}
+                        onClick={chooseAttackMode}
+                        title={t('chronicles.attackRange', {
+                          min: activeUnit.minRange,
+                          max: activeUnit.maxRange,
+                        })}
+                      >
+                        ⚔ {t('common.attack')} ({activeUnit.minRange}–{activeUnit.maxRange})
+                      </button>
+                      <button
+                        className="btn ghost"
+                        style={{ padding: '8px 6px', fontSize: '0.84rem' }}
+                        onClick={chooseWait}
+                      >
+                        🛡 {t('chronicles.waitBtn')}
+                      </button>
+                      <button
+                        className="btn ghost"
+                        style={{
+                          padding: '8px 10px',
+                          fontSize: '0.84rem',
+                          opacity: stagedMove ? 1 : 0.38,
+                        }}
+                        disabled={!stagedMove}
+                        onClick={cancelAction}
+                        title={t('chronicles.resetMove')}
+                        aria-label={t('chronicles.resetMove')}
+                      >
+                        ↩
+                      </button>
+                    </div>
+
+                    {/* Compact 2-Column Skills / Spells Tray */}
+                    {activeUnit.skills.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
+                            fontSize: '0.73rem',
+                            color: '#94a3b8',
+                            fontWeight: 700,
+                            paddingTop: 2,
+                            borderTop: '1px solid rgba(148, 163, 184, 0.18)',
                           }}
                         >
-                          <span>
-                            ✨ {sk.name}
-                            {sk.area !== 'single' ? ` (${sk.area === 'cross' ? '+' : '◇'})` : ''}
+                          <span>✨ Skills</span>
+                          <span style={{ color: '#93c5fd' }}>
+                            MP {activeUnit.mp}/{activeUnit.maxMp}
                           </span>
-                          <small style={{ color: canAfford ? '#93c5fd' : '#64748b' }}>
-                            {sk.mpCost} MP
-                          </small>
-                        </button>
-                      );
-                    })}
-                    <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                      <button className="btn ghost" style={{ flex: 1 }} onClick={chooseWait}>
-                        🛡 {t('chronicles.waitBtn')}
-                      </button>
-                      {stagedMove && (
-                        <button className="btn ghost" style={{ flex: 1 }} onClick={cancelAction}>
-                          ↩ {t('chronicles.resetMove')}
-                        </button>
-                      )}
-                    </div>
+                        </div>
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                            gap: 5,
+                          }}
+                        >
+                          {activeUnit.skills.map((sid) => {
+                            const rawSk = CHRONICLES_SKILLS[sid];
+                            if (!rawSk) return null;
+                            const sk = getLocalizedChroniclesSkill(rawSk, locale);
+                            const canAfford = activeUnit.mp >= sk.mpCost;
+                            return (
+                              <button
+                                key={sid}
+                                className="btn ghost"
+                                disabled={!canAfford}
+                                onClick={() => chooseSkillMode(sid)}
+                                title={sk.description}
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'flex-start',
+                                  gap: 2,
+                                  padding: '6px 8px',
+                                  fontSize: '0.76rem',
+                                  textAlign: 'left',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    width: '100%',
+                                  }}
+                                >
+                                  {sk.name}
+                                  {sk.area !== 'single' ? (sk.area === 'cross' ? ' +' : ' ◇') : ''}
+                                </span>
+                                <small style={{ color: canAfford ? '#93c5fd' : '#64748b' }}>
+                                  {sk.mpCost} MP
+                                </small>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1146,8 +1336,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         </aside>
       </main>
 
-      {/* Story Dialogue Overlay */}
-      {currentDialogue && !cutaway && (
+      {/* Story Dialogue Overlay (waits for Cutaway & Level-Up celebrations to finish!) */}
+      {currentDialogue && !cutaway && levelUpQueue.length === 0 && (
         <div
           className="modal-backdrop"
           style={{ zIndex: 85, alignItems: 'flex-end', paddingBottom: 36 }}
@@ -1196,8 +1386,21 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
       {/* HD-2D Cutaway Combat Stage */}
       {cutaway && <ChroniclesCutawayModal cutaway={cutaway} onDismiss={dismissCutaway} />}
 
+      {/* Dedicated Golden Level-Up Celebration Modal (requires explicit acknowledgement!) */}
+      {!cutaway && levelUpQueue[0] && (
+        <ChroniclesLevelUpModal
+          event={levelUpQueue[0]}
+          member={progress.roster[levelUpQueue[0].heroId]}
+          remainingCount={levelUpQueue.length}
+          onAcknowledge={dismissLevelUp}
+        />
+      )}
+
       {/* Victory / Retreat Summary Modal */}
-      {battle.status !== 'active' && !cutaway && dialogueQueue.length === 0 && (
+      {battle.status !== 'active' &&
+        !cutaway &&
+        levelUpQueue.length === 0 &&
+        dialogueQueue.length === 0 && (
         <div className="modal-backdrop" style={{ zIndex: 88 }}>
           <div className="settings-modal" style={{ maxWidth: 460, textAlign: 'center' }}>
             <div className="settings-header">
@@ -1213,8 +1416,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   ? t('chronicles.victoryDesc')
                   : t('chronicles.retreatDesc')}
               </p>
-              <button className="btn gold" onClick={returnToCamp}>
-                ⛺ {t('chronicles.returnToCamp')}
+              <button
+                className="btn gold"
+                onClick={battle.status === 'victory' ? proceedFromVictoryModal : returnToCamp}
+              >
+                {battle.status === 'victory' && victoryLevelUpQueue.length > 0
+                  ? `★ ${t('chronicles.cutawayContinue')}`
+                  : `⛺ ${t('chronicles.returnToCamp')}`}
               </button>
             </div>
           </div>

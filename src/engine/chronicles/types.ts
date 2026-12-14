@@ -122,6 +122,8 @@ export interface ChroniclesProgress {
   roster: Record<ChroniclesHeroId, ChroniclesRosterMember>;
   clearedBattleIds: string[];
   battlesPlayed: number;
+  prologueSeen?: boolean;
+  seenActInterludes?: number[];
 }
 
 export interface ChroniclesCoord {
@@ -193,6 +195,7 @@ export interface ChroniclesLevelUpEvent {
   heroName: string;
   newLevel: number;
   gains: { hp: number; mp: number; atk: number; def: number; agi: number };
+  learnedSkillId?: string;
   learnedSkillName?: string;
 }
 
@@ -287,5 +290,7 @@ export interface ChroniclesBattleState {
   status: 'active' | 'victory' | 'retreat';
   log: string[];
   lastCutaway: ChroniclesCutawayEvent | null;
+  recentLevelUps?: ChroniclesLevelUpEvent[];
+  victoryLevelUps?: ChroniclesLevelUpEvent[];
   cutawaySeq: number;
 }

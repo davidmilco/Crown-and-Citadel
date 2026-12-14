@@ -340,16 +340,16 @@ const BATTLE_LOCALE: Record<
     },
     intro: [
       {
-        es: '¡Incursores de Ironhold tomaron Puente del Alba! Recuerden: ¡incluso con 1 PV golpeamos con toda nuestra fuerza!',
-        pt: 'Invasores de Ironhold tomaram a Ponte da Aurora! Lembrem-se: mesmo com 1 PV atacamos com força total!',
+        es: '¡Incursores de Ironhold tomaron Puente del Alba! ¡Mantengan la línea — no cederemos ni un paso de Solaria!',
+        pt: 'Invasores de Ironhold tomaram a Ponte da Aurora! Mantenham a linha — não cederemos um palmo de Solaria!',
       },
       {
-        es: 'Miren la barra de Agilidad arriba para encadenar turnos. ¡Mis hechizos Llamarada atraviesan cualquier armadura!',
-        pt: 'Observem a barra de Agilidade no topo para encadear turnos. Minhas magias Chama atravessam qualquer armadura!',
+        es: 'Que se escondan tras hierro pesado — ¡mis llamas atravesarán sus escudos sin problema!',
+        pt: 'Deixem que se escondam atrás de ferro pesado — minhas chamas atravessarão seus escudos!',
       },
       {
-        es: 'Y hay un Santuario Solar tras el puente — ¡esperar allí restaura PV y PM!',
-        pt: 'E há um Santuário Solar logo após a ponte — aguardar nele restaura PV e PM!',
+        es: 'Y el antiguo Santuario Solar aún brilla al otro lado del río. ¡Si alguien recibe un golpe duro, busque su luz!',
+        pt: 'E o antigo Santuário Solar ainda brilha do outro lado do rio. Se alguém levar um golpe duro, busque sua luz!',
       },
     ],
     victory: [
@@ -388,8 +388,8 @@ const BATTLE_LOCALE: Record<
         pt: 'Graças ao sol vocês chegaram! Os batedores me cercaram junto ao santuário. Minhas curas manterão todos de pé!',
       },
       {
-        es: '¡Bienvenida, Sera! Aprovechen el bosque (+25% DEF) y acaben con la emboscada!',
-        pt: 'Bem-vinda, Sera! Aproveitem a floresta (+25% DEF) e acabem com a emboscada!',
+        es: '¡Bienvenida, Sera! ¡Usen la espesura del bosque como cobertura y hagan retroceder a estos exploradores!',
+        pt: 'Bem-vinda, Sera! Usem as árvores como cobertura e façam esses batedores recuarem!',
       },
     ],
     victory: [
@@ -500,8 +500,8 @@ const BATTLE_LOCALE: Record<
     subtitle: { es: 'Rompiendo la guardia exterior del santuario', pt: 'Rompendo a guarda externa do santuário' },
     intro: [
       {
-        es: '¡Columnas antiguas por todas partes! Dan gran defensa de terreno — ¡úsenlas contra los magos de Vespera!',
-        pt: 'Colunas antigas por toda parte! Elas dão ótima defesa de terreno — usem-nas contra os magos de Vespera!',
+        es: '¡Columnas antiguas por todas partes! Usen la piedra como cobertura mientras avanzamos sobre los magos de Vespera.',
+        pt: 'Colunas antigas por toda parte! Usem a pedra como cobertura enquanto avançamos sobre os magos de Vespera.',
       },
     ],
     victory: [
@@ -530,8 +530,8 @@ const BATTLE_LOCALE: Record<
         pt: 'Vespera fugiu, mas quebrou o primeiro selo. Restam dois: um nos Desfiladeiros Rubros e outro no Pico Gelado!',
       },
       {
-        es: '¡Recuerden: al llegar al Nivel 10, visiten el Santuario del Campamento para ascender de clase!',
-        pt: 'Lembrem-se: ao chegar ao Nível 10, visitem o Santuário do Acampamento para promover de classe!',
+        es: 'Nos volvemos más fuertes en cada combate — ¡pasen por el Santuario del campamento cuando estén listos para sus votos superiores!',
+        pt: 'Ficamos mais fortes a cada luta — passem no Santuário do acampamento quando estiverem prontos para seus votos superiores!',
       },
     ],
   },
@@ -618,8 +618,8 @@ const BATTLE_LOCALE: Record<
         pt: 'Bem lutado… Subam ao Passo do Pico Gelado. Se Malakor usar magia sombria contra inocentes, voltaremos a conversar.',
       },
       {
-        es: '¡Adelante hacia los Alpes de Cumbre Helada! ¡Comienza el Acto IV!',
-        pt: 'Avante para os Alpes do Pico Gelado! Começa o Ato IV!',
+        es: '¡Adelante hacia los Alpes de Cumbre Helada — veamos qué oculta Malakor entre la nieve!',
+        pt: 'Avante para os Alpes do Pico Gelado — vamos ver o que Malakor esconde na neve!',
       },
     ],
   },
@@ -710,8 +710,8 @@ const BATTLE_LOCALE: Record<
     ],
     victory: [
       {
-        es: '¡La máquina de guerra de Kael cayó! Más allá aguardan los Yermos de Ceniza y Malakor. ¡Acto V — la marcha final!',
-        pt: 'A máquina de guerra de Kael caiu! Além destes picos ficam os Ermos de Cinza e Malakor. Ato V — a marcha final!',
+        es: '¡La máquina de guerra de Kael cayó! Más allá aguardan los Yermos de Ceniza y la Ciudadela de Obsidiana — ¡comienza la marcha final!',
+        pt: 'A máquina de guerra de Kael caiu! Além destes picos ficam os Ermos de Cinza e a Cidadela de Obsidiana — começa a marcha final!',
       },
     ],
   },
@@ -774,8 +774,8 @@ const BATTLE_LOCALE: Record<
     ],
     victory: [
       {
-        es: '¡El ritual se rompió! Revisen el Santuario del Campamento para cualquier última Promoción — ¡sigue el Trono!',
-        pt: 'O ritual foi quebrado! Confiram o Santuário do Acampamento para qualquer última Promoção — a seguir, o Trono!',
+        es: '¡El ritual se rompió! Tomen aliento y preparen todo en el campamento — ¡lo próximo es el Trono de Obsidiana!',
+        pt: 'O ritual foi quebrado! Recuperem o fôlego e façam os últimos preparativos no acampamento — a seguir, o Trono de Obsidiana!',
       },
     ],
   },

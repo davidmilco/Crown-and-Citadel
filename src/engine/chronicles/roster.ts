@@ -766,6 +766,7 @@ export function awardHeroXp(
       heroName: book.name,
       newLevel: updated.level,
       gains,
+      learnedSkillId: newLearn?.skillId,
       learnedSkillName: newLearn ? CHRONICLES_SKILLS[newLearn.skillId]?.name : undefined,
     });
   }

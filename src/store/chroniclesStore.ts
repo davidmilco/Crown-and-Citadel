@@ -31,6 +31,7 @@ import type {
   ChroniclesCoord,
   ChroniclesCutawayEvent,
   ChroniclesHeroId,
+  ChroniclesLevelUpEvent,
   ChroniclesProgress,
 } from '@/engine/chronicles/types';
 
@@ -49,6 +50,8 @@ function loadChroniclesProgress(profileId: string): ChroniclesProgress {
       roster: { ...fallback.roster, ...(parsed.roster ?? {}) },
       clearedBattleIds: Array.isArray(parsed.clearedBattleIds) ? parsed.clearedBattleIds : [],
       battlesPlayed: typeof parsed.battlesPlayed === 'number' ? parsed.battlesPlayed : 0,
+      prologueSeen: Boolean(parsed.prologueSeen),
+      seenActInterludes: Array.isArray(parsed.seenActInterludes) ? parsed.seenActInterludes : [],
     };
   } catch {
     return createInitialChroniclesProgress();
@@ -84,6 +87,9 @@ export interface ChroniclesStore {
   actionMode: 'move' | 'menu' | 'attack' | 'skill';
   selectedSkillId: string | null;
   cutaway: ChroniclesCutawayEvent | null;
+  levelUpQueue: ChroniclesLevelUpEvent[];
+  victoryLevelUpQueue: ChroniclesLevelUpEvent[];
+  pendingReturnToCamp: boolean;
   enemyBusy: boolean;
 
   loadForProfile: (profileId: string) => void;
@@ -96,7 +102,11 @@ export interface ChroniclesStore {
   chooseSkillMode: (skillId: string) => void;
   cancelAction: () => void;
   dismissCutaway: () => void;
+  dismissLevelUp: () => void;
+  proceedFromVictoryModal: () => void;
   promoteHero: (heroId: ChroniclesHeroId) => void;
+  markPrologueSeen: () => void;
+  markActInterludeSeen: (act: number) => void;
   returnToCamp: () => void;
   resetChronicles: () => void;
 }
@@ -154,6 +164,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       !st.battle ||
       st.battle.status !== 'active' ||
       st.cutaway !== null ||
+      st.levelUpQueue.length > 0 ||
       st.dialogueQueue.length > 0 ||
       st.enemyBusy
     ) {
@@ -218,6 +229,8 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           battle: nextBattle,
           progress: nextProgress,
           cutaway: nextBattle.lastCutaway,
+          levelUpQueue: [...latest.levelUpQueue, ...(nextBattle.recentLevelUps ?? [])],
+          victoryLevelUpQueue: [...latest.victoryLevelUpQueue, ...(nextBattle.victoryLevelUps ?? [])],
           dialogueQueue: victoryLines,
           enemyBusy: false,
           stagedMove: null,
@@ -226,7 +239,11 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           selectedSkillId: null,
         });
 
-        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+        if (
+          !nextBattle.lastCutaway &&
+          (nextBattle.recentLevelUps ?? []).length === 0 &&
+          nextBattle.status === 'active'
+        ) {
           maybeScheduleEnemyTurn();
         }
       }, moveMs);
@@ -246,6 +263,9 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
     actionMode: 'move',
     selectedSkillId: null,
     cutaway: null,
+    levelUpQueue: [],
+    victoryLevelUpQueue: [],
+    pendingReturnToCamp: false,
     enemyBusy: false,
 
     loadForProfile: (profileId) => {
@@ -262,6 +282,9 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         actionMode: 'move',
         selectedSkillId: null,
         cutaway: null,
+        levelUpQueue: [],
+        victoryLevelUpQueue: [],
+        pendingReturnToCamp: false,
         enemyBusy: false,
       });
     },
@@ -283,6 +306,9 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         actionMode: 'move',
         selectedSkillId: null,
         cutaway: null,
+        levelUpQueue: [],
+        victoryLevelUpQueue: [],
+        pendingReturnToCamp: false,
         enemyBusy: false,
       });
     },
@@ -301,6 +327,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         st.battle.status !== 'active' ||
         st.enemyBusy ||
         st.cutaway ||
+        st.levelUpQueue.length > 0 ||
         st.dialogueQueue.length > 0
       ) {
         return;
@@ -361,9 +388,15 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
               actionMode: 'move',
               selectedSkillId: null,
               cutaway: nextBattle.lastCutaway,
+              levelUpQueue: [...st.levelUpQueue, ...(nextBattle.recentLevelUps ?? [])],
+              victoryLevelUpQueue: [...st.victoryLevelUpQueue, ...(nextBattle.victoryLevelUps ?? [])],
               dialogueQueue: victoryLines,
             });
-            if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+            if (
+              !nextBattle.lastCutaway &&
+              (nextBattle.recentLevelUps ?? []).length === 0 &&
+              nextBattle.status === 'active'
+            ) {
               maybeScheduleEnemyTurn();
             }
           }
@@ -400,9 +433,15 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           actionMode: 'move',
           selectedSkillId: null,
           cutaway: nextBattle.lastCutaway,
+          levelUpQueue: [...st.levelUpQueue, ...(nextBattle.recentLevelUps ?? [])],
+          victoryLevelUpQueue: [...st.victoryLevelUpQueue, ...(nextBattle.victoryLevelUps ?? [])],
           dialogueQueue: victoryLines,
         });
-        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+        if (
+          !nextBattle.lastCutaway &&
+          (nextBattle.recentLevelUps ?? []).length === 0 &&
+          nextBattle.status === 'active'
+        ) {
           maybeScheduleEnemyTurn();
         }
         return;
@@ -433,9 +472,15 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           actionMode: 'move',
           selectedSkillId: null,
           cutaway: nextBattle.lastCutaway,
+          levelUpQueue: [...st.levelUpQueue, ...(nextBattle.recentLevelUps ?? [])],
+          victoryLevelUpQueue: [...st.victoryLevelUpQueue, ...(nextBattle.victoryLevelUps ?? [])],
           dialogueQueue: victoryLines,
         });
-        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+        if (
+          !nextBattle.lastCutaway &&
+          (nextBattle.recentLevelUps ?? []).length === 0 &&
+          nextBattle.status === 'active'
+        ) {
           maybeScheduleEnemyTurn();
         }
       }
@@ -455,6 +500,10 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       );
       saveChroniclesProgress(st.profileId, nextProgress);
       playSelectSfx();
+      const victoryLines =
+        nextBattle.status === 'victory' && st.activeBattleDef
+          ? [...st.activeBattleDef.victoryLines]
+          : [];
       set({
         battle: nextBattle,
         progress: nextProgress,
@@ -462,8 +511,13 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         moveAnim: null,
         actionMode: 'move',
         selectedSkillId: null,
+        levelUpQueue: [...st.levelUpQueue, ...(nextBattle.recentLevelUps ?? [])],
+        victoryLevelUpQueue: [...st.victoryLevelUpQueue, ...(nextBattle.victoryLevelUps ?? [])],
+        dialogueQueue: victoryLines,
       });
-      maybeScheduleEnemyTurn();
+      if ((nextBattle.recentLevelUps ?? []).length === 0 && nextBattle.status === 'active') {
+        maybeScheduleEnemyTurn();
+      }
     },
 
     chooseAttackMode: () => set({ actionMode: 'attack', selectedSkillId: null }),
@@ -493,8 +547,13 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           actionMode: 'move',
           selectedSkillId: null,
           cutaway: nextBattle.lastCutaway,
+          levelUpQueue: [...st.levelUpQueue, ...(nextBattle.recentLevelUps ?? [])],
         });
-        if (!nextBattle.lastCutaway && nextBattle.status === 'active') {
+        if (
+          !nextBattle.lastCutaway &&
+          (nextBattle.recentLevelUps ?? []).length === 0 &&
+          nextBattle.status === 'active'
+        ) {
           maybeScheduleEnemyTurn();
         }
         return;
@@ -515,7 +574,34 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
     dismissCutaway: () => {
       if (!get().cutaway) return;
       set({ cutaway: null, moveAnim: null });
-      maybeScheduleEnemyTurn();
+      if (get().levelUpQueue.length === 0) {
+        maybeScheduleEnemyTurn();
+      }
+    },
+
+    dismissLevelUp: () => {
+      set((s) => ({ levelUpQueue: s.levelUpQueue.slice(1) }));
+      const st = get();
+      if (st.levelUpQueue.length === 0) {
+        if (st.pendingReturnToCamp) {
+          st.returnToCamp();
+        } else if (!st.cutaway) {
+          maybeScheduleEnemyTurn();
+        }
+      }
+    },
+
+    proceedFromVictoryModal: () => {
+      const st = get();
+      if (st.victoryLevelUpQueue.length > 0) {
+        set({
+          levelUpQueue: [...st.victoryLevelUpQueue],
+          victoryLevelUpQueue: [],
+          pendingReturnToCamp: true,
+        });
+      } else {
+        st.returnToCamp();
+      }
     },
 
     promoteHero: (heroId) => {
@@ -534,6 +620,26 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       set({ progress: nextProgress });
     },
 
+    markPrologueSeen: () => {
+      const st = get();
+      if (st.progress.prologueSeen) return;
+      const nextProgress: ChroniclesProgress = { ...st.progress, prologueSeen: true };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      set({ progress: nextProgress });
+    },
+
+    markActInterludeSeen: (act) => {
+      const st = get();
+      const seen = st.progress.seenActInterludes ?? [];
+      if (seen.includes(act)) return;
+      const nextProgress: ChroniclesProgress = {
+        ...st.progress,
+        seenActInterludes: [...seen, act],
+      };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      set({ progress: nextProgress });
+    },
+
     returnToCamp: () => {
       setBgmTrack('realm_map');
       set({
@@ -545,6 +651,9 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         actionMode: 'move',
         selectedSkillId: null,
         cutaway: null,
+        levelUpQueue: [],
+        victoryLevelUpQueue: [],
+        pendingReturnToCamp: false,
         enemyBusy: false,
       });
     },

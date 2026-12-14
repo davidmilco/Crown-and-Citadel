@@ -452,7 +452,8 @@ function advanceTurn(state: ChroniclesBattleState): ChroniclesBattleState['statu
 function applyChestPickup(
   state: ChroniclesBattleState,
   progress: ChroniclesProgress,
-  actor: ChroniclesUnit
+  actor: ChroniclesUnit,
+  outLevelUps: ChroniclesLevelUpEvent[]
 ): void {
   if (actor.faction !== 'party' || actor.hp <= 0) return;
   const chest = state.chests.find((c) => !c.opened && c.x === actor.x && c.y === actor.y);
@@ -470,6 +471,7 @@ function applyChestPickup(
   if (chest.rewardXp > 0 && actor.heroId) {
     const res = awardHeroXp(progress.roster[actor.heroId], chest.rewardXp, state.rngState + 77);
     progress.roster[actor.heroId] = res.updated;
+    outLevelUps.push(...res.levelUps);
     actor.level = res.updated.level;
     actor.xp = res.updated.xp;
     actor.maxHp = res.updated.maxHp;
@@ -523,10 +525,15 @@ export function executeChroniclesAction(
   actor.x = action.moveTo.x;
   actor.y = action.moveTo.y;
 
+  const actionLevelUps: ChroniclesLevelUpEvent[] = [];
+  const victoryLevelUps: ChroniclesLevelUpEvent[] = [];
+  state.recentLevelUps = [];
+  state.victoryLevelUps = [];
+
   if (action.type === 'WAIT') {
     actor.actedThisRound = true;
     state.lastCutaway = null;
-    applyChestPickup(state, progress, actor);
+    applyChestPickup(state, progress, actor, actionLevelUps);
     applyShrineEndOfTurnHeal(state, actor);
     const waitStatus = advanceTurn(state);
     if (waitStatus === 'victory') {
@@ -542,8 +549,11 @@ export function executeChroniclesAction(
         const bonus = deployedIds.has(hid) ? 25 : 15;
         const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
         progress.roster[hid] = res.updated;
+        if (deployedIds.has(hid)) victoryLevelUps.push(...res.levelUps);
       }
     }
+    state.recentLevelUps = actionLevelUps;
+    state.victoryLevelUps = victoryLevelUps;
     return { state, progress };
   }
 
@@ -784,7 +794,8 @@ export function executeChroniclesAction(
   }
 
   actor.actedThisRound = true;
-  applyChestPickup(state, progress, actor);
+  actionLevelUps.push(...levelUps);
+  applyChestPickup(state, progress, actor, actionLevelUps);
   applyShrineEndOfTurnHeal(state, actor);
 
   if (hits.length > 0) {
@@ -827,9 +838,12 @@ export function executeChroniclesAction(
       const bonus = deployedIds.has(hid) ? 25 : 15;
       const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
       progress.roster[hid] = res.updated;
+      if (deployedIds.has(hid)) victoryLevelUps.push(...res.levelUps);
     }
   }
 
+  state.recentLevelUps = actionLevelUps;
+  state.victoryLevelUps = victoryLevelUps;
   return { state, progress };
 }
 
