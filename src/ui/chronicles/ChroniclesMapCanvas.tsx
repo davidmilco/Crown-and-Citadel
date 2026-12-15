@@ -349,13 +349,23 @@ export function ChroniclesMapCanvas({
               : getChroniclesTerrainImage(battle.biome, tile.terrain);
 
           if (tileImg) {
-            // Auto-orient bridges vertically if water is on the left/right sides
+            // Auto-orient bridges vertically whenever they span North-South across water (including 2-4 tile wide gangplanks!)
+            const isWaterOrBridge = (tx: number, ty: number) => {
+              const t = battle.tiles[ty]?.[tx]?.terrain;
+              return t === 'water' || t === 'bridge';
+            };
+            const landN = Boolean(battle.tiles[y - 1]?.[x] && !isWaterOrBridge(x, y - 1));
+            const landS = Boolean(battle.tiles[y + 1]?.[x] && !isWaterOrBridge(x, y + 1));
+            const landW = Boolean(battle.tiles[y]?.[x - 1] && !isWaterOrBridge(x - 1, y));
+            const landE = Boolean(battle.tiles[y]?.[x + 1] && !isWaterOrBridge(x + 1, y));
             const isVerticalBridge =
               tile.terrain === 'bridge' &&
-              (battle.tiles[y]?.[x - 1]?.terrain === 'water' ||
-                battle.tiles[y]?.[x + 1]?.terrain === 'water') &&
-              battle.tiles[y - 1]?.[x]?.terrain !== 'water' &&
-              battle.tiles[y + 1]?.[x]?.terrain !== 'water';
+              !landW &&
+              !landE &&
+              (landN ||
+                landS ||
+                battle.tiles[y]?.[x - 1]?.terrain === 'water' ||
+                battle.tiles[y]?.[x + 1]?.terrain === 'water');
 
             // Auto-orient indoor royal carpet horizontally when its horizontal run is longer than its vertical run!
             let isHorizontalCarpet = false;
@@ -573,16 +583,28 @@ export function ChroniclesMapCanvas({
               }
             } else if (hoveredCoord) {
               const dist = chroniclesManhattan(origin, hoveredCoord);
-              if (dist >= sk.minRange && dist <= sk.maxRange) {
+              const hasEnemyAtHover = battle.units.some(
+                (u) => u.hp > 0 && u.faction === 'enemy' && u.x === hoveredCoord.x && u.y === hoveredCoord.y
+              );
+              if (dist >= sk.minRange && dist <= sk.maxRange && (isAlly || hasEnemyAtHover)) {
                 const area = getAreaCoords(battle, hoveredCoord, sk.area, origin);
                 const pulse = 0.45 + Math.sin(now / 170) * 0.18;
                 for (const ac of area) {
+                  const splashDist = chroniclesManhattan(hoveredCoord, ac);
+                  const alphaScale =
+                    !isAlly && (sk.area === 'cross' || sk.area === 'diamond')
+                      ? splashDist === 0
+                        ? 1.0
+                        : splashDist === 1
+                          ? 0.72
+                          : 0.48
+                      : 1.0;
                   ctx.fillStyle = isAlly
                     ? `rgba(74, 222, 128, ${pulse})`
-                    : `rgba(251, 146, 60, ${pulse})`;
+                    : `rgba(251, 146, 60, ${(pulse * alphaScale).toFixed(2)})`;
                   ctx.fillRect(ac.x * CELL + 2, ac.y * CELL + 2, CELL - 4, CELL - 4);
-                  ctx.strokeStyle = isAlly ? '#bbf7d0' : '#fde047';
-                  ctx.lineWidth = 2.5;
+                  ctx.strokeStyle = isAlly ? '#bbf7d0' : splashDist === 0 ? '#fef08a' : '#fdba74';
+                  ctx.lineWidth = splashDist === 0 ? 2.8 : 1.8;
                   ctx.strokeRect(ac.x * CELL + 3, ac.y * CELL + 3, CELL - 6, CELL - 6);
                 }
               }

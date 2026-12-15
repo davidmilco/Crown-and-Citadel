@@ -999,12 +999,12 @@ export const BOOK3_TOWNS: Record<
 // ============================================================================
 
 export const BOOK2_BATTLE_NODES: TrilogyBattleNode[] = [
-  // Act VI — The Shattered Sea
-  { battleNumber: 26, battleId: 'chronicles_b26_stormport_reckoning', book: 2, act: 6, x: 5, y: 17, mapPos: { x: 13.0, y: 77.0 }, shortName: { en: 'B26: Stormport Reckoning', es: 'B26: Juicio en Puerto', pt: 'B26: Ajuste no Porto' } },
-  { battleNumber: 27, battleId: 'chronicles_b27_boarding_ironwake', book: 2, act: 6, x: 6, y: 15, mapPos: { x: 18.0, y: 63.0 }, shortName: { en: 'B27: Boarding Ironwake', es: 'B27: Abordaje Ironwake', pt: 'B27: Abordagem Ironwake' } },
-  { battleNumber: 28, battleId: 'chronicles_b28_reef_broken_masts', book: 2, act: 6, x: 7, y: 14, mapPos: { x: 25.5, y: 64.0 }, shortName: { en: 'B28: Reef of Masts', es: 'B28: Arrecife Mástiles', pt: 'B28: Recife Mastros' } },
-  { battleNumber: 29, battleId: 'chronicles_b29_eye_of_maelstrom', book: 2, act: 6, x: 8, y: 13, mapPos: { x: 31.5, y: 74.0 }, shortName: { en: 'B29: Eye of Maelstrom', es: 'B29: Ojo del Remolino', pt: 'B29: Olho do Turbilhão' } },
-  { battleNumber: 30, battleId: 'chronicles_b30_vesperas_last_stand', book: 2, act: 6, x: 9, y: 12, mapPos: { x: 15.0, y: 51.5 }, shortName: { en: 'B30: Vespera’s Stand', es: 'B30: Defensa de Vespera', pt: 'B30: Defesa de Vespera' } },
+  // Act VI — The Shattered Sea (all 5 landmarks tightly mapped to the South-West Peninsula + Southern Mayan Temple!)
+  { battleNumber: 26, battleId: 'chronicles_b26_stormport_reckoning', book: 2, act: 6, x: 5, y: 17, mapPos: { x: 18.0, y: 74.0 }, shortName: { en: 'B26: Stormport Reckoning', es: 'B26: Juicio en Puerto', pt: 'B26: Ajuste no Porto' } },
+  { battleNumber: 27, battleId: 'chronicles_b27_boarding_ironwake', book: 2, act: 6, x: 6, y: 15, mapPos: { x: 12.5, y: 78.5 }, shortName: { en: 'B27: Boarding Ironwake', es: 'B27: Abordaje Ironwake', pt: 'B27: Abordagem Ironwake' } },
+  { battleNumber: 28, battleId: 'chronicles_b28_reef_broken_masts', book: 2, act: 6, x: 7, y: 14, mapPos: { x: 26.5, y: 81.5 }, shortName: { en: 'B28: Reef of Masts', es: 'B28: Arrecife Mástiles', pt: 'B28: Recife Mastros' } },
+  { battleNumber: 29, battleId: 'chronicles_b29_eye_of_maelstrom', book: 2, act: 6, x: 8, y: 13, mapPos: { x: 34.0, y: 74.5 }, shortName: { en: 'B29: Palm Cove', es: 'B29: Cala de Palmas', pt: 'B29: Enseada Palmeiras' } },
+  { battleNumber: 30, battleId: 'chronicles_b30_vesperas_last_stand', book: 2, act: 6, x: 9, y: 12, mapPos: { x: 15.0, y: 51.5 }, shortName: { en: 'B30: Sunstone Temple', es: 'B30: Templo Piedrasol', pt: 'B30: Templo Pedrassol' } },
   // Act VII — The Emerald Canopy
   { battleNumber: 31, battleId: 'chronicles_b31_verdant_landing', book: 2, act: 7, x: 10, y: 10, mapPos: { x: 22.0, y: 47.0 }, shortName: { en: 'B31: Verdant Landing', es: 'B31: Desembarco Verde', pt: 'B31: Desembarque Verde' } },
   { battleNumber: 32, battleId: 'chronicles_b32_canopy_bridges', book: 2, act: 7, x: 11, y: 8, mapPos: { x: 30.5, y: 34.5 }, shortName: { en: 'B32: Canopy Bridges', es: 'B32: Puentes del Dosel', pt: 'B32: Pontes da Copa' } },

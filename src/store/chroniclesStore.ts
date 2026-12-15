@@ -512,6 +512,13 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         } else {
           const dist = chroniclesManhattan(origin, coord);
           if (dist < skill.minRange || dist > skill.maxRange) return;
+          // Classic Shining Force rule: offensive spells must center on an enemy unit (no empty-air reach stretching!)
+          if (skill.targetKind === 'enemy') {
+            const hasEnemy = st.battle.units.some(
+              (u) => u.hp > 0 && u.faction === 'enemy' && u.x === coord.x && u.y === coord.y
+            );
+            if (!hasEnemy) return;
+          }
         }
 
         const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(

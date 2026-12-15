@@ -833,9 +833,13 @@ export function executeChroniclesAction(
             isCrit = roll() < 0.14 + getEffectiveAgi(actor) * 0.005 + underdogCrit;
             dmg = Math.max(1, Math.round(raw * skill.physicalMult * flyerBonus * (isCrit ? 1.5 : 1)));
           } else if (skill.power > 0) {
-            // Magic/Holy ignores physical DEF & terrain cover! Scales cleanly across Books I–III
+            // Magic/Holy ignores physical DEF & terrain cover, with epicenter AoE falloff (100% / 80% / 60%)
             const variance = 0.92 + roll() * 0.16;
-            dmg = Math.max(1, Math.round(computeMagicSkillDamage(actor, skill.power) * variance));
+            const falloff = computeAoeFalloffMult(skill.area, action.targetCoord, target);
+            dmg = Math.max(
+              1,
+              Math.round(computeMagicSkillDamage(actor, skill.power) * falloff * variance)
+            );
           }
           if (dmg > 0) {
             target.hp = Math.max(0, target.hp - dmg);
@@ -1000,6 +1004,24 @@ export function computeMagicSkillDamage(actor: ChroniclesUnit, basePower: number
   return basePower + baseScale + lateBonus;
 }
 
+/**
+ * Epicenter AoE splash falloff for cross/diamond magic spells:
+ * - Center tile (dist 0): 100%
+ * - Inner ring (dist 1): 80%
+ * - Outer diamond ring (dist 2+): 60%
+ */
+export function computeAoeFalloffMult(
+  area: SkillAreaShape,
+  epicenter: ChroniclesCoord,
+  target: ChroniclesCoord
+): number {
+  if (area !== 'cross' && area !== 'diamond') return 1.0;
+  const dist = chroniclesManhattan(epicenter, target);
+  if (dist <= 0) return 1.0;
+  if (dist === 1) return 0.8;
+  return 0.6;
+}
+
 export interface ChroniclesForecast {
   expectedDamage: number;
   likelyKo: boolean;
@@ -1129,8 +1151,15 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
         if (bossHoldingDais && chroniclesManhattan(actor, dest) > 2) continue;
         const area = getAreaCoords(state, h, sk.area, dest);
         const caught = heroes.filter((t) => area.some((c) => c.x === t.x && c.y === t.y));
-        const estDmg = sk.power > 0 ? computeMagicSkillDamage(actor, sk.power) : Math.max(2, Math.round(getEffectiveAtk(actor) * (sk.physicalMult ?? 1.2) - getEffectiveDef(h)));
-        const lethalCount = caught.filter((t) => estDmg >= t.hp).length;
+        const baseMagicDmg = sk.power > 0 ? computeMagicSkillDamage(actor, sk.power) : 0;
+        const estDmg = sk.power > 0 ? baseMagicDmg : Math.max(2, Math.round(getEffectiveAtk(actor) * (sk.physicalMult ?? 1.2) - getEffectiveDef(h)));
+        const lethalCount = caught.filter((t) => {
+          const perTarget =
+            sk.power > 0
+              ? Math.round(baseMagicDmg * computeAoeFalloffMult(sk.area, h, t))
+              : estDmg;
+          return perTarget >= t.hp;
+        }).length;
         const rangeSafety = isRanged ? (dist >= 2 ? 20 : -16) - adjMelee * 14 : 0;
         const score =
           caught.length * 46 +

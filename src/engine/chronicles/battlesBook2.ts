@@ -22,14 +22,74 @@ const MAPS_B2 = {
   twinShips: [
     '~~~~~~~~~~~~~~~~~~~~~~~~',
     '~~~~~~~~~~~~~~~~~~~~~~~~',
-    '==###==============###==',
-    '====..R....==....R..====',
-    '====.......S........====',
-    '====..R....==....R..====',
+    '~~###==============###~~',
+    '~======================~',
+    '~==========S===========~',
+    '~======================~',
     '~~~BB~~~~~BBBB~~~~~BB~~~',
-    '====..R....==....R..====',
-    '====.......R........====',
-    '==###==============###==',
+    '~======================~',
+    '~======================~',
+    '~~###==============###~~',
+  ],
+  /** B27: Harbor Dock (left) + Moored Ironwake Warship (right) linked by twin boarding gangplanks! */
+  dockAndShip: [
+    '####......=~~~####~~~~',
+    '#.........=~~======~~~',
+    '..........=~~=======~~',
+    '===========BB========~',
+    '..........=~~========~',
+    '.....S....=~~===S====~',
+    '..........=~~========~',
+    '===========BB========~',
+    '..........=~~=======~~',
+    '#.........=~~======~~~',
+    '####......=~~~####~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~',
+  ],
+  /** B28: Wide sandy southern beach & rocky sea shoals (no awkward donut!) */
+  coastalShoals: [
+    'TTTT..^^........^^..TT',
+    'TT.................TTT',
+    '....====......====....',
+    '...=....======....=...',
+    '..=..^..........^..=..',
+    '..=.......S........=..',
+    '..=....========....=..',
+    '...=..~........~..=...',
+    '~~~..~~~..^^..~~~..~~~',
+    '~~~~~~~........~~~~~~~',
+    '~~~~~~~~~....~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~',
+  ],
+  /** B29: Crescent palm-lined coastal bay & rocky headland */
+  palmCove: [
+    'TTT..^^..====..^^..TTT',
+    'TT......======......TT',
+    'T...===........===...T',
+    '...=..^...S....^..=...',
+    '..=................=..',
+    '..=...~~~....~~~...=..',
+    '..=..~~~~~..~~~~~..=..',
+    '..=..~~~~~~~~~~~~..=..',
+    '...=.BBBBBBBBBBBB.=...',
+    '~~...~~~~~~~~~~~~...~~',
+    '~~~~~...~~~~~~...~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~',
+  ],
+  /** B30: The Southern Mayan Jungle Temple overlooking Stormport Harbor! */
+  mayanCoastTemple: [
+    'TT..###========###..TT',
+    'T...#....====....#...T',
+    '....#..R..==..R..#....',
+    '....##==######==##....',
+    'T.....==..S...==.....T',
+    '...T..==......==..T...',
+    '..###============###..',
+    '..#....R......R....#..',
+    '..###====####====###..',
+    'T.......======.......T',
+    'TT..T...======...T..TT',
+    'TTT....========....TTT',
   ],
   archipelago: [
     '~~~~..R...~~~~...^^.~~',
@@ -286,6 +346,76 @@ function getLayoutSpawns(mapKey: MapKey): {
           { x: 9, y: 7 }, { x: 13, y: 7 }, { x: 17, y: 7 }, { x: 20, y: 8 },
         ],
         bossPos: { x: 21, y: 4 },
+      };
+    case 'dockAndShip':
+      return {
+        party: [
+          { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 3, y: 3 },
+          { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 },
+          { x: 1, y: 7 }, { x: 2, y: 7 }, { x: 3, y: 7 },
+          { x: 2, y: 4 }, { x: 2, y: 6 },
+        ],
+        enemies: [
+          // Dock guards holding the pier edge
+          { x: 8, y: 2 }, { x: 9, y: 3 }, { x: 8, y: 5 }, { x: 9, y: 7 }, { x: 8, y: 8 },
+          // Boarding crew & casters on the Ironwake Warship deck
+          { x: 14, y: 2 }, { x: 16, y: 3 }, { x: 18, y: 3 },
+          { x: 15, y: 5 }, { x: 18, y: 5 }, { x: 19, y: 5 },
+          { x: 14, y: 7 }, { x: 17, y: 7 }, { x: 15, y: 9 },
+        ],
+        bossPos: { x: 19, y: 5 },
+      };
+    case 'coastalShoals':
+      return {
+        party: [
+          { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 3, y: 3 },
+          { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 3, y: 4 },
+          { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 },
+          { x: 2, y: 6 }, { x: 3, y: 6 },
+        ],
+        enemies: [
+          { x: 9, y: 2 }, { x: 13, y: 2 }, { x: 17, y: 2 },
+          { x: 11, y: 3 }, { x: 15, y: 3 }, { x: 18, y: 4 },
+          { x: 12, y: 5 }, { x: 16, y: 5 }, { x: 19, y: 5 },
+          { x: 11, y: 7 }, { x: 14, y: 7 }, { x: 18, y: 7 },
+          { x: 10, y: 9 }, { x: 13, y: 9 },
+        ],
+        bossPos: { x: 18, y: 5 },
+      };
+    case 'palmCove':
+      return {
+        party: [
+          { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 3, y: 4 },
+          { x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 },
+          { x: 1, y: 6 }, { x: 2, y: 6 }, { x: 3, y: 6 },
+          { x: 2, y: 3 }, { x: 2, y: 7 },
+        ],
+        enemies: [
+          { x: 9, y: 1 }, { x: 12, y: 1 }, { x: 15, y: 2 },
+          { x: 10, y: 3 }, { x: 14, y: 3 }, { x: 18, y: 3 },
+          { x: 12, y: 4 }, { x: 16, y: 4 }, { x: 19, y: 5 },
+          { x: 18, y: 6 }, { x: 19, y: 7 }, { x: 10, y: 8 },
+          { x: 11, y: 8 }, { x: 17, y: 8 },
+        ],
+        bossPos: { x: 18, y: 4 },
+      };
+    case 'mayanCoastTemple':
+      return {
+        party: [
+          { x: 8, y: 10 }, { x: 9, y: 10 }, { x: 10, y: 10 }, { x: 11, y: 10 },
+          { x: 12, y: 10 }, { x: 13, y: 10 },
+          { x: 8, y: 11 }, { x: 9, y: 11 }, { x: 10, y: 11 }, { x: 11, y: 11 },
+          { x: 12, y: 11 },
+        ],
+        enemies: [
+          { x: 6, y: 8 }, { x: 15, y: 8 },
+          { x: 5, y: 7 }, { x: 9, y: 7 }, { x: 12, y: 7 }, { x: 16, y: 7 },
+          { x: 6, y: 6 }, { x: 15, y: 6 },
+          { x: 7, y: 4 }, { x: 14, y: 4 },
+          { x: 7, y: 2 }, { x: 14, y: 2 },
+          { x: 9, y: 1 }, { x: 12, y: 1 },
+        ],
+        bossPos: { x: 10, y: 0 },
       };
     case 'archipelago':
       return {
@@ -563,70 +693,70 @@ const BOOK2_SPECS: B2Spec[] = [
     recommendedLevel: 23,
     objective: 'rout',
     title: 'Battle 27: Boarding the Ironwake',
-    subtitle: 'Twin-Ship Deck Skirmish Across Narrow Boarding Planks',
+    subtitle: 'Clear the Harbor Docks & Storm Across the Gangplanks onto the Warship!',
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
-    mapKey: 'twinShips',
+    mapKey: 'dockAndShip',
     unitPrefix: 'Abyssal',
     rosterMix: ['assassin', 'knight', 'archer', 'mage'],
     intro: [
-      { speaker: 'Tilly', portraitUrl: './portraits/tilly.jpg', text: 'Grappling hooks locked! Three narrow planks separate our deck from their flagship — charge across!' },
+      { speaker: 'Tilly', portraitUrl: './portraits/tilly.jpg', text: 'Their warship Ironwake is moored right off the pier! Clear the dock guards and charge across the gangplanks!' },
     ],
     victory: [
-      { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'Their flagship is ours — and look at their charts! They’re rallying around the Reef of Broken Masts!' },
+      { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'The Ironwake is ours — and look at their charts! More raiders are landing along the southern coastal shoals!' },
     ],
   },
   {
     id: 'chronicles_b28_reef_broken_masts',
     number: 28,
     act: 6,
-    biome: 'coral',
+    biome: 'coast',
     recommendedLevel: 24,
     objective: 'rout',
     title: 'Battle 28: Reef of Broken Masts',
-    subtitle: 'Island-Hopping Assault Across Flooded Shipwreck Shoals',
+    subtitle: 'Coastal Beachhead Assault Across Rocky Shipwreck Shoals',
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
-    mapKey: 'archipelago',
+    mapKey: 'coastalShoals',
     chest: { id: 'c_b28_1', x: 10, y: 6, label: 'Sunken Captain’s Chest', rewardXp: 50 },
     unitPrefix: 'Reef',
     rosterMix: ['leviathan', 'assassin', 'archer', 'mage'],
     intro: [
-      { speaker: 'Rowan', portraitUrl: './portraits/rowan.jpg', text: 'Abyssal Leviathans swim straight through the deep channels — watch the flanks while we cross the shoals!' },
+      { speaker: 'Rowan', portraitUrl: './portraits/rowan.jpg', text: 'Abyssal scouts are digging in along the rocky beach! Push across the coastal road and clear the shoals!' },
     ],
     victory: [
-      { speaker: 'Mona', portraitUrl: './portraits/mona.jpg', text: 'Through the mist ahead — a swirling maelstrom! Something huge is churning the sea floor!' },
+      { speaker: 'Mona', portraitUrl: './portraits/mona.jpg', text: 'Look east along the palm cove — another Abyssal vanguard is securing the bay!' },
     ],
   },
   {
     id: 'chronicles_b29_eye_of_maelstrom',
     number: 29,
     act: 6,
-    biome: 'coral',
+    biome: 'coast',
     recommendedLevel: 24,
     objective: 'rout',
-    title: 'Battle 29: Eye of the Maelstrom',
-    subtitle: 'Pincer Advance Around the Swirling Coral Atoll',
+    title: 'Battle 29: Crescent Palm Cove',
+    subtitle: 'Coastal Bay Ambush Along the Eastern Headland',
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
-    mapKey: 'whirlpoolDonut',
-    unitPrefix: 'Maelstrom',
+    mapKey: 'palmCove',
+    unitPrefix: 'Tidebreaker',
     rosterMix: ['leviathan', 'knight', 'mage', 'wyvern'],
     intro: [
-      { speaker: 'Sera', portraitUrl: './portraits/sera.jpg', text: 'The whirlpool splits the reef in two! Split along both coral rings and close in on their storm callers!' },
+      { speaker: 'Sera', portraitUrl: './portraits/sera.jpg', text: 'They’ve fortified both sides of the palm cove! Hold the coastal road and sweep around the bay!' },
     ],
     victory: [
-      { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'Signal flare from the Eastern Lighthouse! Wait — that’s Admiral Vespera, surrounded by Abyssal Heralds!' },
+      { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'Signal flare from the ancient Sunstone Temple overlooking the harbor! That’s Admiral Vespera, surrounded by Herald Vorak!' },
     ],
   },
   {
     id: 'chronicles_b30_vesperas_last_stand',
     number: 30,
     act: 6,
-    biome: 'coral',
+    biome: 'jungle',
     recommendedLevel: 25,
     objective: 'boss',
     title: 'Battle 30: Vespera’s Last Stand',
-    subtitle: 'Act VI Finale • Admiral Vespera Joins Against the Abyssal Herald!',
+    subtitle: 'Act VI Finale • Storm the Sunstone Temple & Ally with Admiral Vespera!',
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
-    mapKey: 'lighthouseRescue',
+    mapKey: 'mayanCoastTemple',
     unitPrefix: 'Abyssal',
     rosterMix: ['leviathan', 'assassin', 'knight', 'mage'],
     boss: {
@@ -636,11 +766,11 @@ const BOOK2_SPECS: B2Spec[] = [
       skills: ['freeze_2', 'bolt_2'],
     },
     intro: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Malakor was a fool — I never meant to wake the Tide-Sovereign! Help me break this siege and my storm magic is yours!' },
-      { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Stand beside us, Admiral! Relief column, cross the bridges and crush Herald Vorak!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Malakor was a fool — I never meant to wake the Tide-Sovereign! Help me break this siege on the temple steps and my storm magic is yours!' },
+      { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Stand beside us, Admiral! Dawnblade Company, storm the temple stairs and crush Herald Vorak!' },
     ],
     victory: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Thank you, Dawnblade Company. The Sovereign’s first beacon lies deep inside the Emerald Canopy to the south!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Thank you, Dawnblade Company. Cross the bridge north of this temple — the Sovereign’s first beacon lies deep inside the Emerald Canopy!' },
     ],
   },
 

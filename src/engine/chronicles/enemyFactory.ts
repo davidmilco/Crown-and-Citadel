@@ -213,15 +213,13 @@ export function mkEnemy(
   const lvOffset = Math.max(0, level - 1);
   const defaultSkills =
     archetype === 'mage'
-      ? level >= 32
-        ? ['freeze_3', 'bolt_2']
-        : level >= 22
-          ? ['blaze_3', 'bolt_2']
-          : level >= 12
-            ? ['blaze_2', 'bolt_1']
-            : level >= 7
-              ? ['blaze_2']
-              : ['blaze_1']
+      ? level >= 22
+        ? ['freeze_2', 'bolt_2']
+        : level >= 12
+          ? ['blaze_2', 'bolt_1']
+          : level >= 7
+            ? ['blaze_2']
+            : ['blaze_1']
       : archetype === 'boss'
         ? level >= 42
           ? ['starfall', 'blaze_4', 'freeze_3']

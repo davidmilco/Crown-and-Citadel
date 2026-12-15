@@ -3,6 +3,7 @@ import { CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
 import {
   chooseChroniclesEnemyAction,
+  computeAoeFalloffMult,
   computeChroniclesForecast,
   computeChroniclesReachable,
   computeProportionalDamageXp,
@@ -149,6 +150,11 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
     expect(cross.length).toBe(5);
     const diamond = getAreaCoords(state, { x: 5, y: 4 }, 'diamond');
     expect(diamond.length).toBe(13);
+    // Epicenter AoE falloff: 100% center, 80% ring-1, 60% ring-2
+    expect(computeAoeFalloffMult('diamond', { x: 5, y: 4 }, { x: 5, y: 4 })).toBe(1.0);
+    expect(computeAoeFalloffMult('diamond', { x: 5, y: 4 }, { x: 6, y: 4 })).toBe(0.8);
+    expect(computeAoeFalloffMult('diamond', { x: 5, y: 4 }, { x: 7, y: 4 })).toBe(0.6);
+    expect(computeAoeFalloffMult('single', { x: 5, y: 4 }, { x: 7, y: 4 })).toBe(1.0);
 
     // Put active hero on Healing Shrine at (9,4) with low HP/MP and WAIT -> restores +40% HP & +4 MP
     const active = state.units.find((u) => u.id === state.activeUnitId)!;
