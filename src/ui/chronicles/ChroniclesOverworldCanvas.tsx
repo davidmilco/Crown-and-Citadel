@@ -290,6 +290,7 @@ export function ChroniclesOverworldCanvas({
     let best = -1;
     let bestDist = 26;
     for (let i = 0; i < landmarks.length; i++) {
+      if (!isLandmarkUnlocked(landmarks[i])) continue;
       const d = Math.hypot(landmarks[i].px - mx, landmarks[i].py - my);
       if (d < bestDist) {
         bestDist = d;
@@ -377,7 +378,7 @@ export function ChroniclesOverworldCanvas({
 
       const pulse = 0.5 + 0.5 * Math.sin(now / 260);
 
-      // Campaign route trail
+      // Campaign route trail (only revealed between unlocked landmarks for discovery & mystery!)
       ctx.save();
       ctx.lineCap = 'round';
       for (let i = 0; i < landmarks.length - 1; i++) {
@@ -385,16 +386,14 @@ export function ChroniclesOverworldCanvas({
         const b = landmarks[i + 1];
         const unlockedA = isLandmarkUnlocked(a);
         const unlockedB = isLandmarkUnlocked(b);
-        if (!unlockedA && !unlockedB && !devMode) continue;
+        if (!unlockedA || !unlockedB) continue;
 
         const isNextLeg = b.kind === 'battle' && b.battleNumber === nextBattleNum;
         ctx.setLineDash(isNextLeg ? [7, 5] : [5, 5]);
         ctx.lineWidth = isNextLeg ? 3 : 2.2;
         ctx.strokeStyle = isNextLeg
           ? `rgba(250, 204, 21, ${0.6 + pulse * 0.35})`
-          : unlockedA && unlockedB
-            ? 'rgba(254, 243, 199, 0.65)'
-            : 'rgba(148, 163, 184, 0.25)';
+          : 'rgba(254, 243, 199, 0.65)';
         ctx.beginPath();
         ctx.moveTo(a.px, a.py);
         ctx.lineTo(b.px, b.py);
@@ -402,9 +401,11 @@ export function ChroniclesOverworldCanvas({
       }
       ctx.restore();
 
-      // 25 Battle Nodes for this Book
+      // Battle Nodes for this Book (hidden until unlocked so the continent stays mysterious!)
       for (const lm of landmarks) {
         if (lm.kind !== 'battle' || !lm.battleId || !lm.battleNumber) continue;
+        const unlocked = isLandmarkUnlocked(lm);
+        if (!unlocked) continue;
         const isCleared = progress.clearedBattleIds.includes(lm.battleId);
         const isNext =
           lm.battleNumber === nextBattleNum && highestCleared < bookCfg.lastBattleNumber;
@@ -412,18 +413,6 @@ export function ChroniclesOverworldCanvas({
         const isHovered = hoveredKey === lm.key;
         const blocking = getBlockingTrilogyQuestForBattle(lm.battleNumber, progress);
         const isLockedByQuest = isNext && Boolean(blocking) && !devMode;
-        const unlocked = isLandmarkUnlocked(lm);
-
-        if (!unlocked && !isBoss) {
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-          ctx.beginPath();
-          ctx.arc(lm.px, lm.py, 5.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(226, 232, 240, 0.4)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          continue;
-        }
 
         if (isNext && !isLockedByQuest) {
           ctx.save();
@@ -486,11 +475,12 @@ export function ChroniclesOverworldCanvas({
         }
       }
 
-      // 5 Enterable Towns / Sanctuaries for this Book
+      // Enterable Towns / Sanctuaries for this Book (hidden until unlocked!)
       for (const lm of landmarks) {
         if (lm.kind !== 'town' || !lm.townId) continue;
-        const town = ALL_TRILOGY_TOWNS[lm.townId];
         const unlocked = isLandmarkUnlocked(lm);
+        if (!unlocked) continue;
+        const town = ALL_TRILOGY_TOWNS[lm.townId];
         const activeQuest = getActiveTrilogyQuestInTown(town.id, progress);
         const isHovered = hoveredKey === lm.key;
 
@@ -846,31 +836,30 @@ export function ChroniclesOverworldCanvas({
           gap: 8,
         }}
       >
-        {bookCfg.towns.map((town) => {
-          const unlocked = devMode || highestCleared >= town.unlockAfterBattle;
-          const activeQuest = getActiveTrilogyQuestInTown(town.id, progress);
-          return (
-            <button
-              key={town.id}
-              type="button"
-              disabled={!unlocked}
-              className={`btn ${activeQuest ? 'gold' : 'ghost'}`}
-              style={{
-                padding: '6px 12px',
-                fontSize: '0.78rem',
-                opacity: unlocked ? 1 : 0.42,
-                cursor: unlocked ? 'pointer' : 'not-allowed',
-              }}
-              onClick={() => {
-                onSaveOverworldPos(town.overworldPos);
-                onEnterTown(town.id);
-              }}
-            >
-              {activeQuest ? '❗ ' : '🏘 '}
-              {pickLoc(town.name, lang)}
-            </button>
-          );
-        })}
+        {bookCfg.towns
+          .filter((town) => devMode || highestCleared >= town.unlockAfterBattle)
+          .map((town) => {
+            const activeQuest = getActiveTrilogyQuestInTown(town.id, progress);
+            return (
+              <button
+                key={town.id}
+                type="button"
+                className={`btn ${activeQuest ? 'gold' : 'ghost'}`}
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.78rem',
+                  cursor: 'pointer',
+                }}
+                onClick={() => {
+                  onSaveOverworldPos(town.overworldPos);
+                  onEnterTown(town.id);
+                }}
+              >
+                {activeQuest ? '❗ ' : '🏘 '}
+                {pickLoc(town.name, lang)}
+              </button>
+            );
+          })}
         <button
           type="button"
           className="btn ghost"
