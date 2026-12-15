@@ -604,6 +604,9 @@ function resolveCutawaySpriteKey(u: ChroniclesUnit): string | undefined {
       ? 'enemy_eclipse_thalassor'
       : 'enemy_thalassor';
   }
+  if (u.isBoss && u.name.toLowerCase().includes('coral warlord')) {
+    return 'enemy_coral_warlord';
+  }
   if (u.faction === 'enemy' && u.enemyArchetype === 'knight' && u.name.toLowerCase().includes('sentinel')) {
     return 'enemy_eclipse_sentinel';
   }

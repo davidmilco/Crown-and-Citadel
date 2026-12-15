@@ -39,6 +39,8 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'vespera_t2', 'vespera_t3',
   'corvus_t2', 'corvus_t3',
   'naya_t3',
+  'drakon_t3',
+  'solaris_t3',
   // Enemy Archetypes & Bosses
   'enemy_raider',
   'enemy_archer',
@@ -52,6 +54,7 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'enemy_thalassor',
   'enemy_eclipse_sentinel',
   'enemy_eclipse_thalassor',
+  'enemy_coral_warlord',
 ]);
 
 /**
@@ -64,6 +67,9 @@ export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
     return u.name.toLowerCase().includes('ascended')
       ? 'enemy_eclipse_thalassor'
       : 'enemy_thalassor';
+  }
+  if (u.isBoss && u.name.toLowerCase().includes('coral warlord')) {
+    return 'enemy_coral_warlord';
   }
   if (u.faction === 'enemy' && u.enemyArchetype === 'knight' && u.name.toLowerCase().includes('sentinel')) {
     return 'enemy_eclipse_sentinel';
