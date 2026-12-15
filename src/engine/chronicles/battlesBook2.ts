@@ -632,7 +632,7 @@ const BOOK2_SPECS: B2Spec[] = [
     boss: {
       name: 'Herald Vorak',
       className: 'Abyssal Herald',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/eclipse_archon.jpg',
       skills: ['freeze_2', 'bolt_2'],
     },
     intro: [
@@ -966,7 +966,7 @@ const BOOK2_SPECS: B2Spec[] = [
     boss: {
       name: 'Abyssal Warden',
       className: 'Drowned Sentinel',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/enemy_colossus.jpg',
       skills: ['bolt_3', 'freeze_3'],
     },
     intro: [

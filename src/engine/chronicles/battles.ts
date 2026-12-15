@@ -387,7 +387,7 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
       mkEnemy('b5-wyvern-1', 'Keep Wyvern', 'wyvern', 5, 14, 2),
       mkEnemy('b5-boss-varek', 'Captain Varek', 'boss', 6, 15, 5, {
         className: 'Iron Captain',
-        portraitUrl: './portraits/garrick.jpg',
+        portraitUrl: './portraits/enemy_knight.jpg',
       }),
     ],
   },
