@@ -20,20 +20,20 @@ const CELL = 54;
 
 const BIOME_CUSTOM_TILES: Record<ChroniclesBiome, Set<ChroniclesTerrain>> = {
   heartland: new Set(),
-  coast: new Set(),
-  canyon: new Set(['plains', 'hill', 'ruins']),
+  coast: new Set(['plains', 'woods', 'hill', 'road']),
+  canyon: new Set(['plains', 'hill', 'ruins', 'woods']),
   alpine: new Set(['plains', 'road', 'woods', 'water', 'hill', 'ruins']),
   obsidian: new Set(['plains', 'road', 'water', 'wall', 'hill', 'ruins']),
   interior: new Set(['plains', 'road', 'ruins', 'wall']),
   jungle: new Set(['plains', 'woods', 'road', 'water', 'hill', 'ruins']),
-  coral: new Set(['plains', 'water', 'road', 'ruins', 'hill']),
+  coral: new Set(['plains', 'water', 'road', 'ruins', 'hill', 'woods']),
   sky: new Set(['plains', 'water', 'road', 'hill', 'ruins']),
   eclipse: new Set(['plains', 'water', 'road', 'hill', 'ruins']),
 };
 
 const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
   heartland: null,
-  coast: 'rgba(14, 116, 144, 0.14)',
+  coast: null,
   canyon: 'rgba(194, 65, 12, 0.24)',
   alpine: 'rgba(186, 230, 253, 0.14)',
   obsidian: 'rgba(69, 10, 10, 0.18)',
@@ -100,6 +100,16 @@ function getChroniclesTerrainImage(
   biome: ChroniclesBiome,
   terrain: ChroniclesTerrain
 ): { img: HTMLImageElement | null; isCustomBiomeTile: boolean } {
+  if (terrain === 'bridge') {
+    if (biome === 'sky' || biome === 'interior' || biome === 'coral') {
+      const marble = loadTileUrl('./chronicles/tiles/bridge_marble.png');
+      if (marble) return { img: marble, isCustomBiomeTile: true };
+    }
+    if (biome === 'obsidian' || biome === 'eclipse') {
+      const obs = loadTileUrl('./chronicles/tiles/bridge_obsidian.png');
+      if (obs) return { img: obs, isCustomBiomeTile: true };
+    }
+  }
   if (BIOME_CUSTOM_TILES[biome]?.has(terrain)) {
     const custom = loadTileUrl(`./chronicles/tiles/${biome}/${terrain}.png`);
     if (custom) return { img: custom, isCustomBiomeTile: true };
@@ -367,23 +377,23 @@ export function ChroniclesMapCanvas({
                 battle.tiles[y]?.[x - 1]?.terrain === 'water' ||
                 battle.tiles[y]?.[x + 1]?.terrain === 'water');
 
-            // Auto-orient indoor royal carpet horizontally when its horizontal run is longer than its vertical run!
-            let isHorizontalCarpet = false;
-            if (battle.biome === 'interior' && tile.terrain === 'road') {
-              const isCarpetTile = (tx: number, ty: number) => {
+            // Auto-orient indoor royal carpet horizontally & coastal boardwalks vertically when their run demands it!
+            let rotateRoad90 = false;
+            if ((battle.biome === 'interior' || battle.biome === 'coast') && tile.terrain === 'road') {
+              const isRoadRun = (tx: number, ty: number) => {
                 const t = battle.tiles[ty]?.[tx]?.terrain;
-                return t === 'road' || t === 'shrine';
+                return t === 'road' || t === 'shrine' || t === 'bridge';
               };
               let runX = 1;
-              for (let dx = 1; isCarpetTile(x - dx, y); dx++) runX++;
-              for (let dx = 1; isCarpetTile(x + dx, y); dx++) runX++;
+              for (let dx = 1; isRoadRun(x - dx, y); dx++) runX++;
+              for (let dx = 1; isRoadRun(x + dx, y); dx++) runX++;
               let runY = 1;
-              for (let dy = 1; isCarpetTile(x, y - dy); dy++) runY++;
-              for (let dy = 1; isCarpetTile(x, y + dy); dy++) runY++;
-              isHorizontalCarpet = runX > runY;
+              for (let dy = 1; isRoadRun(x, y - dy); dy++) runY++;
+              for (let dy = 1; isRoadRun(x, y + dy); dy++) runY++;
+              rotateRoad90 = battle.biome === 'interior' ? runX > runY : runY > runX;
             }
 
-            if (isVerticalBridge || isHorizontalCarpet) {
+            if (isVerticalBridge || rotateRoad90) {
               ctx.save();
               ctx.translate(px + CELL / 2, py + CELL / 2);
               ctx.rotate(Math.PI / 2);
@@ -393,7 +403,7 @@ export function ChroniclesMapCanvas({
               ctx.drawImage(tileImg, px, py, CELL, CELL);
             }
 
-            // Crisp 3D wall bevel & south-edge drop shadow so walls pop clearly above walkable floor!
+            // Crisp 3D wall/hill bevel & south-edge drop shadow so walls & ridges pop above walkable floor!
             if (tile.terrain === 'wall') {
               ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
               ctx.fillRect(px, py, CELL, 3);
@@ -402,6 +412,13 @@ export function ChroniclesMapCanvas({
             } else if (battle.tiles[y - 1]?.[x]?.terrain === 'wall') {
               ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
               ctx.fillRect(px, py, CELL, 7);
+            } else if (
+              battle.tiles[y - 1]?.[x]?.terrain === 'hill' &&
+              tile.terrain !== 'hill' &&
+              tile.terrain !== 'water'
+            ) {
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+              ctx.fillRect(px, py, CELL, 5);
             }
 
             // Atmospheric biome color grading only on fallback tiles that don't have dedicated biome art
@@ -411,7 +428,7 @@ export function ChroniclesMapCanvas({
               ctx.fillRect(px, py, CELL, CELL);
             }
 
-            // Subtle living shimmer on Healing Shrines & Water
+            // Subtle living shimmer on Healing Shrines & Water + animated Shoreline Foam / Lava Rim transitions!
             if (tile.terrain === 'shrine') {
               const pulse = 0.22 + Math.sin(now / 280 + x + y) * 0.14;
               ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
@@ -419,9 +436,31 @@ export function ChroniclesMapCanvas({
               ctx.arc(px + CELL / 2, py + CELL / 2, 18, 0, Math.PI * 2);
               ctx.fill();
             } else if (tile.terrain === 'water') {
+              const isLava = battle.biome === 'obsidian';
+              const isVoid = battle.biome === 'eclipse';
               const shimmer = 0.08 + Math.sin(now / 520 + x * 0.9 + y * 1.1) * 0.06;
-              ctx.fillStyle = `rgba(186, 230, 253, ${shimmer})`;
+              ctx.fillStyle = isLava
+                ? `rgba(251, 146, 60, ${shimmer * 1.3})`
+                : isVoid
+                  ? `rgba(192, 132, 252, ${shimmer})`
+                  : `rgba(186, 230, 253, ${shimmer})`;
               ctx.fillRect(px, py, CELL, CELL);
+
+              // Neighbor-aware shoreline foam / volcanic rim along every water <-> land edge
+              const edgeColor = isLava
+                ? `rgba(251, 146, 60, ${(0.28 + shimmer * 1.5).toFixed(2)})`
+                : isVoid
+                  ? `rgba(167, 139, 250, ${(0.24 + shimmer).toFixed(2)})`
+                  : `rgba(224, 242, 254, ${(0.26 + shimmer * 1.4).toFixed(2)})`;
+              const isSolidLand = (tx: number, ty: number) => {
+                const t = battle.tiles[ty]?.[tx]?.terrain;
+                return Boolean(t && t !== 'water' && t !== 'bridge');
+              };
+              ctx.fillStyle = edgeColor;
+              if (isSolidLand(x, y - 1)) ctx.fillRect(px, py, CELL, 4);
+              if (isSolidLand(x, y + 1)) ctx.fillRect(px, py + CELL - 4, CELL, 4);
+              if (isSolidLand(x - 1, y)) ctx.fillRect(px, py, 4, CELL);
+              if (isSolidLand(x + 1, y)) ctx.fillRect(px + CELL - 4, py, 4, CELL);
             }
           } else {
             switch (tile.terrain) {

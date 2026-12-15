@@ -1015,7 +1015,7 @@ export const BOOK2_BATTLE_NODES: TrilogyBattleNode[] = [
   { battleNumber: 36, battleId: 'chronicles_b36_tidewall_gate', book: 2, act: 8, x: 16, y: 7, mapPos: { x: 47.5, y: 38.0 }, shortName: { en: 'B36: Tidewall Gate', es: 'B36: Puerta Marea', pt: 'B36: Portão da Maré' } },
   { battleNumber: 37, battleId: 'chronicles_b37_sunken_aqueduct', book: 2, act: 8, x: 17, y: 5, mapPos: { x: 56.5, y: 22.0 }, shortName: { en: 'B37: Sunken Aqueduct', es: 'B37: Acueducto Hundido', pt: 'B37: Aqueduto Submerso' } },
   { battleNumber: 38, battleId: 'chronicles_b38_trench_of_whispers', book: 2, act: 8, x: 18, y: 9, mapPos: { x: 55.0, y: 34.0 }, shortName: { en: 'B38: Trench of Whispers', es: 'B38: Fosa de Susurros', pt: 'B38: Fossa Sussurros' } },
-  { battleNumber: 39, battleId: 'chronicles_b39_monastery_of_pearl', book: 2, act: 8, x: 19, y: 12, mapPos: { x: 45.0, y: 59.0 }, shortName: { en: 'B39: Pearl Monastery', es: 'B39: Monasterio Perla', pt: 'B39: Monastério Pérola' } },
+  { battleNumber: 39, battleId: 'chronicles_b39_monastery_of_pearl', book: 2, act: 8, x: 19, y: 12, mapPos: { x: 58.0, y: 42.5 }, shortName: { en: 'B39: Pearl Monastery', es: 'B39: Monasterio Perla', pt: 'B39: Monastério Pérola' } },
   { battleNumber: 40, battleId: 'chronicles_b40_reef_bastion', book: 2, act: 8, x: 20, y: 14, mapPos: { x: 56.5, y: 78.0 }, shortName: { en: 'B40: Reef Bastion', es: 'B40: Bastión Arrecife', pt: 'B40: Bastião Recife' } },
   // Act IX — The Drowned Empire
   { battleNumber: 41, battleId: 'chronicles_b41_avenue_drowned_kings', book: 2, act: 9, x: 22, y: 16, mapPos: { x: 64.5, y: 76.5 }, shortName: { en: 'B41: Drowned Kings', es: 'B41: Reyes Hundidos', pt: 'B41: Reis Submersos' } },
