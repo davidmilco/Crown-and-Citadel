@@ -636,11 +636,11 @@ const BOOK2_SPECS: B2Spec[] = [
       skills: ['freeze_2', 'bolt_2'],
     },
     intro: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'Malakor was a fool — I never meant to wake the Tide-Sovereign! Help me break this siege and my storm magic is yours!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Malakor was a fool — I never meant to wake the Tide-Sovereign! Help me break this siege and my storm magic is yours!' },
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Stand beside us, Admiral! Relief column, cross the bridges and crush Herald Vorak!' },
     ],
     victory: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'Thank you, Dawnblade Company. The Sovereign’s first beacon lies deep inside the Emerald Canopy to the south!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Thank you, Dawnblade Company. The Sovereign’s first beacon lies deep inside the Emerald Canopy to the south!' },
     ],
   },
 
@@ -705,7 +705,7 @@ const BOOK2_SPECS: B2Spec[] = [
       { speaker: 'Warden Garrick', portraitUrl: './portraits/garrick.jpg', text: 'Stone colossi guarding the upper terraces! Advance terrace by terrace and hold the Sun Shrine mid-climb!' },
     ],
     victory: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'A corsair captain is fighting off abyssal raiders in the cove below — let’s lend him a blade!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'A corsair captain is fighting off abyssal raiders in the cove below — let’s lend him a blade!' },
     ],
   },
   {
@@ -812,7 +812,7 @@ const BOOK2_SPECS: B2Spec[] = [
     unitPrefix: 'Trench',
     rosterMix: ['leviathan', 'assassin', 'mage', 'wyvern'],
     intro: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'Ancient currents echo down here. Watch for Leviathans emerging from the central abyss!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Ancient currents echo down here. Watch for Leviathans emerging from the central abyss!' },
     ],
     victory: [
       { speaker: 'Sera', portraitUrl: './portraits/sera.jpg', text: 'Ahead stands the Monastery of the Pearl — and a lone monk is holding the shrine against an entire garrison!' },
@@ -907,7 +907,7 @@ const BOOK2_SPECS: B2Spec[] = [
       { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'A whole nest of sea serpents! Use our lightning mages and hold the bridgeheads!' },
     ],
     victory: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'The pens are neutralized! Next lies the Hall of Mirrors!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'The pens are neutralized! Next lies the Hall of Mirrors!' },
     ],
   },
   {
@@ -1017,7 +1017,7 @@ const BOOK2_SPECS: B2Spec[] = [
       { speaker: 'Mona', portraitUrl: './portraits/mona.jpg', text: 'High Conclave mages lining the entire ring! Match their fire with Blaze 4 and Freeze 3!' },
     ],
     victory: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'The Conclave is broken, yet the darkness only deepens ahead...' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'The Conclave is broken, yet the darkness only deepens ahead...' },
     ],
   },
   {

@@ -36,7 +36,7 @@ const ARCHETYPE_DEFAULTS: Record<
 > = {
   raider: {
     className: 'Footman',
-    portraitUrl: './portraits/garrick.jpg',
+    portraitUrl: './portraits/enemy_raider.jpg',
     accentColor: '#dc2626',
     mov: 4,
     minRange: 1,
@@ -54,7 +54,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   archer: {
     className: 'Crossbowman',
-    portraitUrl: './portraits/scout.jpg',
+    portraitUrl: './portraits/enemy_archer.jpg',
     accentColor: '#b91c1c',
     mov: 4,
     minRange: 2,
@@ -72,7 +72,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   mage: {
     className: 'Dark Mage',
-    portraitUrl: './portraits/vespera.jpg',
+    portraitUrl: './portraits/enemy_mage.jpg',
     accentColor: '#9333ea',
     mov: 4,
     minRange: 1,
@@ -90,7 +90,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   knight: {
     className: 'Dread Knight',
-    portraitUrl: './portraits/garrick.jpg',
+    portraitUrl: './portraits/enemy_knight.jpg',
     accentColor: '#7f1d1d',
     mov: 4,
     minRange: 1,
@@ -108,7 +108,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   wyvern: {
     className: 'Wyvern Rider',
-    portraitUrl: './portraits/vespera.jpg',
+    portraitUrl: './portraits/enemy_wyvern.jpg',
     accentColor: '#be123c',
     flying: true,
     mov: 6,
@@ -127,7 +127,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   leviathan: {
     className: 'Abyssal Serpent',
-    portraitUrl: './portraits/vespera.jpg',
+    portraitUrl: './portraits/enemy_leviathan.jpg',
     accentColor: '#0e7490',
     amphibious: true,
     mov: 5,
@@ -146,7 +146,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   assassin: {
     className: 'Reef Stalker',
-    portraitUrl: './portraits/scout.jpg',
+    portraitUrl: './portraits/enemy_assassin.jpg',
     accentColor: '#0f766e',
     mov: 5,
     minRange: 1,
@@ -164,7 +164,7 @@ const ARCHETYPE_DEFAULTS: Record<
   },
   colossus: {
     className: 'Drowned Colossus',
-    portraitUrl: './portraits/malakor.jpg',
+    portraitUrl: './portraits/enemy_colossus.jpg',
     accentColor: '#334155',
     mov: 3,
     minRange: 1,

@@ -911,7 +911,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
     promotedClass: 'Tempest Admiral',
     ascendedClass: 'Tempest Sovereign',
     paragonClass: 'Astral Stormlord',
-    portraitUrl: './portraits/vespera.jpg',
+    portraitUrl: './portraits/vespera_hero.jpg',
     accentColor: '#06b6d4',
     roleSummary: 'Book II Recruit • Redeemed Storm Archmage & Cryo/Lightning Specialist',
     minRange: 1,

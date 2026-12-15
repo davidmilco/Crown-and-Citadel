@@ -504,7 +504,7 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'Archon Malvex',
       className: 'Eclipse Archon',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/eclipse_archon.jpg',
       skills: ['bolt_3', 'blaze_4'],
     },
     intro: [
@@ -597,7 +597,7 @@ const BOOK3_SPECS: B3Spec[] = [
       { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'Clear both transept chapels and watch Starfall scatter their dark choir!' },
     ],
     victory: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'The temple is pure again — ahead guards the Sun-Forge Warden!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'The temple is pure again — ahead guards the Sun-Forge Warden!' },
     ],
   },
   {
@@ -616,7 +616,7 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'High Priestess Nyx',
       className: 'Eclipse Oracle',
-      portraitUrl: './portraits/vespera.jpg',
+      portraitUrl: './portraits/priestess_nyx.jpg',
       skills: ['starfall', 'freeze_3'],
     },
     intro: [
@@ -726,7 +726,7 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'General Vorthak',
       className: 'Void Commander',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/eclipse_archon.jpg',
       skills: ['eclipse_cleave', 'starfall'],
     },
     intro: [
@@ -815,7 +815,7 @@ const BOOK3_SPECS: B3Spec[] = [
     unitPrefix: 'Eclipse',
     rosterMix: ['mage', 'colossus', 'knight', 'assassin'],
     intro: [
-      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera.jpg', text: 'Both cathedral wings are packed with Voidmages — sweep the wings and break their center!' },
+      { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Both cathedral wings are packed with Voidmages — sweep the wings and break their center!' },
     ],
     victory: [
       { speaker: 'Elder Aldric', portraitUrl: './portraits/sage.jpg', text: 'One more gate — the Herald of the Eclipse awaits!' },
@@ -837,7 +837,7 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'Eclipse Seraph',
       className: 'Astral Herald',
-      portraitUrl: './portraits/malakor.jpg',
+      portraitUrl: './portraits/eclipse_archon.jpg',
       skills: ['starfall', 'blaze_4'],
     },
     intro: [
