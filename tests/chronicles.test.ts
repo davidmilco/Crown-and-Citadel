@@ -18,6 +18,19 @@ import {
   createInitialChroniclesProgress,
   promoteChroniclesHero,
 } from '@/engine/chronicles/roster';
+import {
+  BOOK1_RECRUIT_QUESTS,
+  BOOK1_TOWN_LIST,
+  BOOK1_TOWNS,
+  findGridWalkPath,
+  getActiveQuestInTown,
+  getBlockingQuestForBattle,
+  isOverworldTileWalkable,
+  isTownTileWalkable,
+  SOLARIA_BATTLE_NODES,
+  SOLARIA_OVERWORLD_COLS,
+  SOLARIA_OVERWORLD_ROWS,
+} from '@/engine/chronicles/worldData';
 
 describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
   it('validates all 75 story battles across 15 Acts, 17 Character Books, passable non-overlapping spawns, and AGI Queue', () => {
@@ -158,5 +171,107 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
     enemyState.activeUnitId = enemy.id;
     const aiAction = chooseChroniclesEnemyAction(enemyState);
     expect(['WAIT', 'ATTACK', 'SKILL']).toContain(aiAction.type);
+  });
+
+  it('validates v12.0 Solaria Overworld connectivity, 5 biome towns, and required Hero Recruitment Quests', () => {
+    const progress = createInitialChroniclesProgress();
+    expect(BOOK1_TOWN_LIST.length).toBe(5);
+    expect(SOLARIA_BATTLE_NODES.length).toBe(25);
+    expect(BOOK1_RECRUIT_QUESTS.length).toBe(5);
+
+    // Every Book I town has valid 20x11 painted-map walkable mask & 100% reachable NPCs/quests/landmarks even with all 10 companions!
+    for (const town of BOOK1_TOWN_LIST) {
+      expect(town.grid.length).toBe(11);
+      expect(town.grid.every((r) => r.length === 20)).toBe(true);
+      expect(isTownTileWalkable(town.grid, town.spawn.x, town.spawn.y)).toBe(true);
+
+      const townQuests = BOOK1_RECRUIT_QUESTS.filter((q) => q.townId === town.id);
+      const blocked = new Set<string>([
+        ...town.companionSpots.map((c) => `${c.x},${c.y}`),
+        ...town.npcs.map((n) => `${n.x},${n.y}`),
+        ...town.inspectables.map((i) => `${i.x},${i.y}`),
+        ...townQuests.map((q) => `${q.x},${q.y}`),
+      ]);
+      const canWalk = (x: number, y: number) => {
+        if (!isTownTileWalkable(town.grid, x, y)) return false;
+        const ch = town.grid[y][x];
+        if (ch === 'S' || ch === 'W' || ch === 'F') return false;
+        return !blocked.has(`${x},${y}`);
+      };
+      const seen = new Set<string>([`${town.spawn.x},${town.spawn.y}`]);
+      const q = [town.spawn];
+      while (q.length > 0) {
+        const cur = q.shift()!;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cur.x + dx;
+          const ny = cur.y + dy;
+          const k = `${nx},${ny}`;
+          if (!seen.has(k) && canWalk(nx, ny)) {
+            seen.add(k);
+            q.push({ x: nx, y: ny });
+          }
+        }
+      }
+      const canInteract = (tx: number, ty: number) =>
+        seen.has(`${tx},${ty}`) ||
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${tx + dx},${ty + dy}`));
+
+      for (let y = 0; y < town.grid.length; y++) {
+        for (let x = 0; x < town.grid[0].length; x++) {
+          const ch = town.grid[y][x];
+          if (ch === 'S' || ch === 'W' || ch === 'F' || ch === 'E') {
+            expect(canInteract(x, y), `${town.id} tile '${ch}' at (${x},${y})`).toBe(true);
+          }
+        }
+      }
+      for (const n of town.npcs) expect(canInteract(n.x, n.y), `${town.id} NPC ${n.id}`).toBe(true);
+      for (const tq of townQuests) expect(canInteract(tq.x, tq.y), `${town.id} quest ${tq.id}`).toBe(true);
+      for (const ins of town.inspectables) expect(canInteract(ins.x, ins.y), `${town.id} inspect ${ins.id}`).toBe(true);
+      for (const c of town.companionSpots) expect(canInteract(c.x, c.y), `${town.id} companion (${c.x},${c.y})`).toBe(true);
+    }
+
+    // Overworld BFS from Timbermill reaches Battle 1 immediately, and reaches all 25 battles in Dev Mode
+    const b1Path = findGridWalkPath(
+      SOLARIA_OVERWORLD_COLS,
+      SOLARIA_OVERWORLD_ROWS,
+      BOOK1_TOWNS.timbermill.overworldPos,
+      { x: SOLARIA_BATTLE_NODES[0].x, y: SOLARIA_BATTLE_NODES[0].y },
+      (x, y) => isOverworldTileWalkable(x, y, progress, false)
+    );
+    expect(b1Path.length).toBeGreaterThan(0);
+
+    for (const node of SOLARIA_BATTLE_NODES) {
+      const realBattle = CHRONICLES_BATTLES.find((b) => b.id === node.battleId);
+      expect(realBattle, `Overworld battleId ${node.battleId} must exist in CHRONICLES_BATTLES`).toBeDefined();
+      expect(realBattle?.number).toBe(node.battleNumber);
+      const p = findGridWalkPath(
+        SOLARIA_OVERWORLD_COLS,
+        SOLARIA_OVERWORLD_ROWS,
+        BOOK1_TOWNS.timbermill.overworldPos,
+        { x: node.x, y: node.y },
+        (x, y) => isOverworldTileWalkable(x, y, progress, true),
+        200
+      );
+      expect(p.length, `Overworld path to Battle ${node.battleNumber}`).toBeGreaterThan(0);
+    }
+
+    // Quest Gating: After clearing B1 & B2, Sera appears in Timbermill and blocks B3 until recruited
+    const afterB2 = {
+      ...progress,
+      clearedBattleIds: ['chronicles_b1_dawnbridge', 'chronicles_b2_timbermill'],
+    };
+    expect(getActiveQuestInTown('timbermill', afterB2)?.id).toBe('recruit_sera');
+    expect(getBlockingQuestForBattle(3, afterB2)?.id).toBe('recruit_sera');
+
+    // Completing recruit_sera unlocks B3!
+    const afterRecruit = { ...afterB2, completedQuests: ['recruit_sera'] };
+    expect(getBlockingQuestForBattle(3, afterRecruit)).toBeNull();
+
+    // Legacy save grandfathering: if B3 is already cleared, recruit_sera is automatically satisfied
+    const legacyAfterB3 = {
+      ...afterB2,
+      clearedBattleIds: [...afterB2.clearedBattleIds, 'chronicles_b3_whispering_woods'],
+    };
+    expect(getBlockingQuestForBattle(3, legacyAfterB3)).toBeNull();
   });
 });

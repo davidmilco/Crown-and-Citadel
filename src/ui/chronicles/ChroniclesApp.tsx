@@ -34,9 +34,19 @@ import {
   getLocalizedChroniclesTerrain,
 } from '@/i18n/chroniclesLocale';
 import { useChroniclesStore } from '@/store/chroniclesStore';
+import {
+  BOOK1_RECRUIT_QUESTS,
+  BOOK1_TOWNS,
+  getBlockingQuestForBattle,
+  getTownForBook1Act,
+  isRecruitQuestComplete,
+  pickLoc,
+  type Book1TownId,
+} from '@/engine/chronicles/worldData';
 import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
 import { ChroniclesLevelUpModal } from '@/ui/chronicles/ChroniclesLevelUpModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
+import { ChroniclesOverworldCanvas } from '@/ui/chronicles/ChroniclesOverworldCanvas';
 import { ChroniclesTownCanvas } from '@/ui/chronicles/ChroniclesTownCanvas';
 import { ChroniclesVictoryModal } from '@/ui/chronicles/ChroniclesVictoryModal';
 import { SettingsModal } from '@/ui/SettingsModal';
@@ -79,6 +89,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     devWinBattle,
     markPrologueSeen,
     markActInterludeSeen,
+    completeRecruitQuest,
+    claimTownBlessing,
+    setExplorationLocation,
     returnToCamp,
   } = useChroniclesStore();
 
@@ -176,9 +189,22 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
         : 0
     )
   );
-  const recruitedHeroes = CHRONICLES_HERO_ORDER.filter(
-    (hid) => devMode || CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle
-  );
+  const recruitedHeroes = CHRONICLES_HERO_ORDER.filter((hid) => {
+    if (devMode) return true;
+    const quest = BOOK1_RECRUIT_QUESTS.find((q) => q.heroId === hid);
+    if (quest) return isRecruitQuestComplete(quest, progress);
+    return CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle;
+  });
+
+  const kaelenTier = getHeroPromotionTier(progress.roster.kaelen);
+  const kaelenSpriteKey = kaelenTier >= 3 ? 'kaelen_t3' : kaelenTier === 2 ? 'kaelen_t2' : kaelenTier === 1 ? 'kaelen_t1' : 'kaelen';
+  const currentActiveAct = CHRONICLES_BATTLES.find((b) => b.number === highestUnlockedBattle)?.act ?? 1;
+  const isBook1Exploration = highestUnlockedBattle <= 25 || Boolean(progress.currentTownId && progress.currentTownId in BOOK1_TOWNS);
+  const activeBook1TownId: Book1TownId =
+    progress.currentTownId && progress.currentTownId in BOOK1_TOWNS
+      ? (progress.currentTownId as Book1TownId)
+      : getTownForBook1Act(currentActiveAct).id;
+  const activeBook1Town = isBook1Exploration ? BOOK1_TOWNS[activeBook1TownId] : undefined;
 
   // Smoothly auto-center the scrollable map viewport on the active unit each turn (Shining Force camera!)
   const liveActiveUnit =
@@ -232,6 +258,12 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               onClick={() => setCampTab('town')}
             >
               🏘 {t('chronicles.townTab')}
+            </button>
+            <button
+              className={`btn ${campTab === 'overworld' ? 'gold' : 'ghost'}`}
+              onClick={() => setCampTab('overworld')}
+            >
+              🗺 {pickLoc({ en: 'Overworld', es: 'Mapa Mundial', pt: 'Mapa Mundi' }, locale)}
             </button>
             <button
               className={`btn ${campTab === 'war_tent' ? 'gold' : 'ghost'}`}
@@ -294,17 +326,69 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           {campTab === 'town' && (
             <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
               <ChroniclesTownCanvas
-                act={CHRONICLES_BATTLES.find((b) => b.number === highestUnlockedBattle)?.act ?? 1}
+                act={currentActiveAct}
                 recruitedHeroes={recruitedHeroes}
                 promotableCount={promotableHeroes.length}
                 prologueStage={prologueStage}
                 prologueHint={
-                  prologueStage === 'peaceful'
+                  activeBook1TownId === 'timbermill' && prologueStage === 'peaceful'
                     ? t('chronicles.prologuePeacefulHint')
-                    : prologueStage === 'alarm'
+                    : activeBook1TownId === 'timbermill' && prologueStage === 'alarm'
                       ? t('chronicles.prologueAlarmHint')
                       : undefined
                 }
+                book1Town={activeBook1Town}
+                progress={progress}
+                kaelenSpriteKey={kaelenSpriteKey}
+                onExitToOverworld={() => {
+                  if (activeBook1Town) {
+                    setExplorationLocation(activeBook1Town.id, activeBook1Town.overworldPos);
+                  }
+                  setCampTab('overworld');
+                }}
+                onTriggerRecruitQuest={(quest) => {
+                  completeRecruitQuest(quest.id);
+                  setCampfireQueue(
+                    quest.lines.map((l) => ({
+                      speaker: l.speaker,
+                      portraitUrl: l.portraitUrl,
+                      text: pickLoc(l.text, locale),
+                    }))
+                  );
+                }}
+                onTalkToTownNpc={(npc, dialogue) => {
+                  setCampfireQueue([
+                    {
+                      speaker: pickLoc(npc.name, locale),
+                      portraitUrl: npc.portraitUrl,
+                      text: dialogue,
+                    },
+                  ]);
+                }}
+                onInspectLandmark={(item) => {
+                  const lines: Array<{ speaker: string; portraitUrl: string; text: string }> = [
+                    {
+                      speaker: pickLoc(item.title, locale),
+                      portraitUrl: './portraits/kaelen.jpg',
+                      text: pickLoc(item.text, locale),
+                    },
+                  ];
+                  if (item.blessing) {
+                    const claimedNow = claimTownBlessing(
+                      item.blessing.id,
+                      item.blessing.stat,
+                      item.blessing.amount
+                    );
+                    if (claimedNow) {
+                      lines.push({
+                        speaker: 'Kaelen',
+                        portraitUrl: './portraits/kaelen.jpg',
+                        text: pickLoc(item.blessing.banner, locale),
+                      });
+                    }
+                  }
+                  setCampfireQueue(lines);
+                }}
                 onReachEastGate={() => {
                   if (prologueStage === 'peaceful') {
                     triggerPrologueAlarm();
@@ -355,9 +439,22 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     ⚔ {t('chronicles.marchToDawnbridge')}
                   </button>
                 ) : (
-                  <button className="btn gold" onClick={() => setCampTab('war_tent')}>
-                    ⚔ {t('chronicles.warTentTab')}
-                  </button>
+                  <>
+                    <button
+                      className="btn gold"
+                      onClick={() => {
+                        if (activeBook1Town) {
+                          setExplorationLocation(activeBook1Town.id, activeBook1Town.overworldPos);
+                        }
+                        setCampTab('overworld');
+                      }}
+                    >
+                      🗺 {pickLoc({ en: 'Solaria Overworld', es: 'Mapa de Solaria', pt: 'Mapa de Solaria' }, locale)}
+                    </button>
+                    <button className="btn ghost" onClick={() => setCampTab('war_tent')}>
+                      ⚔ {t('chronicles.warTentTab')}
+                    </button>
+                  </>
                 )}
                 <button className="btn ghost" onClick={() => setCampTab('sanctuary')}>
                   ⛪ {t('chronicles.sanctuaryTab')}
@@ -367,6 +464,23 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   🔥 {t('chronicles.campfireTab')}
                 </button>
               </div>
+            </section>
+          )}
+
+          {campTab === 'overworld' && (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
+              <ChroniclesOverworldCanvas
+                progress={progress}
+                devMode={devMode}
+                kaelenSpriteKey={kaelenSpriteKey}
+                onEnterTown={(townId) => {
+                  setExplorationLocation(townId, BOOK1_TOWNS[townId].overworldPos);
+                  setCampTab('town');
+                }}
+                onTriggerBattle={(battleId) => startBattle(battleId)}
+                onOpenWarTent={() => setCampTab('war_tent')}
+                onSaveOverworldPos={(pos) => setExplorationLocation(undefined, pos)}
+              />
             </section>
           )}
 
@@ -657,16 +771,51 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                                     })}
                                   </span>
                                 </div>
-                                <button
-                                  className={`btn ${unlocked ? 'gold' : 'ghost'}`}
-                                  style={{ marginTop: 'auto' }}
-                                  disabled={!unlocked}
-                                  onClick={() => startBattle(b.id)}
-                                >
-                                  {unlocked
-                                    ? `⚔ ${t('chronicles.deploySquad')}`
-                                    : `🔒 ${t('chronicles.lockedBattle', { n: b.number - 1 })}`}
-                                </button>
+                                {(() => {
+                                  const blockingQuest =
+                                    !devMode && b.number <= 25
+                                      ? getBlockingQuestForBattle(b.number, progress)
+                                      : null;
+                                  if (unlocked && blockingQuest) {
+                                    const targetTown = BOOK1_TOWNS[blockingQuest.townId];
+                                    const heroName = CHRONICLES_HERO_BOOKS[blockingQuest.heroId].name;
+                                    return (
+                                      <button
+                                        className="btn gold"
+                                        style={{ marginTop: 'auto' }}
+                                        onClick={() => {
+                                          setExplorationLocation(
+                                            blockingQuest.townId,
+                                            targetTown.overworldPos
+                                          );
+                                          setCampTab('town');
+                                        }}
+                                      >
+                                        ❗{' '}
+                                        {pickLoc(
+                                          {
+                                            en: `Find ${heroName} in ${targetTown.name.en}`,
+                                            es: `Busca a ${heroName} en ${targetTown.name.es}`,
+                                            pt: `Encontre ${heroName} em ${targetTown.name.pt}`,
+                                          },
+                                          locale
+                                        )}
+                                      </button>
+                                    );
+                                  }
+                                  return (
+                                    <button
+                                      className={`btn ${unlocked ? 'gold' : 'ghost'}`}
+                                      style={{ marginTop: 'auto' }}
+                                      disabled={!unlocked}
+                                      onClick={() => startBattle(b.id)}
+                                    >
+                                      {unlocked
+                                        ? `⚔ ${t('chronicles.deploySquad')}`
+                                        : `🔒 ${t('chronicles.lockedBattle', { n: b.number - 1 })}`}
+                                    </button>
+                                  );
+                                })()}
                               </div>
                             </div>
                           );

@@ -179,6 +179,14 @@ export interface ChroniclesProgress {
   seenActInterludes?: number[];
   /** Preferred active battle squad (up to 11 heroes; Kaelen always deployed) */
   activeLineup?: ChroniclesHeroId[];
+  /** v12.0 Book I Exploration: completed town hero recruitment quest IDs */
+  completedQuests?: string[];
+  /** v12.0 Book I Exploration: claimed hidden town micro-blessing IDs */
+  claimedBlessings?: string[];
+  /** v12.0 Book I Exploration: active Book I town ID */
+  currentTownId?: string;
+  /** v12.0 Book I Exploration: saved Kaelen position on the Solaria Overworld */
+  overworldPos?: ChroniclesCoord;
 }
 
 export interface ChroniclesCoord {

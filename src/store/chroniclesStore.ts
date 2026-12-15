@@ -78,6 +78,15 @@ function loadChroniclesProgress(profileId: string): ChroniclesProgress {
       prologueSeen: Boolean(parsed.prologueSeen),
       seenActInterludes: Array.isArray(parsed.seenActInterludes) ? parsed.seenActInterludes : [],
       activeLineup: Array.isArray(parsed.activeLineup) ? parsed.activeLineup : undefined,
+      completedQuests: Array.isArray(parsed.completedQuests) ? parsed.completedQuests : [],
+      claimedBlessings: Array.isArray(parsed.claimedBlessings) ? parsed.claimedBlessings : [],
+      currentTownId: typeof parsed.currentTownId === 'string' ? parsed.currentTownId : undefined,
+      overworldPos:
+        parsed.overworldPos &&
+        typeof parsed.overworldPos.x === 'number' &&
+        typeof parsed.overworldPos.y === 'number'
+          ? parsed.overworldPos
+          : undefined,
     };
     const upgraded = ensureChroniclesProgressRoster(loaded);
     if (upgraded !== loaded) {
@@ -108,7 +117,7 @@ export interface ChroniclesMoveAnim {
 export interface ChroniclesStore {
   profileId: string;
   view: 'camp' | 'battle';
-  campTab: 'town' | 'war_tent' | 'sanctuary' | 'campfire';
+  campTab: 'town' | 'overworld' | 'war_tent' | 'sanctuary' | 'campfire';
   progress: ChroniclesProgress;
   battle: ChroniclesBattleState | null;
   activeBattleDef: ChroniclesBattleDef | null;
@@ -124,7 +133,7 @@ export interface ChroniclesStore {
   enemyBusy: boolean;
 
   loadForProfile: (profileId: string) => void;
-  setCampTab: (tab: 'town' | 'war_tent' | 'sanctuary' | 'campfire') => void;
+  setCampTab: (tab: 'town' | 'overworld' | 'war_tent' | 'sanctuary' | 'campfire') => void;
   startBattle: (battleId: string) => void;
   dismissDialogue: () => void;
   clickTile: (coord: ChroniclesCoord) => void;
@@ -140,6 +149,13 @@ export interface ChroniclesStore {
   devWinBattle: () => void;
   markPrologueSeen: () => void;
   markActInterludeSeen: (act: number) => void;
+  completeRecruitQuest: (questId: string) => void;
+  claimTownBlessing: (
+    blessingId: string,
+    stat: 'maxHp' | 'atk' | 'def' | 'agi' | 'maxMp',
+    amount: number
+  ) => boolean;
+  setExplorationLocation: (townId: string | undefined, overworldPos?: ChroniclesCoord) => void;
   returnToCamp: () => void;
   resetChronicles: () => void;
 }
@@ -728,6 +744,54 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
       const nextProgress: ChroniclesProgress = {
         ...st.progress,
         seenActInterludes: [...seen, act],
+      };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      set({ progress: nextProgress });
+    },
+
+    completeRecruitQuest: (questId) => {
+      const st = get();
+      const done = st.progress.completedQuests ?? [];
+      if (done.includes(questId)) return;
+      const nextProgress: ChroniclesProgress = {
+        ...st.progress,
+        completedQuests: [...done, questId],
+      };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      playHeroPowerSfx();
+      set({ progress: nextProgress });
+    },
+
+    claimTownBlessing: (blessingId, stat, amount) => {
+      const st = get();
+      const claimed = st.progress.claimedBlessings ?? [];
+      if (claimed.includes(blessingId)) return false;
+      const kaelen = st.progress.roster.kaelen;
+      if (!kaelen) return false;
+      const updatedKaelen = {
+        ...kaelen,
+        [stat]: kaelen[stat] + amount,
+      };
+      const nextProgress: ChroniclesProgress = {
+        ...st.progress,
+        claimedBlessings: [...claimed, blessingId],
+        roster: {
+          ...st.progress.roster,
+          kaelen: updatedKaelen,
+        },
+      };
+      saveChroniclesProgress(st.profileId, nextProgress);
+      playHealSfx();
+      set({ progress: nextProgress });
+      return true;
+    },
+
+    setExplorationLocation: (townId, overworldPos) => {
+      const st = get();
+      const nextProgress: ChroniclesProgress = {
+        ...st.progress,
+        currentTownId: townId ?? st.progress.currentTownId,
+        overworldPos: overworldPos ?? st.progress.overworldPos,
       };
       saveChroniclesProgress(st.profileId, nextProgress);
       set({ progress: nextProgress });

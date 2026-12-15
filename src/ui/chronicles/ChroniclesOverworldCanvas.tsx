@@ -1,0 +1,838 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getChroniclesBattleById } from '@/engine/chronicles/battles';
+import {
+  BOOK1_TOWN_LIST,
+  BOOK1_TOWNS,
+  getActiveQuestInTown,
+  getBlockingQuestForBattle,
+  getBook1Objective,
+  getHighestBook1ClearedNumber,
+  pickLoc,
+  SOLARIA_BATTLE_NODES,
+  SOLARIA_ROUTE_ORDER,
+  type Book1TownId,
+} from '@/engine/chronicles/worldData';
+import type { ChroniclesCoord, ChroniclesProgress } from '@/engine/chronicles/types';
+import { useI18n } from '@/i18n';
+
+interface ChroniclesOverworldCanvasProps {
+  progress: ChroniclesProgress;
+  devMode: boolean;
+  kaelenSpriteKey: string;
+  onEnterTown: (townId: Book1TownId) => void;
+  onTriggerBattle: (battleId: string) => void;
+  onOpenWarTent: () => void;
+  onSaveOverworldPos: (pos: ChroniclesCoord) => void;
+}
+
+interface LandmarkNode {
+  key: string;
+  kind: 'town' | 'battle';
+  px: number;
+  py: number;
+  townId?: Book1TownId;
+  battleNumber?: number;
+  battleId?: string;
+  overworldPos: ChroniclesCoord;
+}
+
+const CANVAS_W = 1024;
+const CANVAS_H = 576;
+
+const imgCache = new Map<string, HTMLImageElement | 'failed'>();
+function loadCachedImg(url: string): HTMLImageElement | null {
+  const cached = imgCache.get(url);
+  if (cached === 'failed') return null;
+  if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+  const img = new Image();
+  img.src = url;
+  img.onerror = () => imgCache.set(url, 'failed');
+  imgCache.set(url, img);
+  return null;
+}
+
+export function ChroniclesOverworldCanvas({
+  progress,
+  devMode,
+  kaelenSpriteKey,
+  onEnterTown,
+  onTriggerBattle,
+  onOpenWarTent,
+  onSaveOverworldPos,
+}: ChroniclesOverworldCanvasProps) {
+  const { lang } = useI18n();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const highestCleared = getHighestBook1ClearedNumber(progress);
+  const nextBattleNum = Math.min(25, highestCleared + 1);
+  const objective = getBook1Objective(progress, lang);
+
+  // Build lookup of all 30 painted landmarks in pixel coordinates on the 1024x576 continent
+  const landmarks = useMemo<LandmarkNode[]>(() => {
+    const map = new Map<string, LandmarkNode>();
+    for (const t of BOOK1_TOWN_LIST) {
+      map.set(`town:${t.id}`, {
+        key: `town:${t.id}`,
+        kind: 'town',
+        px: (t.mapPos.x / 100) * CANVAS_W,
+        py: (t.mapPos.y / 100) * CANVAS_H,
+        townId: t.id,
+        overworldPos: t.overworldPos,
+      });
+    }
+    for (const b of SOLARIA_BATTLE_NODES) {
+      map.set(`battle:${b.battleNumber}`, {
+        key: `battle:${b.battleNumber}`,
+        kind: 'battle',
+        px: (b.mapPos.x / 100) * CANVAS_W,
+        py: (b.mapPos.y / 100) * CANVAS_H,
+        battleNumber: b.battleNumber,
+        battleId: b.battleId,
+        overworldPos: { x: b.x, y: b.y },
+      });
+    }
+    return SOLARIA_ROUTE_ORDER.map((k) => map.get(k)!).filter(Boolean);
+  }, []);
+
+  const isLandmarkUnlocked = (lm: LandmarkNode): boolean => {
+    if (devMode) return true;
+    if (lm.kind === 'town' && lm.townId) {
+      return highestCleared >= BOOK1_TOWNS[lm.townId].unlockAfterBattle;
+    }
+    if (lm.kind === 'battle' && lm.battleNumber) {
+      return lm.battleNumber <= nextBattleNum;
+    }
+    return false;
+  };
+
+  // Determine Kaelen's initial landmark from saved overworldPos or currentTownId
+  const resolveStartIndex = (): number => {
+    if (progress.overworldPos) {
+      const exact = landmarks.findIndex(
+        (l) =>
+          l.overworldPos.x === progress.overworldPos!.x &&
+          l.overworldPos.y === progress.overworldPos!.y
+      );
+      if (exact >= 0) return exact;
+    }
+    if (progress.currentTownId) {
+      const tIdx = landmarks.findIndex((l) => l.townId === progress.currentTownId);
+      if (tIdx >= 0) return tIdx;
+    }
+    return 0;
+  };
+
+  const startIdx = resolveStartIndex();
+  const curIdxRef = useRef<number>(startIdx);
+  const drawPosRef = useRef<{ x: number; y: number }>({
+    x: landmarks[startIdx].px,
+    y: landmarks[startIdx].py,
+  });
+  const travelQueueRef = useRef<number[]>([]);
+  const pendingActionRef = useRef<LandmarkNode | null>(null);
+  const facingLeftRef = useRef<boolean>(false);
+
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [replayPrompt, setReplayPrompt] = useState<{
+    battleId: string;
+    label: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const activateLandmark = (lm: LandmarkNode) => {
+    onSaveOverworldPos(lm.overworldPos);
+    setReplayPrompt(null);
+
+    if (lm.kind === 'town' && lm.townId) {
+      onEnterTown(lm.townId);
+      return;
+    }
+    if (lm.kind === 'battle' && lm.battleId && lm.battleNumber) {
+      const isCleared = progress.clearedBattleIds.includes(lm.battleId);
+      const node = SOLARIA_BATTLE_NODES.find((n) => n.battleNumber === lm.battleNumber);
+      if (isCleared) {
+        setReplayPrompt({
+          battleId: lm.battleId,
+          label: node ? pickLoc(node.shortName, lang) : `Battle ${lm.battleNumber}`,
+        });
+        return;
+      }
+      if (!devMode) {
+        const blocking = getBlockingQuestForBattle(lm.battleNumber, progress);
+        if (blocking) {
+          setToast(`🔒 ${pickLoc(blocking.objectiveHint, lang)}`);
+          return;
+        }
+      }
+      onTriggerBattle(lm.battleId);
+    }
+  };
+
+  const travelToIndex = (targetIdx: number, autoActivate: boolean) => {
+    const target = landmarks[targetIdx];
+    if (!target) return;
+
+    if (!isLandmarkUnlocked(target)) {
+      if (target.kind === 'battle' && target.battleNumber) {
+        const blocking = getBlockingQuestForBattle(target.battleNumber, progress);
+        if (blocking) {
+          setToast(`🔒 ${pickLoc(blocking.objectiveHint, lang)}`);
+        } else {
+          setToast(
+            pickLoc(
+              {
+                en: `Clear Battle ${nextBattleNum} first to advance further!`,
+                es: `¡Supera la Batalla ${nextBattleNum} primero para avanzar!`,
+                pt: `Vença a Batalha ${nextBattleNum} primeiro para avançar!`,
+              },
+              lang
+            )
+          );
+        }
+      }
+      return;
+    }
+
+    setReplayPrompt(null);
+    const cur = curIdxRef.current;
+    if (cur === targetIdx) {
+      if (autoActivate) activateLandmark(target);
+      return;
+    }
+
+    // Build step-by-step route along SOLARIA_ROUTE_ORDER so Kaelen runs along the painted roads!
+    const step = targetIdx > cur ? 1 : -1;
+    const path: number[] = [];
+    for (let i = cur + step; step > 0 ? i <= targetIdx : i >= targetIdx; i += step) {
+      path.push(i);
+    }
+    travelQueueRef.current = path;
+    pendingActionRef.current = autoActivate ? target : null;
+  };
+
+  // Keyboard navigation along the road network + Enter/Space to enter/battle
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        activateLandmark(landmarks[curIdxRef.current]);
+        return;
+      }
+      let vx = 0;
+      let vy = 0;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') vx = 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') vx = -1;
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') vy = -1;
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') vy = 1;
+      else return;
+
+      e.preventDefault();
+      const cur = curIdxRef.current;
+      const curLm = landmarks[cur];
+      const candidates = [cur - 1, cur + 1].filter(
+        (idx) => idx >= 0 && idx < landmarks.length && isLandmarkUnlocked(landmarks[idx])
+      );
+      if (candidates.length === 0) return;
+
+      // Pick the neighbor whose direction best aligns with the pressed arrow key
+      let bestIdx = candidates[0];
+      let bestDot = -Infinity;
+      for (const idx of candidates) {
+        const dx = landmarks[idx].px - curLm.px;
+        const dy = landmarks[idx].py - curLm.py;
+        const len = Math.hypot(dx, dy) || 1;
+        const dot = (dx / len) * vx + (dy / len) * vy;
+        if (dot > bestDot) {
+          bestDot = dot;
+          bestIdx = idx;
+        }
+      }
+      travelToIndex(bestIdx, false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const findLandmarkNearPointer = (clientX: number, clientY: number): number => {
+    const canvas = canvasRef.current;
+    if (!canvas) return -1;
+    const rect = canvas.getBoundingClientRect();
+    const mx = ((clientX - rect.left) * CANVAS_W) / rect.width;
+    const my = ((clientY - rect.top) * CANVAS_H) / rect.height;
+
+    let best = -1;
+    let bestDist = 26;
+    for (let i = 0; i < landmarks.length; i++) {
+      const d = Math.hypot(landmarks[i].px - mx, landmarks[i].py - my);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const idx = findLandmarkNearPointer(e.clientX, e.clientY);
+    setHoveredKey(idx >= 0 ? landmarks[idx].key : null);
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const idx = findLandmarkNearPointer(e.clientX, e.clientY);
+    if (idx < 0) return;
+    travelToIndex(idx, true);
+  };
+
+  // 60fps Illustrated Continent Renderer + Smooth Road Running
+  useEffect(() => {
+    let raf = 0;
+    let lastTime = performance.now();
+
+    const draw = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Advance Kaelen smoothly along the travelQueue at 260px/sec
+      if (travelQueueRef.current.length > 0) {
+        const nextIdx = travelQueueRef.current[0];
+        const target = landmarks[nextIdx];
+        const dx = target.px - drawPosRef.current.x;
+        const dy = target.py - drawPosRef.current.y;
+        const dist = Math.hypot(dx, dy);
+        if (Math.abs(dx) > 1) facingLeftRef.current = dx < 0;
+        const stepDist = 260 * dt;
+        if (dist <= stepDist) {
+          drawPosRef.current.x = target.px;
+          drawPosRef.current.y = target.py;
+          curIdxRef.current = nextIdx;
+          travelQueueRef.current.shift();
+          if (travelQueueRef.current.length === 0) {
+            onSaveOverworldPos(target.overworldPos);
+            const act = pendingActionRef.current;
+            pendingActionRef.current = null;
+            if (act) activateLandmark(act);
+          }
+        } else {
+          drawPosRef.current.x += (dx / dist) * stepDist;
+          drawPosRef.current.y += (dy / dist) * stepDist;
+        }
+      }
+
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // 1. Painted Solaria Continent Backdrop
+      const mapImg = loadCachedImg('./chronicles/world/solaria_overworld.jpg');
+      if (mapImg) {
+        ctx.drawImage(mapImg, 0, 0, CANVAS_W, CANVAS_H);
+      } else {
+        ctx.fillStyle = '#0f2942';
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      }
+
+      // Subtle vignette along edges for rich framing
+      const vig = ctx.createRadialGradient(
+        CANVAS_W / 2,
+        CANVAS_H / 2,
+        CANVAS_H * 0.42,
+        CANVAS_W / 2,
+        CANVAS_H / 2,
+        CANVAS_W * 0.62
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(2, 6, 23, 0.38)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+
+      // 2. Glowing Parchment Campaign Route connecting unlocked landmarks
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < landmarks.length - 1; i++) {
+        const a = landmarks[i];
+        const b = landmarks[i + 1];
+        const unlockedA = isLandmarkUnlocked(a);
+        const unlockedB = isLandmarkUnlocked(b);
+        if (!unlockedA && !unlockedB && !devMode) continue;
+
+        const isNextLeg = b.kind === 'battle' && b.battleNumber === nextBattleNum;
+        ctx.setLineDash(isNextLeg ? [7, 5] : [5, 5]);
+        ctx.lineWidth = isNextLeg ? 3 : 2.2;
+        ctx.strokeStyle = isNextLeg
+          ? `rgba(250, 204, 21, ${0.6 + pulse * 0.35})`
+          : unlockedA && unlockedB
+            ? 'rgba(254, 243, 199, 0.65)'
+            : 'rgba(148, 163, 184, 0.25)';
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.lineTo(b.px, b.py);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Draw 25 Battle Nodes
+      for (const lm of landmarks) {
+        if (lm.kind !== 'battle' || !lm.battleId || !lm.battleNumber) continue;
+        const isCleared = progress.clearedBattleIds.includes(lm.battleId);
+        const isNext = lm.battleNumber === nextBattleNum && highestCleared < 25;
+        const isBoss = lm.battleNumber % 5 === 0;
+        const isHovered = hoveredKey === lm.key;
+        const blocking = getBlockingQuestForBattle(lm.battleNumber, progress);
+        const isLockedByQuest = isNext && Boolean(blocking) && !devMode;
+        const unlocked = isLandmarkUnlocked(lm);
+
+        if (!unlocked && !isBoss) {
+          // Subtle unobtrusive stone marker for future battles so artwork shines
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.beginPath();
+          ctx.arc(lm.px, lm.py, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.4)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          continue;
+        }
+
+        if (isNext && !isLockedByQuest) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + pulse * 0.55})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(lm.px, lm.py, 15 + pulse * 4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const r = isNext ? 13 : isHovered ? 12 : isCleared ? 9.5 : 10.5;
+        // Shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(lm.px, lm.py + r - 1, r * 0.9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Jewel medal
+        ctx.fillStyle = isCleared
+          ? 'rgba(5, 150, 105, 0.94)'
+          : isLockedByQuest
+            ? 'rgba(217, 119, 6, 0.95)'
+            : isNext
+              ? isBoss ? 'rgba(126, 34, 206, 0.96)' : 'rgba(220, 38, 38, 0.95)'
+              : !unlocked
+                ? 'rgba(30, 41, 59, 0.72)'
+                : 'rgba(185, 28, 28, 0.9)';
+        ctx.beginPath();
+        ctx.arc(lm.px, lm.py, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isNext || isHovered ? '#fef08a' : isBoss ? '#e9d5ff' : 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = isNext || isHovered ? 2.4 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff';
+        ctx.font = isNext ? 'bold 11px sans-serif' : 'bold 9.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          isCleared ? '✓' : isLockedByQuest ? '🔒' : isBoss && isNext ? '👑' : `${lm.battleNumber}`,
+          lm.px,
+          lm.py + 0.5
+        );
+
+        // Floating nameplate on next active battle
+        if (isNext) {
+          const bNode = SOLARIA_BATTLE_NODES.find((n) => n.battleNumber === lm.battleNumber);
+          if (bNode) {
+            const label = pickLoc(bNode.shortName, lang);
+            ctx.font = 'bold 11px sans-serif';
+            const tw = ctx.measureText(label).width + 14;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            ctx.beginPath();
+            ctx.roundRect(lm.px - tw / 2, lm.py - 32, tw, 18, 5);
+            ctx.fill();
+            ctx.strokeStyle = isLockedByQuest ? '#f59e0b' : '#facc15';
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+            ctx.fillStyle = isLockedByQuest ? '#fde68a' : '#fef08a';
+            ctx.fillText(label, lm.px, lm.py - 23);
+          }
+        }
+      }
+
+      // 4. Draw 5 Enterable Towns
+      for (const lm of landmarks) {
+        if (lm.kind !== 'town' || !lm.townId) continue;
+        const town = BOOK1_TOWNS[lm.townId];
+        const unlocked = isLandmarkUnlocked(lm);
+        const activeQuest = getActiveQuestInTown(town.id, progress);
+        const isHovered = hoveredKey === lm.key;
+
+        if (activeQuest) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.5 + pulse * 0.5})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(lm.px, lm.py, 17 + pulse * 4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Crisp town emblem pin with custom vector house icon (no missing emoji glyphs!)
+        const pinR = isHovered ? 13 : 11.5;
+        ctx.fillStyle = activeQuest
+          ? 'rgba(180, 83, 9, 0.96)'
+          : unlocked
+            ? 'rgba(29, 78, 216, 0.95)'
+            : 'rgba(30, 41, 59, 0.78)';
+        ctx.beginPath();
+        ctx.arc(lm.px, lm.py, pinR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = activeQuest || isHovered ? '#fef08a' : '#bae6fd';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Crisp drawn cottage roof + walls inside pin
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.moveTo(lm.px, lm.py - 6.5);
+        ctx.lineTo(lm.px + 6.5, lm.py - 0.5);
+        ctx.lineTo(lm.px - 6.5, lm.py - 0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(lm.px - 4.5, lm.py - 0.5, 9, 6);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(lm.px - 1.5, lm.py + 1.5, 3, 4);
+
+        // Warm parchment nameplate beneath town pin
+        const tname = pickLoc(town.name, lang);
+        ctx.font = 'bold 10.5px sans-serif';
+        const tw = ctx.measureText(tname).width + 12;
+        ctx.fillStyle = activeQuest ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(lm.px - tw / 2, lm.py + 14, tw, 17, 5);
+        ctx.fill();
+        ctx.strokeStyle = activeQuest ? '#facc15' : '#60a5fa';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = activeQuest ? '#fef08a' : '#e0f2fe';
+        ctx.fillText(tname, lm.px, lm.py + 22.5);
+
+        if (activeQuest) {
+          const qBob = Math.sin(now / 180) * 2.5;
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(lm.px + 12, lm.py - 12 + qBob, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillText('!', lm.px + 12, lm.py - 11 + qBob);
+        }
+      }
+
+      // 5. Solo Kaelen Chibi Sprite smoothly running along the Solaria roads!
+      const isMoving = travelQueueRef.current.length > 0;
+      const bob = Math.sin(now / (isMoving ? 90 : 210)) * (isMoving ? 3 : 1.5);
+      const kImg =
+        loadCachedImg(`./chronicles/sprites/${kaelenSpriteKey}.png`) ??
+        loadCachedImg('./chronicles/sprites/kaelen.png');
+      const kx = drawPosRef.current.x;
+      const ky = drawPosRef.current.y;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(kx, ky + 4, 15, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(kx, ky + 4, 17, 6.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (kImg) {
+        const sz = 46;
+        if (facingLeftRef.current) {
+          ctx.translate(kx + sz / 2, ky - sz + 8 + bob);
+          ctx.scale(-1, 1);
+          ctx.drawImage(kImg, 0, 0, sz, sz);
+        } else {
+          ctx.drawImage(kImg, kx - sz / 2, ky - sz + 8 + bob, sz, sz);
+        }
+      }
+      ctx.restore();
+
+      raf = window.requestAnimationFrame(draw);
+    };
+
+    raf = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(raf);
+  }, [landmarks, progress, devMode, kaelenSpriteKey, hoveredKey, highestCleared, nextBattleNum, lang]);
+
+  // Compute hover tooltip info
+  const hoverCard = useMemo(() => {
+    if (!hoveredKey) return null;
+    const lm = landmarks.find((l) => l.key === hoveredKey);
+    if (!lm) return null;
+    if (lm.kind === 'town' && lm.townId) {
+      const t = BOOK1_TOWNS[lm.townId];
+      const q = getActiveQuestInTown(t.id, progress);
+      return {
+        title: `🏘 ${pickLoc(t.name, lang)}`,
+        subtitle: q ? `❗ ${pickLoc(q.objectiveHint, lang)}` : pickLoc(t.subtitle, lang),
+      };
+    }
+    if (lm.kind === 'battle' && lm.battleId && lm.battleNumber) {
+      const def = getChroniclesBattleById(lm.battleId);
+      const bNode = SOLARIA_BATTLE_NODES.find((n) => n.battleNumber === lm.battleNumber);
+      const isCleared = progress.clearedBattleIds.includes(lm.battleId);
+      const blocking = getBlockingQuestForBattle(lm.battleNumber, progress);
+      return {
+        title: `⚔ ${bNode ? pickLoc(bNode.shortName, lang) : `Battle ${lm.battleNumber}`}${def ? ` (Lv.${def.recommendedLevel})` : ''}`,
+        subtitle: isCleared
+          ? pickLoc(
+              {
+                en: 'Cleared • Click to march & replay',
+                es: 'Superada • Clic para marchar y repetir',
+                pt: 'Concluída • Clique para marchar e repetir',
+              },
+              lang
+            )
+          : blocking && !devMode
+            ? `🔒 ${pickLoc(blocking.objectiveHint, lang)}`
+            : (def?.subtitle ?? ''),
+      };
+    }
+    return null;
+  }, [hoveredKey, landmarks, progress, devMode, lang]);
+
+  const mapMaxWidth = 'min(980px, calc((100vh - 220px) * 16 / 9), 100%)';
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 10,
+        width: '100%',
+      }}
+    >
+      {/* Live Story Objective Banner */}
+      <div
+        style={{
+          width: mapMaxWidth,
+          padding: '8px 14px',
+          borderRadius: 10,
+          border: objective.isQuest
+            ? '1.5px solid rgba(250, 204, 21, 0.8)'
+            : '1px solid rgba(56, 189, 248, 0.45)',
+          background: objective.isQuest
+            ? 'rgba(120, 53, 15, 0.65)'
+            : 'rgba(15, 23, 42, 0.88)',
+          color: objective.isQuest ? '#fef3c7' : '#e2e8f0',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          fontSize: '0.86rem',
+          boxShadow: '0 6px 20px rgba(0,0,0,0.35)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+          <span>{objective.isQuest ? '❗' : '🧭'}</span>
+          <span>{objective.text}</span>
+        </div>
+        <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+          {pickLoc(
+            {
+              en: 'Click any Town or Battle • WASD / Arrows + Enter',
+              es: 'Clic en cualquier Aldea o Batalla • WASD / Flechas + Enter',
+              pt: 'Clique em qualquer Vila ou Batalha • WASD / Setas + Enter',
+            },
+            lang
+          )}
+        </span>
+      </div>
+
+      {/* Illustrated 16:9 Solaria Continent Canvas (sized to fit cleanly in 1 screen with zero scroll!) */}
+      <div
+        style={{
+          position: 'relative',
+          width: mapMaxWidth,
+          borderRadius: 14,
+          overflow: 'hidden',
+          border: '2px solid rgba(250, 204, 21, 0.55)',
+          boxShadow: '0 18px 46px rgba(0,0,0,0.65)',
+          background: '#020617',
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          onClick={handleClick}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={() => setHoveredKey(null)}
+          style={{
+            display: 'block',
+            width: '100%',
+            height: 'auto',
+            userSelect: 'none',
+            cursor: hoveredKey ? 'pointer' : 'default',
+          }}
+        />
+
+        {hoverCard && !toast && (
+          <div
+            style={{
+              pointerEvents: 'none',
+              position: 'absolute',
+              top: 12,
+              left: 12,
+              padding: '8px 13px',
+              borderRadius: 10,
+              background: 'rgba(2, 6, 23, 0.92)',
+              border: '1px solid rgba(250, 204, 21, 0.55)',
+              boxShadow: '0 10px 28px rgba(0,0,0,0.6)',
+              maxWidth: '68%',
+            }}
+          >
+            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fde68a' }}>
+              {hoverCard.title}
+            </div>
+            <div style={{ fontSize: '0.73rem', color: '#cbd5e1', marginTop: 2 }}>
+              {hoverCard.subtitle}
+            </div>
+          </div>
+        )}
+
+        {toast && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 12,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '8px 16px',
+              borderRadius: 10,
+              background: 'rgba(2, 6, 23, 0.96)',
+              border: '1.5px solid #facc15',
+              color: '#fef3c7',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              boxShadow: '0 10px 28px rgba(0,0,0,0.7)',
+              textAlign: 'center',
+              maxWidth: '90%',
+            }}
+          >
+            {toast}
+          </div>
+        )}
+
+        {replayPrompt && (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 14,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '8px 14px',
+              borderRadius: 12,
+              background: 'rgba(2, 6, 23, 0.95)',
+              border: '1.5px solid rgba(52, 211, 153, 0.75)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
+            }}
+          >
+            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#a7f3d0' }}>
+              ✓ {replayPrompt.label}
+            </span>
+            <button
+              type="button"
+              className="btn gold"
+              style={{ padding: '4px 12px', fontSize: '0.78rem' }}
+              onClick={() => onTriggerBattle(replayPrompt.battleId)}
+            >
+              ⚔ {pickLoc({ en: 'Replay Battle', es: 'Repetir Batalla', pt: 'Repetir Batalha' }, lang)}
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              style={{ padding: '4px 9px', fontSize: '0.78rem' }}
+              onClick={() => setReplayPrompt(null)}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Styled Fast-Travel Town Bar */}
+      <div
+        style={{
+          width: mapMaxWidth,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+        }}
+      >
+        {BOOK1_TOWN_LIST.map((town) => {
+          const unlocked = devMode || highestCleared >= town.unlockAfterBattle;
+          const activeQuest = getActiveQuestInTown(town.id, progress);
+          return (
+            <button
+              key={town.id}
+              type="button"
+              disabled={!unlocked}
+              className={`btn ${activeQuest ? 'gold' : 'ghost'}`}
+              style={{
+                padding: '6px 12px',
+                fontSize: '0.78rem',
+                opacity: unlocked ? 1 : 0.42,
+                cursor: unlocked ? 'pointer' : 'not-allowed',
+              }}
+              onClick={() => {
+                onSaveOverworldPos(town.overworldPos);
+                onEnterTown(town.id);
+              }}
+            >
+              {activeQuest ? '❗ ' : '🏘 '}
+              {pickLoc(town.name, lang)}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="btn ghost"
+          style={{
+            padding: '6px 12px',
+            fontSize: '0.78rem',
+            borderColor: 'rgba(129, 140, 248, 0.55)',
+          }}
+          onClick={onOpenWarTent}
+        >
+          ⛺ {pickLoc({ en: 'War Tent', es: 'Tienda de Guerra', pt: 'Tenda de Guerra' }, lang)}
+        </button>
+      </div>
+    </div>
+  );
+}
