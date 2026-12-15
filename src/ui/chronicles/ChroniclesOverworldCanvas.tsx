@@ -113,10 +113,6 @@ export function ChroniclesOverworldCanvas({
   };
 
   const resolveStartIndex = (): number => {
-    if (progress.currentTownId) {
-      const tIdx = landmarks.findIndex((l) => l.townId === progress.currentTownId);
-      if (tIdx >= 0) return tIdx;
-    }
     if (progress.overworldPos) {
       const exact = landmarks.findIndex(
         (l) =>
@@ -124,6 +120,10 @@ export function ChroniclesOverworldCanvas({
           l.overworldPos.y === progress.overworldPos!.y
       );
       if (exact >= 0) return exact;
+    }
+    if (progress.currentTownId) {
+      const tIdx = landmarks.findIndex((l) => l.townId === progress.currentTownId);
+      if (tIdx >= 0) return tIdx;
     }
     // Default to the first unlocked town or first landmark on this Book continent
     const firstTown = landmarks.findIndex((l) => l.kind === 'town');

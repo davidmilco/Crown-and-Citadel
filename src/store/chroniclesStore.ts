@@ -12,6 +12,7 @@ import {
   playVictoryFanfare,
 } from '@/audio/sfx';
 import { CHRONICLES_BATTLES, getChroniclesBattleById } from '@/engine/chronicles/battles';
+import { ALL_TRILOGY_BATTLE_NODES } from '@/engine/chronicles/worldDataTrilogy';
 import {
   chooseChroniclesEnemyAction,
   chroniclesManhattan,
@@ -798,9 +799,24 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
     },
 
     returnToCamp: () => {
+      const st = get();
+      const wasVictory = st.battle?.status === 'victory';
+      let nextProgress = st.progress;
+      if (wasVictory && st.activeBattleDef) {
+        const node = ALL_TRILOGY_BATTLE_NODES.find((n) => n.battleId === st.activeBattleDef!.id);
+        if (node) {
+          nextProgress = {
+            ...st.progress,
+            overworldPos: { x: node.x, y: node.y },
+          };
+          saveChroniclesProgress(st.profileId, nextProgress);
+        }
+      }
       setBgmTrack('realm_map');
       set({
         view: 'camp',
+        campTab: wasVictory ? 'overworld' : 'town',
+        progress: nextProgress,
         battle: null,
         activeBattleDef: null,
         dialogueQueue: [],

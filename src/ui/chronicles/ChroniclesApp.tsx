@@ -219,6 +219,15 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   const activeTrilogyTown = ALL_TRILOGY_TOWNS[activeTownId];
   const [overworldBook, setOverworldBook] = useState<ChroniclesBook>(activeTrilogyTown.book);
 
+  // Keep Overworld continent synced to the book of the battle just played when returning from battle
+  useEffect(() => {
+    if (activeBattleDef) {
+      const bBook: ChroniclesBook =
+        activeBattleDef.number >= 51 ? 3 : activeBattleDef.number >= 26 ? 2 : 1;
+      setOverworldBook(bBook);
+    }
+  }, [activeBattleDef]);
+
   // Smoothly auto-center the scrollable map viewport on the active unit each turn (Shining Force camera!)
   const liveActiveUnit =
     battle?.units.find((u) => u.id === battle.activeUnitId && u.hp > 0) ?? null;
