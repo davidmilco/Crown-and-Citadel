@@ -8,16 +8,18 @@ import type {
 } from '@/engine/chronicles/types';
 import {
   findGridWalkPath,
-  getActiveQuestInTown,
-  getBook1Objective,
-  getHighestBook1ClearedNumber,
   isTownTileWalkable,
   pickLoc,
-  type Book1RecruitQuestDef,
-  type Book1TownDef,
   type TownInspectableDef,
   type TownNpcDef,
 } from '@/engine/chronicles/worldData';
+import {
+  getActiveTrilogyQuestInTown,
+  getHighestTrilogyClearedNumber,
+  getTrilogyObjective,
+  type TrilogyRecruitQuestDef,
+  type TrilogyTownDef,
+} from '@/engine/chronicles/worldDataTrilogy';
 import { useI18n, type LanguageId } from '@/i18n';
 
 interface ChroniclesTownCanvasProps {
@@ -31,12 +33,12 @@ interface ChroniclesTownCanvasProps {
   onOpenSanctuary: () => void;
   onOpenCampfire: () => void;
   onTalkToHero: (heroId: ChroniclesHeroId) => void;
-  /** v12.0 Book I Painted Town Exploration props */
-  book1Town?: Book1TownDef;
+  /** v12.5 Full Trilogy Painted Town Exploration props (Books I, II & III!) */
+  book1Town?: TrilogyTownDef;
   progress?: ChroniclesProgress;
   kaelenSpriteKey?: string;
   onExitToOverworld?: () => void;
-  onTriggerRecruitQuest?: (quest: Book1RecruitQuestDef) => void;
+  onTriggerRecruitQuest?: (quest: TrilogyRecruitQuestDef) => void;
   onTalkToTownNpc?: (npc: TownNpcDef, dialogue: string) => void;
   onInspectLandmark?: (item: TownInspectableDef) => void;
 }
@@ -229,8 +231,8 @@ export function ChroniclesTownCanvas({
   }, [book1Town?.id]);
 
   const activeQuest =
-    book1Town && progress ? getActiveQuestInTown(book1Town.id, progress) : null;
-  const highestCleared = progress ? getHighestBook1ClearedNumber(progress) : 0;
+    book1Town && progress ? getActiveTrilogyQuestInTown(book1Town.id, progress) : null;
+  const highestCleared = progress ? getHighestTrilogyClearedNumber(progress) : 0;
   const claimedBlessings = progress?.claimedBlessings ?? [];
 
   const companionSpots = book1Town ? book1Town.companionSpots : LEGACY_COMPANION_SPOTS;
@@ -733,7 +735,8 @@ export function ChroniclesTownCanvas({
     }
   };
 
-  const objective = book1Town && progress ? getBook1Objective(progress, lang) : null;
+  const objective =
+    book1Town && progress ? getTrilogyObjective(book1Town.book, progress, lang) : null;
   const stageWidth = isPaintedTown
     ? 'min(980px, calc((100vh - 235px) * 16 / 9), 100%)'
     : `min(${viewW}px, 100%)`;

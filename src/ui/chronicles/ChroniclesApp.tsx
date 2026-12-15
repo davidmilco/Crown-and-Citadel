@@ -34,15 +34,15 @@ import {
   getLocalizedChroniclesTerrain,
 } from '@/i18n/chroniclesLocale';
 import { useChroniclesStore } from '@/store/chroniclesStore';
+import { pickLoc } from '@/engine/chronicles/worldData';
 import {
-  BOOK1_RECRUIT_QUESTS,
-  BOOK1_TOWNS,
-  getBlockingQuestForBattle,
-  getTownForBook1Act,
-  isRecruitQuestComplete,
-  pickLoc,
-  type Book1TownId,
-} from '@/engine/chronicles/worldData';
+  ALL_TRILOGY_RECRUIT_QUESTS,
+  ALL_TRILOGY_TOWNS,
+  getBlockingTrilogyQuestForBattle,
+  getTownForTrilogyAct,
+  isTrilogyQuestComplete,
+  type TrilogyTownId,
+} from '@/engine/chronicles/worldDataTrilogy';
 import { ChroniclesCutawayModal } from '@/ui/chronicles/ChroniclesCutawayModal';
 import { ChroniclesLevelUpModal } from '@/ui/chronicles/ChroniclesLevelUpModal';
 import { ChroniclesMapCanvas } from '@/ui/chronicles/ChroniclesMapCanvas';
@@ -133,10 +133,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Trigger interactive Prologue on first-ever visit (0 cleared battles & !prologueSeen)
+  // Trigger interactive Prologue on first-ever visit (0 cleared battles, Timbermill, !prologueSeen, !devMode)
+  const isInTimbermill = !progress.currentTownId || progress.currentTownId === 'timbermill';
   useEffect(() => {
     if (
       view === 'camp' &&
+      !devMode &&
+      isInTimbermill &&
       progress.clearedBattleIds.length === 0 &&
       !progress.prologueSeen &&
       prologueStage === 'none'
@@ -146,7 +149,16 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
       setCampTab('town');
       setCampfireQueue(getPrologueOpeningLines(locale));
     }
-  }, [view, progress.clearedBattleIds.length, progress.prologueSeen, prologueStage, locale, setCampTab]);
+  }, [view, devMode, isInTimbermill, progress.clearedBattleIds.length, progress.prologueSeen, prologueStage, locale, setCampTab]);
+
+  // Clear Prologue state immediately when enabling Dev Mode or leaving Timbermill for another town / Overworld
+  useEffect(() => {
+    if (prologueStage !== 'none' && (devMode || !isInTimbermill || campTab === 'overworld')) {
+      setPrologueStage('none');
+      setPendingAlarmAfterChat(false);
+      if (!devMode) markPrologueSeen();
+    }
+  }, [devMode, isInTimbermill, campTab, prologueStage, markPrologueSeen]);
 
   // Trigger Act II-V Story Interlude once when the player unlocks a new Act
   useEffect(() => {
@@ -170,6 +182,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
   const triggerPrologueAlarm = () => {
     playTurnStartSfx(false);
+    markPrologueSeen();
     setPrologueStage('alarm');
     setCampfireQueue(getPrologueAlarmLines(locale));
   };
@@ -191,20 +204,20 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
   );
   const recruitedHeroes = CHRONICLES_HERO_ORDER.filter((hid) => {
     if (devMode) return true;
-    const quest = BOOK1_RECRUIT_QUESTS.find((q) => q.heroId === hid);
-    if (quest) return isRecruitQuestComplete(quest, progress);
+    const quest = ALL_TRILOGY_RECRUIT_QUESTS.find((q) => q.heroId === hid);
+    if (quest) return isTrilogyQuestComplete(quest, progress);
     return CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= highestUnlockedBattle;
   });
 
   const kaelenTier = getHeroPromotionTier(progress.roster.kaelen);
   const kaelenSpriteKey = kaelenTier >= 3 ? 'kaelen_t3' : kaelenTier === 2 ? 'kaelen_t2' : kaelenTier === 1 ? 'kaelen_t1' : 'kaelen';
   const currentActiveAct = CHRONICLES_BATTLES.find((b) => b.number === highestUnlockedBattle)?.act ?? 1;
-  const isBook1Exploration = highestUnlockedBattle <= 25 || Boolean(progress.currentTownId && progress.currentTownId in BOOK1_TOWNS);
-  const activeBook1TownId: Book1TownId =
-    progress.currentTownId && progress.currentTownId in BOOK1_TOWNS
-      ? (progress.currentTownId as Book1TownId)
-      : getTownForBook1Act(currentActiveAct).id;
-  const activeBook1Town = isBook1Exploration ? BOOK1_TOWNS[activeBook1TownId] : undefined;
+  const activeTownId: TrilogyTownId =
+    progress.currentTownId && progress.currentTownId in ALL_TRILOGY_TOWNS
+      ? (progress.currentTownId as TrilogyTownId)
+      : getTownForTrilogyAct(currentActiveAct).id;
+  const activeTrilogyTown = ALL_TRILOGY_TOWNS[activeTownId];
+  const [overworldBook, setOverworldBook] = useState<ChroniclesBook>(activeTrilogyTown.book);
 
   // Smoothly auto-center the scrollable map viewport on the active unit each turn (Shining Force camera!)
   const liveActiveUnit =
@@ -331,19 +344,18 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 promotableCount={promotableHeroes.length}
                 prologueStage={prologueStage}
                 prologueHint={
-                  activeBook1TownId === 'timbermill' && prologueStage === 'peaceful'
+                  activeTownId === 'timbermill' && prologueStage === 'peaceful'
                     ? t('chronicles.prologuePeacefulHint')
-                    : activeBook1TownId === 'timbermill' && prologueStage === 'alarm'
+                    : activeTownId === 'timbermill' && prologueStage === 'alarm'
                       ? t('chronicles.prologueAlarmHint')
                       : undefined
                 }
-                book1Town={activeBook1Town}
+                book1Town={activeTrilogyTown}
                 progress={progress}
                 kaelenSpriteKey={kaelenSpriteKey}
                 onExitToOverworld={() => {
-                  if (activeBook1Town) {
-                    setExplorationLocation(activeBook1Town.id, activeBook1Town.overworldPos);
-                  }
+                  setExplorationLocation(activeTrilogyTown.id, activeTrilogyTown.overworldPos);
+                  setOverworldBook(activeTrilogyTown.book);
                   setCampTab('overworld');
                 }}
                 onTriggerRecruitQuest={(quest) => {
@@ -400,7 +412,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 onOpenSanctuary={() => setCampTab('sanctuary')}
                 onOpenCampfire={() => setCampTab('campfire')}
                 onTalkToHero={(hid) => {
-                  if (prologueStage === 'peaceful') {
+                  if (prologueStage === 'peaceful' && activeTownId === 'timbermill' && !devMode) {
                     const chat = getPrologueSisterChat(hid, locale);
                     if (chat) {
                       const nextTalked = prologueTalked.includes(hid)
@@ -443,13 +455,12 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                     <button
                       className="btn gold"
                       onClick={() => {
-                        if (activeBook1Town) {
-                          setExplorationLocation(activeBook1Town.id, activeBook1Town.overworldPos);
-                        }
+                        setExplorationLocation(activeTrilogyTown.id, activeTrilogyTown.overworldPos);
+                        setOverworldBook(activeTrilogyTown.book);
                         setCampTab('overworld');
                       }}
                     >
-                      🗺 {pickLoc({ en: 'Solaria Overworld', es: 'Mapa de Solaria', pt: 'Mapa de Solaria' }, locale)}
+                      🗺 {pickLoc({ en: 'World Overworld', es: 'Mapa Mundial', pt: 'Mapa Mundi' }, locale)}
                     </button>
                     <button className="btn ghost" onClick={() => setCampTab('war_tent')}>
                       ⚔ {t('chronicles.warTentTab')}
@@ -470,11 +481,14 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           {campTab === 'overworld' && (
             <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
               <ChroniclesOverworldCanvas
+                activeBook={overworldBook}
+                onSelectBook={(bk) => setOverworldBook(bk)}
                 progress={progress}
                 devMode={devMode}
                 kaelenSpriteKey={kaelenSpriteKey}
                 onEnterTown={(townId) => {
-                  setExplorationLocation(townId, BOOK1_TOWNS[townId].overworldPos);
+                  setExplorationLocation(townId, ALL_TRILOGY_TOWNS[townId].overworldPos);
+                  setOverworldBook(ALL_TRILOGY_TOWNS[townId].book);
                   setCampTab('town');
                 }}
                 onTriggerBattle={(battleId) => startBattle(battleId)}
@@ -772,12 +786,11 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                                   </span>
                                 </div>
                                 {(() => {
-                                  const blockingQuest =
-                                    !devMode && b.number <= 25
-                                      ? getBlockingQuestForBattle(b.number, progress)
-                                      : null;
+                                  const blockingQuest = !devMode
+                                    ? getBlockingTrilogyQuestForBattle(b.number, progress)
+                                    : null;
                                   if (unlocked && blockingQuest) {
-                                    const targetTown = BOOK1_TOWNS[blockingQuest.townId];
+                                    const targetTown = ALL_TRILOGY_TOWNS[blockingQuest.townId];
                                     const heroName = CHRONICLES_HERO_BOOKS[blockingQuest.heroId].name;
                                     return (
                                       <button
@@ -788,6 +801,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                                             blockingQuest.townId,
                                             targetTown.overworldPos
                                           );
+                                          setOverworldBook(targetTown.book);
                                           setCampTab('town');
                                         }}
                                       >

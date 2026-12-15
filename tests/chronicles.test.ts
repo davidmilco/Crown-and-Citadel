@@ -31,6 +31,12 @@ import {
   SOLARIA_OVERWORLD_COLS,
   SOLARIA_OVERWORLD_ROWS,
 } from '@/engine/chronicles/worldData';
+import {
+  ALL_TRILOGY_BATTLE_NODES,
+  ALL_TRILOGY_RECRUIT_QUESTS,
+  ALL_TRILOGY_TOWN_LIST,
+  BOOK_WORLD_CONFIGS,
+} from '@/engine/chronicles/worldDataTrilogy';
 
 describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
   it('validates all 75 story battles across 15 Acts, 17 Character Books, passable non-overlapping spawns, and AGI Queue', () => {
@@ -273,5 +279,70 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
       clearedBattleIds: [...afterB2.clearedBattleIds, 'chronicles_b3_whispering_woods'],
     };
     expect(getBlockingQuestForBattle(3, legacyAfterB3)).toBeNull();
+  });
+
+  it('validates v12.5 Full Trilogy World: 3 Overworlds, all 75 Battle Nodes, 15 Painted Towns (100% reachable), and 10 Recruit Quests', () => {
+    expect(ALL_TRILOGY_TOWN_LIST.length).toBe(15);
+    expect(ALL_TRILOGY_BATTLE_NODES.length).toBe(75);
+    expect(ALL_TRILOGY_RECRUIT_QUESTS.length).toBe(10);
+    expect(Object.keys(BOOK_WORLD_CONFIGS).length).toBe(3);
+
+    // Verify all 75 Overworld Battle Nodes match CHRONICLES_BATTLES 1-to-1
+    for (const node of ALL_TRILOGY_BATTLE_NODES) {
+      const real = CHRONICLES_BATTLES.find((b) => b.id === node.battleId);
+      expect(real, `Missing battleId ${node.battleId}`).toBeDefined();
+      expect(real?.number).toBe(node.battleNumber);
+    }
+
+    // Verify all 15 Painted Towns have valid 20x11 grids & 100% reachable interactables even with 10 companions!
+    for (const town of ALL_TRILOGY_TOWN_LIST) {
+      expect(town.grid.length, `${town.id} rows`).toBe(11);
+      expect(town.grid.every((r) => r.length === 20), `${town.id} cols`).toBe(true);
+      expect(isTownTileWalkable(town.grid, town.spawn.x, town.spawn.y), `${town.id} spawn`).toBe(true);
+
+      const townQuests = ALL_TRILOGY_RECRUIT_QUESTS.filter((q) => q.townId === town.id);
+      const blocked = new Set<string>([
+        ...town.companionSpots.map((c) => `${c.x},${c.y}`),
+        ...town.npcs.map((n) => `${n.x},${n.y}`),
+        ...town.inspectables.map((i) => `${i.x},${i.y}`),
+        ...townQuests.map((q) => `${q.x},${q.y}`),
+      ]);
+      const canWalk = (x: number, y: number) => {
+        if (!isTownTileWalkable(town.grid, x, y)) return false;
+        const ch = town.grid[y][x];
+        if (ch === 'S' || ch === 'W' || ch === 'F') return false;
+        return !blocked.has(`${x},${y}`);
+      };
+      const seen = new Set<string>([`${town.spawn.x},${town.spawn.y}`]);
+      const q = [town.spawn];
+      while (q.length > 0) {
+        const cur = q.shift()!;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cur.x + dx;
+          const ny = cur.y + dy;
+          const k = `${nx},${ny}`;
+          if (!seen.has(k) && canWalk(nx, ny)) {
+            seen.add(k);
+            q.push({ x: nx, y: ny });
+          }
+        }
+      }
+      const canInteract = (tx: number, ty: number) =>
+        seen.has(`${tx},${ty}`) ||
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${tx + dx},${ty + dy}`));
+
+      for (let y = 0; y < town.grid.length; y++) {
+        for (let x = 0; x < town.grid[0].length; x++) {
+          const ch = town.grid[y][x];
+          if (ch === 'S' || ch === 'W' || ch === 'F' || ch === 'E') {
+            expect(canInteract(x, y), `${town.id} tile '${ch}' at (${x},${y})`).toBe(true);
+          }
+        }
+      }
+      for (const n of town.npcs) expect(canInteract(n.x, n.y), `${town.id} NPC ${n.id}`).toBe(true);
+      for (const tq of townQuests) expect(canInteract(tq.x, tq.y), `${town.id} quest ${tq.id}`).toBe(true);
+      for (const ins of town.inspectables) expect(canInteract(ins.x, ins.y), `${town.id} inspect ${ins.id}`).toBe(true);
+      for (const c of town.companionSpots) expect(canInteract(c.x, c.y), `${town.id} companion (${c.x},${c.y})`).toBe(true);
+    }
   });
 });

@@ -89,14 +89,14 @@ Non-battlefield heroes now join through **required exploration quests** before t
 
 ---
 
-## 7. Future Expansion (`v12.5` — Books II & III Image Creation Checklist)
+## 7. Full Trilogy Expansion (`v12.5` — Books II & III) — ✅ COMPLETE
 
 > **Total Art Needed for ALL of Books II & III: 12 `16:9` Widescreen Painted Maps** *(6 for Book II, 6 for Book III — zero new NPC sprites needed, reusing our 4 chibi villagers!)*.
 > Generate in `16:9` landscape (no attachments needed) and drop them in chat in any order!
 
 ### Book II — *The Sunken Crown* (6 `16:9` Maps • Required Quests: Corvus & Naya)
 
-- [ ] **1. Sunken Isles Overworld (`public/chronicles/world/sunken_isles_overworld.jpg` — `16:9`)**
+- [x] **1. Sunken Isles Overworld (`public/chronicles/world/sunken_isles_overworld.jpg` — `16:9`)**
 ```text
 A gorgeous panoramic 16-bit HD-2D tactical JRPG fantasy archipelago overworld map (Fire Emblem / Unicorn Overlord / Chrono Trigger aesthetic), painterly rich colors, crisp hand-drawn overhead 3/4 bird's-eye cartographic perspective, lush natural terrain transitions with zero grid lines. STRICTLY NO text, NO labels, NO place names, NO compass rose, NO UI icons, NO map border frame, NO characters.
 
@@ -108,7 +108,7 @@ One unified fantasy tropical-and-abyssal island archipelago surrounded by deep o
 - FAR EAST (right edge): Dramatic dark deep-sea Abyssal Trench chasm glowing with eerie cyan-violet light, crowned by a towering dark obsidian-and-coral Sunken Crown Throne fortress.
 ```
 
-- [ ] **2. Act VI Hub — Dawnblade Galleon Wharf (`public/chronicles/towns/galleon_wharf.jpg` — `16:9`)**
+- [x] **2. Act VI Hub — Dawnblade Galleon Wharf (`public/chronicles/towns/galleon_wharf.jpg` — `16:9`)**
 ```text
 A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG coastal staging wharf map (Chrono Trigger / Octopath Traveler / Shining Force style), sunlit turquoise sea and weathered timber docks. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
 
@@ -118,7 +118,7 @@ A wide open wooden harbor wharf and stone sea-wall plaza with a warm central bra
 - Top-center & right edge: wide stone road exits leading out toward the shattered sea causeways.
 ```
 
-- [ ] **3. Act VII Hub — Emerald Canopy Camp (`public/chronicles/towns/emerald_canopy.jpg` — `16:9`)**
+- [x] **3. Act VII Hub — Emerald Canopy Camp (`public/chronicles/towns/emerald_canopy.jpg` — `16:9`)**
 ```text
 A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG tropical jungle camp map (Chrono Trigger / Octopath Traveler / Shining Force style), rich emerald ferns, sunlit canopy shafts, and mossy stone ruins. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
 
@@ -129,7 +129,7 @@ A bright jungle clearing built over ancient mossy stone temple flagstones with a
 - Left edge, right edge, and bottom-center: wide mossy stone trail exits leading out into the jungle.
 ```
 
-- [ ] **4. Act VIII Hub — Coral Reef Outpost (`public/chronicles/towns/coral_outpost.jpg` — `16:9`)**
+- [x] **4. Act VIII Hub — Coral Reef Outpost (`public/chronicles/towns/coral_outpost.jpg` — `16:9`)**
 ```text
 A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG bioluminescent coral reef village map (Chrono Trigger / Octopath Traveler / Shining Force style), shimmering teal reef stone, glowing pink-and-cyan coral formations, and crystal tidepools. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
 
@@ -140,7 +140,7 @@ A serene coastal-reef outpost built on a wide open pale-coral stone plaza with a
 - Left edge, right edge, and bottom-center: wide coral stone bridge exits leading out across the reef.
 ```
 
-- [ ] **5. Act IX Hub — Drowned Empire Staging (`public/chronicles/towns/drowned_staging.jpg` — `16:9`)**
+- [x] **5. Act IX Hub — Drowned Empire Staging (`public/chronicles/towns/drowned_staging.jpg` — `16:9`)**
 ```text
 A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG sunken marble temple plaza map (Chrono Trigger / Octopath Traveler / Shining Force style), grand flooded white-and-teal marble colonnades, glowing cyan braziers, and shallow glistening water channels. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
 
@@ -150,7 +150,7 @@ An ancient sunken imperial courtyard with a wide open dry marble plaza in the ce
 - Left edge, right edge, and bottom-center: grand flooded marble archways leading out into the Drowned Empire.
 ```
 
-- [ ] **6. Act X Hub — Abyssal Threshold Camp (`public/chronicles/towns/abyssal_threshold.jpg` — `16:9`)**
+- [x] **6. Act X Hub — Abyssal Threshold Camp (`public/chronicles/towns/abyssal_threshold.jpg` — `16:9`)**
 ```text
 A dramatic top-down 3/4 bird's-eye 16-bit HD-2D JRPG deep-sea abyssal forward camp map (Chrono Trigger / Octopath Traveler / Shining Force style), dark obsidian-and-coral stone, eerie glowing cyan-violet abyssal light along the outer chasm edges. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
 
@@ -165,7 +165,7 @@ A fortified staging plateau on dark sea-worn stone overlooking a glowing biolumi
 
 ### Book III — *The Eclipse of Solaria* (6 `16:9` Maps • Required Quests: Drakon, Aurelia & Valen)
 
-- [ ] **7. Astral Skies Overworld (`public/chronicles/world/astral_skies_overworld.jpg` — `16:9`)**
+- [x] **7. Astral Skies Overworld (`public/chronicles/world/astral_skies_overworld.jpg` — `16:9`)**
 ```text
 A gorgeous panoramic 16-bit HD-2D tactical JRPG floating sky-islands overworld map (Fire Emblem / Unicorn Overlord / Chrono Trigger aesthetic), painterly rich colors, crisp hand-drawn overhead 3/4 bird's-eye cartographic perspective, luminous sunlit clouds blending into starlit violet cosmos on the right, zero grid lines. STRICTLY NO text, NO labels, NO place names, NO compass rose, NO UI icons, NO map border frame, NO characters.
 
@@ -177,56 +177,58 @@ A breathtaking chain of five floating celestial sky-islands suspended above gold
 - FAR EAST (right edge): Towering dark-and-gold Eclipse Citadel cathedral floating amidst a glowing purple-and-gold solar eclipse sky.
 ```
 
-- [ ] **8. Act XI Hub — Dragon Aerie Overlook (`public/chronicles/towns/dragon_aerie.jpg` — `16:9`)**
+- [x] **8. Act XI Hub — Dragon Aerie Overlook (`public/chronicles/towns/dragon_aerie.jpg` — `16:9`)** *(Diagonal Cliff-Edge Promenade — NO central campfire circle!)*
 ```text
-A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG floating sky-mountain sanctuary map (Chrono Trigger / Octopath Traveler / Shining Force style), sunlit white-and-gold stone terraces above fluffy golden clouds. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
+A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG floating sky-mountain cliff overlook (Chrono Trigger / Octopath Traveler / Shining Force style), sunlit golden sandstone terraces perched high above billowing white clouds. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame, NO central circular campfire plaza.
 
-A lofty open stone terrace overlooking sunlit clouds with a warm central golden brazier and generous walkable space.
-- Top-left: a golden sun-mosaic sanctuary shrine framed by carved dragon pillars.
-- Top-center: a grand carved stone dragon roost pedestal overlooking the sky (where a dragon knight awakens).
-- Right side: a royal-blue and gold military command war tent with fluttering banners.
-- Left edge, right edge, and bottom-center: gleaming golden sky-bridge exits leading out across the clouds.
+An asymmetrical diagonal cliffside sky-promenade running from bottom-left up toward top-right, with wide open walkable stone decks:
+- Right side overlook: a colossal carved golden Dragon Head pedestal and wind-chime roost jutting out over the open clouds.
+- Upper-left stone ledge: a royal-blue and gold command pavilion tent sheltered beside mountain pines.
+- Bottom-right terraced alcove: a sunlit golden sun-altar shrine with warm braziers.
+- Bottom-left & top-right edges: gleaming golden sky-bridge exits crossing into the clouds.
 ```
 
-- [ ] **9. Act XII Hub — Sanctuary of the First Dawn (`public/chronicles/towns/dawn_sanctuary.jpg` — `16:9`)**
+- [x] **9. Act XII Hub — Sanctuary of the First Dawn (`public/chronicles/towns/dawn_sanctuary.jpg` — `16:9`)** *(Twin-Bridge Reflecting Pool Garden — NO blue war tent!)*
 ```text
-A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG radiant marble sky-temple courtyard map (Chrono Trigger / Octopath Traveler / Shining Force style), luminous white marble, golden trim, turquoise pools, and sunlit flowering trees. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
+A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG radiant celestial marble garden temple (Chrono Trigger / Octopath Traveler / Shining Force style), luminous white marble, golden filigree, blossoming cherry-and-gold trees, and a crystal-clear turquoise reflecting pool. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame, NO campfire pit, NO military tent.
 
-A breathtaking open marble temple plaza with a gleaming golden solar hearth in the center and generous walkable space.
-- Top-left: a glowing golden sun sanctuary altar beneath marble arches.
-- Top-center: a raised crystal-and-gold Oracle dais surrounded by light-pillars (where the Oracle of Dawn awakens).
-- Right side: a royal-blue and gold military command war tent pitched on the marble terrace.
-- Left edge, right edge, and bottom-center: wide golden-railed marble bridge exits.
+A serene palatial sky-garden divided horizontally by a long shimmering turquoise reflecting pool crossed by TWO ornate arched white-marble footbridges, with wide walkable marble walkways on both banks:
+- Left garden terrace: a raised crystal-and-gold Oracle Sundial Pavilion surrounded by floating light-pillars.
+- Right rose-garden apse: a radiant golden Sun-Fountain sanctuary altar.
+- Bottom-left courtyard: an ornate golden war-planning map table beneath a white silk sun-canopy.
+- Top-center & bottom-center: grand white-marble sky-bridge gates.
 ```
 
-- [ ] **10. Act XIII Hub — Sun-Forge Bastion Camp (`public/chronicles/towns/sunforge_bastion.jpg` — `16:9`)**
+- [x] **10. Act XIII Hub — Sun-Forge Bastion Camp (`public/chronicles/towns/sunforge_bastion.jpg` — `16:9`)** *(Celestial Bronze Foundry & Giant Solar Anvil — Industrial Sky-Forge!)*
 ```text
-A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG celestial bronze forge-fortress courtyard map (Chrono Trigger / Octopath Traveler / Shining Force style), warm burnished gold, carved stone, and glowing solar anvil light. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
+A lush top-down 3/4 bird's-eye 16-bit HD-2D JRPG celestial bronze foundry courtyard (Chrono Trigger / Octopath Traveler / Shining Force style), warm burnished brass, carved stone tiles inlaid with glowing golden gear-channels, and radiant molten-gold furnace light. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame, NO central campfire circle.
 
-A grand open fortified bronze-and-stone bastion plaza with a warm central forge-brazier and generous walkable space.
-- Top-left: a golden sun sanctuary shrine lit by celestial lanterns.
-- Top-center: an ancient gleaming solar anvil & golem pedestal (where the Sun-Forged Paladin awakens).
-- Right side: a royal-blue and gold military command war tent beside golden weapon racks.
-- Left edge, right edge, and bottom-center: wide armored golden bridge exits.
+A dramatic open sky-foundry deck with a distinctive industrial-celestial layout:
+- Upper-right corner: a towering glowing Molten-Gold Solar Furnace and giant ceremonial celestial anvil with sparks rising.
+- Left side: a wide armored stone Golem Awakening Bay framed by glowing golden rune pillars and brass cranes.
+- Top-left alcove: a royal-blue and gold tactical command awning beside stacked golden shields and weapon racks.
+- Bottom-right terrace: a radiant sun-crest sanctuary pedestal.
+- Bottom-center & right edge: heavy gilded drawbridge exits.
 ```
 
-- [ ] **11. Act XIV Hub — Astral Wastes Outpost (`public/chronicles/towns/astral_outpost.jpg` — `16:9`)**
+- [x] **11. Act XIV Hub — Astral Wastes Outpost (`public/chronicles/towns/astral_outpost.jpg` — `16:9`)** *(Three Separate Floating Star-Islands Connected by Light-Bridges!)*
 ```text
-A dramatic top-down 3/4 bird's-eye 16-bit HD-2D JRPG starlit floating void-island camp map (Chrono Trigger / Octopath Traveler / Shining Force style), dark star-flecked obsidian flagstones, glowing violet astral crystals, and cosmic starfield along the outer edges. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
+A dramatic top-down 3/4 bird's-eye 16-bit HD-2D JRPG cosmic floating islands map (Chrono Trigger / Octopath Traveler / Shining Force style), swirling deep-violet starlit nebula void all around, dark star-flecked obsidian rock, and luminous golden-cyan energy bridges. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
 
-A fortified astral stone terrace floating in a starlit violet sky with a bright warm central bonfire and generous open walkable space.
-- Top-left: a glowing golden sun sanctuary shrine pushing back the violet twilight.
-- Right side: a royal-blue and gold military command war tent with glowing lanterns and supply crates.
-- Left edge, right edge, and bottom-center: shimmering golden-and-violet astral bridge exits.
+THREE distinct floating obsidian sky-islets suspended over a starry purple cosmos, connected by two wide walkable bridges of glowing golden light:
+- Left floating islet: an ancient glowing golden Sun-Crystal Obelisk sanctuary illuminating the dark stone.
+- Center floating islet: a cozy open starlit stone plateau with a warm glowing astral brazier and scattered star-charts.
+- Right floating islet: a gleaming brass celestial telescope beside a royal-blue and gold command tent and supply crates.
+- Top-center & far-right: shimmering golden astral portal bridges leading out into the void.
 ```
 
-- [ ] **12. Act XV Hub — Eclipse Citadel Threshold (`public/chronicles/towns/eclipse_threshold.jpg` — `16:9`)**
+- [x] **12. Act XV Hub — Eclipse Citadel Threshold (`public/chronicles/towns/eclipse_threshold.jpg` — `16:9`)** *(Grand Vertical Cathedral Processional — NO campfire circle, NO tent!)*
 ```text
-A dramatic top-down 3/4 bird's-eye 16-bit HD-2D JRPG grand celestial cathedral threshold camp map (Chrono Trigger / Octopath Traveler / Shining Force style), ornate black-and-gold marble, glowing purple-and-gold eclipse light, and starlit sky along the outer edges. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame.
+A dramatic top-down 3/4 bird's-eye 16-bit HD-2D JRPG grand celestial cathedral processional (Chrono Trigger / Octopath Traveler / Shining Force style), monumental black-and-gold marble architecture, crimson-and-gold royal carpet, towering colonnades, and glowing purple-and-gold eclipse sky along the edges. STRICTLY NO characters, NO people, NO text, NO UI, NO grid lines, NO border frame, NO circular campfire plaza, NO camping tents.
 
-A monumental final staging plaza before the Eclipse Citadel doors, with a blazing golden-amber central war-camp bonfire and generous open walkable marble space.
-- Top-left: a radiant golden sun sanctuary altar stone.
-- Top-center: towering ornate black-and-gold cathedral steps beneath a floating golden Dawnblade standard.
-- Right side: a grand royal-blue and gold war council tent flanked by banners and supply crates.
-- Left edge, right edge, and bottom-center: wide marble bridge exits leading to the final ascent.
+A breathtaking symmetrical grand cathedral approach leading straight upward to colossal ornate Eclipse Doors at the top:
+- Center axis: a wide, grand crimson-and-gold carpeted marble processional walkway and broad ceremonial steps climbing straight toward the towering eclipse-crested cathedral doors at the top-center.
+- Left marble balcony: an illuminated golden Dawnblade war-strategy table surrounded by tall golden banners and braziers.
+- Right marble balcony: a radiant white-and-gold First Dawn Sanctuary altar bathed in a shaft of golden sunlight piercing the eclipse.
+- Bottom-center: a grand starlit marble bridge entrance arriving from the Astral Wastes.
 ```

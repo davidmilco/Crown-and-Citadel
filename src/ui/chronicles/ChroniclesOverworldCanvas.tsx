@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getChroniclesBattleById } from '@/engine/chronicles/battles';
+import { pickLoc } from '@/engine/chronicles/worldData';
 import {
-  BOOK1_TOWN_LIST,
-  BOOK1_TOWNS,
-  getActiveQuestInTown,
-  getBlockingQuestForBattle,
-  getBook1Objective,
-  getHighestBook1ClearedNumber,
-  pickLoc,
-  SOLARIA_BATTLE_NODES,
-  SOLARIA_ROUTE_ORDER,
-  type Book1TownId,
-} from '@/engine/chronicles/worldData';
-import type { ChroniclesCoord, ChroniclesProgress } from '@/engine/chronicles/types';
+  ALL_TRILOGY_TOWNS,
+  BOOK_WORLD_CONFIGS,
+  getActiveTrilogyQuestInTown,
+  getBlockingTrilogyQuestForBattle,
+  getHighestTrilogyClearedNumber,
+  getTrilogyObjective,
+  type TrilogyTownId,
+} from '@/engine/chronicles/worldDataTrilogy';
+import type {
+  ChroniclesBook,
+  ChroniclesCoord,
+  ChroniclesProgress,
+} from '@/engine/chronicles/types';
 import { useI18n } from '@/i18n';
 
 interface ChroniclesOverworldCanvasProps {
+  activeBook: ChroniclesBook;
+  onSelectBook: (book: ChroniclesBook) => void;
   progress: ChroniclesProgress;
   devMode: boolean;
   kaelenSpriteKey: string;
-  onEnterTown: (townId: Book1TownId) => void;
+  onEnterTown: (townId: TrilogyTownId) => void;
   onTriggerBattle: (battleId: string) => void;
   onOpenWarTent: () => void;
   onSaveOverworldPos: (pos: ChroniclesCoord) => void;
@@ -30,7 +34,7 @@ interface LandmarkNode {
   kind: 'town' | 'battle';
   px: number;
   py: number;
-  townId?: Book1TownId;
+  townId?: TrilogyTownId;
   battleNumber?: number;
   battleId?: string;
   overworldPos: ChroniclesCoord;
@@ -52,6 +56,8 @@ function loadCachedImg(url: string): HTMLImageElement | null {
 }
 
 export function ChroniclesOverworldCanvas({
+  activeBook,
+  onSelectBook,
   progress,
   devMode,
   kaelenSpriteKey,
@@ -63,14 +69,15 @@ export function ChroniclesOverworldCanvas({
   const { lang } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const highestCleared = getHighestBook1ClearedNumber(progress);
-  const nextBattleNum = Math.min(25, highestCleared + 1);
-  const objective = getBook1Objective(progress, lang);
+  const bookCfg = BOOK_WORLD_CONFIGS[activeBook];
+  const highestCleared = getHighestTrilogyClearedNumber(progress);
+  const nextBattleNum = Math.min(75, highestCleared + 1);
+  const objective = getTrilogyObjective(activeBook, progress, lang);
 
-  // Build lookup of all 30 painted landmarks in pixel coordinates on the 1024x576 continent
+  // Build lookup of all 30 painted landmarks for the currently active Book continent
   const landmarks = useMemo<LandmarkNode[]>(() => {
     const map = new Map<string, LandmarkNode>();
-    for (const t of BOOK1_TOWN_LIST) {
+    for (const t of bookCfg.towns) {
       map.set(`town:${t.id}`, {
         key: `town:${t.id}`,
         kind: 'town',
@@ -80,7 +87,7 @@ export function ChroniclesOverworldCanvas({
         overworldPos: t.overworldPos,
       });
     }
-    for (const b of SOLARIA_BATTLE_NODES) {
+    for (const b of bookCfg.battleNodes) {
       map.set(`battle:${b.battleNumber}`, {
         key: `battle:${b.battleNumber}`,
         kind: 'battle',
@@ -91,13 +98,13 @@ export function ChroniclesOverworldCanvas({
         overworldPos: { x: b.x, y: b.y },
       });
     }
-    return SOLARIA_ROUTE_ORDER.map((k) => map.get(k)!).filter(Boolean);
-  }, []);
+    return bookCfg.routeOrder.map((k) => map.get(k)!).filter(Boolean);
+  }, [bookCfg]);
 
   const isLandmarkUnlocked = (lm: LandmarkNode): boolean => {
     if (devMode) return true;
     if (lm.kind === 'town' && lm.townId) {
-      return highestCleared >= BOOK1_TOWNS[lm.townId].unlockAfterBattle;
+      return highestCleared >= ALL_TRILOGY_TOWNS[lm.townId].unlockAfterBattle;
     }
     if (lm.kind === 'battle' && lm.battleNumber) {
       return lm.battleNumber <= nextBattleNum;
@@ -105,8 +112,11 @@ export function ChroniclesOverworldCanvas({
     return false;
   };
 
-  // Determine Kaelen's initial landmark from saved overworldPos or currentTownId
   const resolveStartIndex = (): number => {
+    if (progress.currentTownId) {
+      const tIdx = landmarks.findIndex((l) => l.townId === progress.currentTownId);
+      if (tIdx >= 0) return tIdx;
+    }
     if (progress.overworldPos) {
       const exact = landmarks.findIndex(
         (l) =>
@@ -115,18 +125,16 @@ export function ChroniclesOverworldCanvas({
       );
       if (exact >= 0) return exact;
     }
-    if (progress.currentTownId) {
-      const tIdx = landmarks.findIndex((l) => l.townId === progress.currentTownId);
-      if (tIdx >= 0) return tIdx;
-    }
-    return 0;
+    // Default to the first unlocked town or first landmark on this Book continent
+    const firstTown = landmarks.findIndex((l) => l.kind === 'town');
+    return firstTown >= 0 ? firstTown : 0;
   };
 
   const startIdx = resolveStartIndex();
   const curIdxRef = useRef<number>(startIdx);
   const drawPosRef = useRef<{ x: number; y: number }>({
-    x: landmarks[startIdx].px,
-    y: landmarks[startIdx].py,
+    x: landmarks[startIdx]?.px ?? CANVAS_W / 2,
+    y: landmarks[startIdx]?.py ?? CANVAS_H / 2,
   });
   const travelQueueRef = useRef<number[]>([]);
   const pendingActionRef = useRef<LandmarkNode | null>(null);
@@ -138,6 +146,19 @@ export function ChroniclesOverworldCanvas({
     battleId: string;
     label: string;
   } | null>(null);
+
+  // Snap Kaelen cleanly when switching between Book I, II, and III continents!
+  useEffect(() => {
+    const idx = resolveStartIndex();
+    curIdxRef.current = idx;
+    if (landmarks[idx]) {
+      drawPosRef.current = { x: landmarks[idx].px, y: landmarks[idx].py };
+    }
+    travelQueueRef.current = [];
+    pendingActionRef.current = null;
+    setReplayPrompt(null);
+    setHoveredKey(null);
+  }, [activeBook]);
 
   useEffect(() => {
     if (!toast) return;
@@ -155,7 +176,7 @@ export function ChroniclesOverworldCanvas({
     }
     if (lm.kind === 'battle' && lm.battleId && lm.battleNumber) {
       const isCleared = progress.clearedBattleIds.includes(lm.battleId);
-      const node = SOLARIA_BATTLE_NODES.find((n) => n.battleNumber === lm.battleNumber);
+      const node = bookCfg.battleNodes.find((n) => n.battleNumber === lm.battleNumber);
       if (isCleared) {
         setReplayPrompt({
           battleId: lm.battleId,
@@ -164,7 +185,7 @@ export function ChroniclesOverworldCanvas({
         return;
       }
       if (!devMode) {
-        const blocking = getBlockingQuestForBattle(lm.battleNumber, progress);
+        const blocking = getBlockingTrilogyQuestForBattle(lm.battleNumber, progress);
         if (blocking) {
           setToast(`🔒 ${pickLoc(blocking.objectiveHint, lang)}`);
           return;
@@ -180,7 +201,7 @@ export function ChroniclesOverworldCanvas({
 
     if (!isLandmarkUnlocked(target)) {
       if (target.kind === 'battle' && target.battleNumber) {
-        const blocking = getBlockingQuestForBattle(target.battleNumber, progress);
+        const blocking = getBlockingTrilogyQuestForBattle(target.battleNumber, progress);
         if (blocking) {
           setToast(`🔒 ${pickLoc(blocking.objectiveHint, lang)}`);
         } else {
@@ -206,7 +227,6 @@ export function ChroniclesOverworldCanvas({
       return;
     }
 
-    // Build step-by-step route along SOLARIA_ROUTE_ORDER so Kaelen runs along the painted roads!
     const step = targetIdx > cur ? 1 : -1;
     const path: number[] = [];
     for (let i = cur + step; step > 0 ? i <= targetIdx : i >= targetIdx; i += step) {
@@ -216,13 +236,13 @@ export function ChroniclesOverworldCanvas({
     pendingActionRef.current = autoActivate ? target : null;
   };
 
-  // Keyboard navigation along the road network + Enter/Space to enter/battle
+  // Keyboard navigation along road route + Enter/Space
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        activateLandmark(landmarks[curIdxRef.current]);
+        if (landmarks[curIdxRef.current]) activateLandmark(landmarks[curIdxRef.current]);
         return;
       }
       let vx = 0;
@@ -236,12 +256,12 @@ export function ChroniclesOverworldCanvas({
       e.preventDefault();
       const cur = curIdxRef.current;
       const curLm = landmarks[cur];
+      if (!curLm) return;
       const candidates = [cur - 1, cur + 1].filter(
         (idx) => idx >= 0 && idx < landmarks.length && isLandmarkUnlocked(landmarks[idx])
       );
       if (candidates.length === 0) return;
 
-      // Pick the neighbor whose direction best aligns with the pressed arrow key
       let bestIdx = candidates[0];
       let bestDot = -Infinity;
       for (const idx of candidates) {
@@ -304,36 +324,36 @@ export function ChroniclesOverworldCanvas({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Advance Kaelen smoothly along the travelQueue at 260px/sec
       if (travelQueueRef.current.length > 0) {
         const nextIdx = travelQueueRef.current[0];
         const target = landmarks[nextIdx];
-        const dx = target.px - drawPosRef.current.x;
-        const dy = target.py - drawPosRef.current.y;
-        const dist = Math.hypot(dx, dy);
-        if (Math.abs(dx) > 1) facingLeftRef.current = dx < 0;
-        const stepDist = 260 * dt;
-        if (dist <= stepDist) {
-          drawPosRef.current.x = target.px;
-          drawPosRef.current.y = target.py;
-          curIdxRef.current = nextIdx;
-          travelQueueRef.current.shift();
-          if (travelQueueRef.current.length === 0) {
-            onSaveOverworldPos(target.overworldPos);
-            const act = pendingActionRef.current;
-            pendingActionRef.current = null;
-            if (act) activateLandmark(act);
+        if (target) {
+          const dx = target.px - drawPosRef.current.x;
+          const dy = target.py - drawPosRef.current.y;
+          const dist = Math.hypot(dx, dy);
+          if (Math.abs(dx) > 1) facingLeftRef.current = dx < 0;
+          const stepDist = 280 * dt;
+          if (dist <= stepDist) {
+            drawPosRef.current.x = target.px;
+            drawPosRef.current.y = target.py;
+            curIdxRef.current = nextIdx;
+            travelQueueRef.current.shift();
+            if (travelQueueRef.current.length === 0) {
+              onSaveOverworldPos(target.overworldPos);
+              const act = pendingActionRef.current;
+              pendingActionRef.current = null;
+              if (act) activateLandmark(act);
+            }
+          } else {
+            drawPosRef.current.x += (dx / dist) * stepDist;
+            drawPosRef.current.y += (dy / dist) * stepDist;
           }
-        } else {
-          drawPosRef.current.x += (dx / dist) * stepDist;
-          drawPosRef.current.y += (dy / dist) * stepDist;
         }
       }
 
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // 1. Painted Solaria Continent Backdrop
-      const mapImg = loadCachedImg('./chronicles/world/solaria_overworld.jpg');
+      const mapImg = loadCachedImg(bookCfg.backdropUrl);
       if (mapImg) {
         ctx.drawImage(mapImg, 0, 0, CANVAS_W, CANVAS_H);
       } else {
@@ -341,7 +361,7 @@ export function ChroniclesOverworldCanvas({
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       }
 
-      // Subtle vignette along edges for rich framing
+      // Subtle vignette framing
       const vig = ctx.createRadialGradient(
         CANVAS_W / 2,
         CANVAS_H / 2,
@@ -351,13 +371,13 @@ export function ChroniclesOverworldCanvas({
         CANVAS_W * 0.62
       );
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(2, 6, 23, 0.38)');
+      vig.addColorStop(1, 'rgba(2, 6, 23, 0.36)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
       const pulse = 0.5 + 0.5 * Math.sin(now / 260);
 
-      // 2. Glowing Parchment Campaign Route connecting unlocked landmarks
+      // Campaign route trail
       ctx.save();
       ctx.lineCap = 'round';
       for (let i = 0; i < landmarks.length - 1; i++) {
@@ -382,19 +402,19 @@ export function ChroniclesOverworldCanvas({
       }
       ctx.restore();
 
-      // 3. Draw 25 Battle Nodes
+      // 25 Battle Nodes for this Book
       for (const lm of landmarks) {
         if (lm.kind !== 'battle' || !lm.battleId || !lm.battleNumber) continue;
         const isCleared = progress.clearedBattleIds.includes(lm.battleId);
-        const isNext = lm.battleNumber === nextBattleNum && highestCleared < 25;
+        const isNext =
+          lm.battleNumber === nextBattleNum && highestCleared < bookCfg.lastBattleNumber;
         const isBoss = lm.battleNumber % 5 === 0;
         const isHovered = hoveredKey === lm.key;
-        const blocking = getBlockingQuestForBattle(lm.battleNumber, progress);
+        const blocking = getBlockingTrilogyQuestForBattle(lm.battleNumber, progress);
         const isLockedByQuest = isNext && Boolean(blocking) && !devMode;
         const unlocked = isLandmarkUnlocked(lm);
 
         if (!unlocked && !isBoss) {
-          // Subtle unobtrusive stone marker for future battles so artwork shines
           ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
           ctx.beginPath();
           ctx.arc(lm.px, lm.py, 5.5, 0, Math.PI * 2);
@@ -416,13 +436,11 @@ export function ChroniclesOverworldCanvas({
         }
 
         const r = isNext ? 13 : isHovered ? 12 : isCleared ? 9.5 : 10.5;
-        // Shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.beginPath();
         ctx.ellipse(lm.px, lm.py + r - 1, r * 0.9, 4, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Jewel medal
         ctx.fillStyle = isCleared
           ? 'rgba(5, 150, 105, 0.94)'
           : isLockedByQuest
@@ -449,9 +467,8 @@ export function ChroniclesOverworldCanvas({
           lm.py + 0.5
         );
 
-        // Floating nameplate on next active battle
         if (isNext) {
-          const bNode = SOLARIA_BATTLE_NODES.find((n) => n.battleNumber === lm.battleNumber);
+          const bNode = bookCfg.battleNodes.find((n) => n.battleNumber === lm.battleNumber);
           if (bNode) {
             const label = pickLoc(bNode.shortName, lang);
             ctx.font = 'bold 11px sans-serif';
@@ -469,12 +486,12 @@ export function ChroniclesOverworldCanvas({
         }
       }
 
-      // 4. Draw 5 Enterable Towns
+      // 5 Enterable Towns / Sanctuaries for this Book
       for (const lm of landmarks) {
         if (lm.kind !== 'town' || !lm.townId) continue;
-        const town = BOOK1_TOWNS[lm.townId];
+        const town = ALL_TRILOGY_TOWNS[lm.townId];
         const unlocked = isLandmarkUnlocked(lm);
-        const activeQuest = getActiveQuestInTown(town.id, progress);
+        const activeQuest = getActiveTrilogyQuestInTown(town.id, progress);
         const isHovered = hoveredKey === lm.key;
 
         if (activeQuest) {
@@ -487,7 +504,6 @@ export function ChroniclesOverworldCanvas({
           ctx.restore();
         }
 
-        // Crisp town emblem pin with custom vector house icon (no missing emoji glyphs!)
         const pinR = isHovered ? 13 : 11.5;
         ctx.fillStyle = activeQuest
           ? 'rgba(180, 83, 9, 0.96)'
@@ -501,7 +517,7 @@ export function ChroniclesOverworldCanvas({
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Crisp drawn cottage roof + walls inside pin
+        // Crisp drawn cottage icon inside pin
         ctx.fillStyle = '#fef9c3';
         ctx.beginPath();
         ctx.moveTo(lm.px, lm.py - 6.5);
@@ -514,7 +530,6 @@ export function ChroniclesOverworldCanvas({
         ctx.fillStyle = '#1e3a8a';
         ctx.fillRect(lm.px - 1.5, lm.py + 1.5, 3, 4);
 
-        // Warm parchment nameplate beneath town pin
         const tname = pickLoc(town.name, lang);
         ctx.font = 'bold 10.5px sans-serif';
         const tw = ctx.measureText(tname).width + 12;
@@ -526,6 +541,8 @@ export function ChroniclesOverworldCanvas({
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.fillStyle = activeQuest ? '#fef08a' : '#e0f2fe';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         ctx.fillText(tname, lm.px, lm.py + 22.5);
 
         if (activeQuest) {
@@ -543,7 +560,7 @@ export function ChroniclesOverworldCanvas({
         }
       }
 
-      // 5. Solo Kaelen Chibi Sprite smoothly running along the Solaria roads!
+      // Solo Kaelen Chibi Sprite smoothly running along the painted roads
       const isMoving = travelQueueRef.current.length > 0;
       const bob = Math.sin(now / (isMoving ? 90 : 210)) * (isMoving ? 3 : 1.5);
       const kImg =
@@ -580,16 +597,15 @@ export function ChroniclesOverworldCanvas({
 
     raf = window.requestAnimationFrame(draw);
     return () => window.cancelAnimationFrame(raf);
-  }, [landmarks, progress, devMode, kaelenSpriteKey, hoveredKey, highestCleared, nextBattleNum, lang]);
+  }, [bookCfg, landmarks, progress, devMode, kaelenSpriteKey, hoveredKey, highestCleared, nextBattleNum, lang]);
 
-  // Compute hover tooltip info
   const hoverCard = useMemo(() => {
     if (!hoveredKey) return null;
     const lm = landmarks.find((l) => l.key === hoveredKey);
     if (!lm) return null;
     if (lm.kind === 'town' && lm.townId) {
-      const t = BOOK1_TOWNS[lm.townId];
-      const q = getActiveQuestInTown(t.id, progress);
+      const t = ALL_TRILOGY_TOWNS[lm.townId];
+      const q = getActiveTrilogyQuestInTown(t.id, progress);
       return {
         title: `🏘 ${pickLoc(t.name, lang)}`,
         subtitle: q ? `❗ ${pickLoc(q.objectiveHint, lang)}` : pickLoc(t.subtitle, lang),
@@ -597,9 +613,9 @@ export function ChroniclesOverworldCanvas({
     }
     if (lm.kind === 'battle' && lm.battleId && lm.battleNumber) {
       const def = getChroniclesBattleById(lm.battleId);
-      const bNode = SOLARIA_BATTLE_NODES.find((n) => n.battleNumber === lm.battleNumber);
+      const bNode = bookCfg.battleNodes.find((n) => n.battleNumber === lm.battleNumber);
       const isCleared = progress.clearedBattleIds.includes(lm.battleId);
-      const blocking = getBlockingQuestForBattle(lm.battleNumber, progress);
+      const blocking = getBlockingTrilogyQuestForBattle(lm.battleNumber, progress);
       return {
         title: `⚔ ${bNode ? pickLoc(bNode.shortName, lang) : `Battle ${lm.battleNumber}`}${def ? ` (Lv.${def.recommendedLevel})` : ''}`,
         subtitle: isCleared
@@ -617,9 +633,9 @@ export function ChroniclesOverworldCanvas({
       };
     }
     return null;
-  }, [hoveredKey, landmarks, progress, devMode, lang]);
+  }, [hoveredKey, landmarks, bookCfg, progress, devMode, lang]);
 
-  const mapMaxWidth = 'min(980px, calc((100vh - 220px) * 16 / 9), 100%)';
+  const mapMaxWidth = 'min(980px, calc((100vh - 255px) * 16 / 9), 100%)';
 
   return (
     <div
@@ -627,15 +643,51 @@ export function ChroniclesOverworldCanvas({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 10,
+        gap: 8,
         width: '100%',
       }}
     >
+      {/* Book I / II / III World Continent Switcher */}
+      <div
+        style={{
+          width: mapMaxWidth,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+        }}
+      >
+        {([1, 2, 3] as ChroniclesBook[]).map((bk) => {
+          const cfg = BOOK_WORLD_CONFIGS[bk];
+          const unlocked = devMode || highestCleared >= cfg.unlockAfterBattle;
+          const isCurrent = activeBook === bk;
+          return (
+            <button
+              key={bk}
+              type="button"
+              disabled={!unlocked}
+              className={`btn ${isCurrent ? 'gold' : 'ghost'}`}
+              style={{
+                padding: '5px 12px',
+                fontSize: '0.78rem',
+                opacity: unlocked ? 1 : 0.45,
+                cursor: unlocked ? 'pointer' : 'not-allowed',
+              }}
+              onClick={() => onSelectBook(bk)}
+            >
+              {unlocked ? (bk === 1 ? '🌍 ' : bk === 2 ? '⛵ ' : '🌟 ') : '🔒 '}
+              {pickLoc(cfg.title, lang)}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Live Story Objective Banner */}
       <div
         style={{
           width: mapMaxWidth,
-          padding: '8px 14px',
+          padding: '7px 14px',
           borderRadius: 10,
           border: objective.isQuest
             ? '1.5px solid rgba(250, 204, 21, 0.8)'
@@ -649,15 +701,14 @@ export function ChroniclesOverworldCanvas({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          fontSize: '0.86rem',
-          boxShadow: '0 6px 20px rgba(0,0,0,0.35)',
+          fontSize: '0.84rem',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
           <span>{objective.isQuest ? '❗' : '🧭'}</span>
           <span>{objective.text}</span>
         </div>
-        <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+        <span style={{ fontSize: '0.73rem', color: '#94a3b8' }}>
           {pickLoc(
             {
               en: 'Click any Town or Battle • WASD / Arrows + Enter',
@@ -669,7 +720,7 @@ export function ChroniclesOverworldCanvas({
         </span>
       </div>
 
-      {/* Illustrated 16:9 Solaria Continent Canvas (sized to fit cleanly in 1 screen with zero scroll!) */}
+      {/* Illustrated 16:9 Continent Canvas (Zero-Scroll Fit) */}
       <div
         style={{
           position: 'relative',
@@ -784,7 +835,7 @@ export function ChroniclesOverworldCanvas({
         )}
       </div>
 
-      {/* Styled Fast-Travel Town Bar */}
+      {/* Styled Fast-Travel Bar for the Active Book's 5 Towns */}
       <div
         style={{
           width: mapMaxWidth,
@@ -795,9 +846,9 @@ export function ChroniclesOverworldCanvas({
           gap: 8,
         }}
       >
-        {BOOK1_TOWN_LIST.map((town) => {
+        {bookCfg.towns.map((town) => {
           const unlocked = devMode || highestCleared >= town.unlockAfterBattle;
-          const activeQuest = getActiveQuestInTown(town.id, progress);
+          const activeQuest = getActiveTrilogyQuestInTown(town.id, progress);
           return (
             <button
               key={town.id}
