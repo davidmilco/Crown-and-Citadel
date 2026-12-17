@@ -424,9 +424,15 @@ export function computeProportionalDamageXp(
   return baseXp + (wasKo ? 6 : 0);
 }
 
+const COMBAT_PACING_SCALE = 0.78;
+const CRIT_DAMAGE_MULT = 1.35;
+const DOUBLE_ATTACK_AGI_GAP = 8;
+const DOUBLE_ATTACK_CHANCE = 0.30;
+const DOUBLE_ATTACK_BONUS_MULT = 0.50;
+
 /**
- * Physical base damage with a 22% ATK piercing chip-damage floor so under-leveled heroes
- * still contribute meaningful damage instead of plinking armored foes for 1 HP.
+ * Physical base damage with a 22% ATK piercing chip-damage floor and 0.78× tactical pacing scalar
+ * so regular engagements play out over 2–4 crisp exchanges instead of 1-shot rocket tag.
  */
 function computePhysicalBaseDamage(
   actor: ChroniclesUnit,
@@ -435,7 +441,42 @@ function computePhysicalBaseDamage(
 ): number {
   const atk = getEffectiveAtk(actor);
   const chipFloor = Math.max(2, Math.round(atk * 0.22));
-  return Math.max(chipFloor, atk - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+  const raw = Math.max(chipFloor, atk - Math.floor(getEffectiveDef(target) * (1 + landEff)));
+  return Math.max(2, Math.round(raw * COMBAT_PACING_SCALE));
+}
+
+/**
+ * Capped critical-hit chance:
+ * - Basic attacks cap at 25%; normal physical skills cap at 30%.
+ * - Precision / Duelist signature skills with `critMult: 2` double crit chance up to 50%!
+ */
+function computeCritChance(
+  actor: ChroniclesUnit,
+  target: ChroniclesUnit,
+  isSkill: boolean,
+  critMult = 1
+): number {
+  const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.1 : 0;
+  const baseCap = isSkill ? 0.3 : 0.25;
+  const raw = (isSkill ? 0.12 : 0.08) + getEffectiveAgi(actor) * 0.004 + underdogCrit;
+  const cappedBase = Math.min(baseCap, raw);
+  return critMult > 1 ? Math.min(0.5, cappedBase * critMult) : cappedBase;
+}
+
+/**
+ * Computes healing restored by a support skill (supports both % max HP and caster-level-scaled Cleric heals).
+ */
+export function computeHealSkillAmount(
+  actor: ChroniclesUnit,
+  target: ChroniclesUnit,
+  skill: { healAmount?: number; healPerLevel?: number; healPct?: number }
+): number {
+  if (skill.healPct) {
+    return Math.max(1, Math.round((target.maxHp * skill.healPct) / 100));
+  }
+  const base = skill.healAmount ?? 0;
+  if (base <= 0) return 0;
+  return Math.max(1, Math.round(base + actor.level * (skill.healPerLevel ?? 0)));
 }
 
 /**
@@ -729,12 +770,13 @@ export function executeChroniclesAction(
       const innateAntiAir = actor.heroId === 'rowan' && target.flying ? 1.45 : 1;
       const raw = Math.max(2, Math.round(baseRaw * innateAntiAir));
       const variance = 0.9 + roll() * 0.2;
-      const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.12 : 0;
-      const isCrit = roll() < 0.1 + getEffectiveAgi(actor) * 0.005 + underdogCrit;
-      const isDouble = getEffectiveAgi(actor) >= getEffectiveAgi(target) + 5 && roll() < 0.45;
-      let dmg = Math.max(1, Math.round(raw * variance * (isCrit ? 1.5 : 1)));
+      const isCrit = roll() < computeCritChance(actor, target, false);
+      const isDouble =
+        getEffectiveAgi(actor) >= getEffectiveAgi(target) + DOUBLE_ATTACK_AGI_GAP &&
+        roll() < DOUBLE_ATTACK_CHANCE;
+      let dmg = Math.max(1, Math.round(raw * variance * (isCrit ? CRIT_DAMAGE_MULT : 1)));
       if (isDouble) {
-        dmg += Math.max(1, Math.round(raw * 0.85));
+        dmg += Math.max(1, Math.round(raw * DOUBLE_ATTACK_BONUS_MULT));
       }
       const hpBefore = target.hp;
       target.hp = Math.max(0, target.hp - dmg);
@@ -773,10 +815,7 @@ export function executeChroniclesAction(
       const dist = chroniclesManhattan(actor, target);
       if (!ko && dist === 1 && target.minRange === 1 && roll() < 0.25) {
         const actorLand = CHRONICLES_TERRAIN_INFO[state.tiles[actor.y][actor.x].terrain].landEffect;
-        const cRaw = Math.max(
-          1,
-          Math.round((getEffectiveAtk(target) - Math.floor(getEffectiveDef(actor) * (1 + actorLand))) * 0.85)
-        );
+        const cRaw = Math.max(1, Math.round(computePhysicalBaseDamage(target, actor, actorLand) * 0.85));
         const aBefore = actor.hp;
         actor.hp = Math.max(0, actor.hp - cRaw);
         counterHit = {
@@ -829,16 +868,18 @@ export function executeChroniclesAction(
             const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
             const raw = computePhysicalBaseDamage(actor, target, landEff);
             const flyerBonus = target.flying && skill.bonusVsFlyerMult ? skill.bonusVsFlyerMult : 1;
-            const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.12 : 0;
-            isCrit = roll() < 0.14 + getEffectiveAgi(actor) * 0.005 + underdogCrit;
-            dmg = Math.max(1, Math.round(raw * skill.physicalMult * flyerBonus * (isCrit ? 1.5 : 1)));
+            isCrit = roll() < computeCritChance(actor, target, true, skill.critMult ?? 1);
+            dmg = Math.max(
+              1,
+              Math.round(raw * skill.physicalMult * flyerBonus * (isCrit ? CRIT_DAMAGE_MULT : 1))
+            );
           } else if (skill.power > 0) {
-            // Magic/Holy ignores physical DEF & terrain cover, with epicenter AoE falloff (100% / 80% / 60%)
+            // Magic/Holy ignores terrain cover, uses light Magic RES (20% DEF), and epicenter AoE falloff
             const variance = 0.92 + roll() * 0.16;
             const falloff = computeAoeFalloffMult(skill.area, action.targetCoord, target);
             dmg = Math.max(
               1,
-              Math.round(computeMagicSkillDamage(actor, skill.power) * falloff * variance)
+              Math.round(computeMagicSkillDamage(actor, skill.power, target) * falloff * variance)
             );
           }
           if (dmg > 0) {
@@ -871,9 +912,7 @@ export function executeChroniclesAction(
         } else {
           // Ally / Self healing & buffs
           if (skill.healAmount || skill.healPct) {
-            const amt = skill.healPct
-              ? Math.max(1, Math.round((target.maxHp * skill.healPct) / 100))
-              : (skill.healAmount ?? 0);
+            const amt = computeHealSkillAmount(actor, target, skill);
             target.hp = Math.min(target.maxHp, target.hp + amt);
             healed = target.hp - hpBefore;
             totalHealed += healed;
@@ -993,15 +1032,24 @@ export function executeChroniclesAction(
 }
 
 /**
- * Computes armor-ignoring magic / holy skill damage:
+ * Computes magic / holy skill damage:
  * - Lv 1–12 (Book I): `basePower + Math.floor(level / 2)`
- * - Lv 13+ (Books II & III): adds `+0.95/lv` for heroes (`+0.45/lv` for enemies) so mages & hybrid skills scale smoothly alongside Lv 22–55 HP pools!
+ * - Lv 13+ (Books II & III): adds `+0.95/lv` for heroes (`+0.45/lv` for enemies)
+ * - Light Magic Resistance: subtracts 20% of target DEF (floored at 40% of raw power) and applies 0.78× combat pacing.
  */
-export function computeMagicSkillDamage(actor: ChroniclesUnit, basePower: number): number {
+export function computeMagicSkillDamage(
+  actor: ChroniclesUnit,
+  basePower: number,
+  target?: ChroniclesUnit
+): number {
   const baseScale = Math.floor(actor.level / 2);
   const lateLevels = Math.max(0, actor.level - 12);
   const lateBonus = Math.round(lateLevels * (actor.faction === 'party' ? 0.95 : 0.45));
-  return basePower + baseScale + lateBonus;
+  const raw = basePower + baseScale + lateBonus;
+  const afterRes = target
+    ? Math.max(Math.round(raw * 0.4), raw - Math.round(getEffectiveDef(target) * 0.2))
+    : raw;
+  return Math.max(1, Math.round(afterRes * COMBAT_PACING_SCALE));
 }
 
 /**
@@ -1042,7 +1090,6 @@ export function computeChroniclesForecast(
 ): ChroniclesForecast {
   const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
   const dist = chroniclesManhattan(origin, target);
-  const underdogCrit = actor.faction === 'party' && target.level > actor.level ? 0.12 : 0;
   if (skillId && CHRONICLES_SKILLS[skillId]) {
     const sk = CHRONICLES_SKILLS[skillId];
     let dmg = 0;
@@ -1051,13 +1098,13 @@ export function computeChroniclesForecast(
       const flyerBonus = target.flying && sk.bonusVsFlyerMult ? sk.bonusVsFlyerMult : 1;
       dmg = Math.max(1, Math.round(raw * sk.physicalMult * flyerBonus));
     } else if (sk.power > 0) {
-      dmg = computeMagicSkillDamage(actor, sk.power);
+      dmg = computeMagicSkillDamage(actor, sk.power, target);
     }
     return {
       expectedDamage: dmg,
       likelyKo: dmg >= target.hp,
       critPct: sk.physicalMult
-        ? Math.round((0.14 + getEffectiveAgi(actor) * 0.005 + underdogCrit) * 100)
+        ? Math.round(computeCritChance(actor, target, true, sk.critMult ?? 1) * 100)
         : 0,
       doublePct: 0,
       counterPct: 0,
@@ -1066,11 +1113,14 @@ export function computeChroniclesForecast(
   const baseRaw = computePhysicalBaseDamage(actor, target, landEff);
   const innateAntiAir = actor.heroId === 'rowan' && target.flying ? 1.45 : 1;
   const raw = Math.max(2, Math.round(baseRaw * innateAntiAir));
-  const doublePct = getEffectiveAgi(actor) >= getEffectiveAgi(target) + 5 ? 45 : 0;
+  const doublePct =
+    getEffectiveAgi(actor) >= getEffectiveAgi(target) + DOUBLE_ATTACK_AGI_GAP
+      ? Math.round(DOUBLE_ATTACK_CHANCE * 100)
+      : 0;
   return {
     expectedDamage: raw,
     likelyKo: raw >= target.hp,
-    critPct: Math.round((0.1 + getEffectiveAgi(actor) * 0.005 + underdogCrit) * 100),
+    critPct: Math.round(computeCritChance(actor, target, false) * 100),
     doublePct,
     counterPct: dist === 1 && target.minRange === 1 && raw < target.hp ? 25 : 0,
   };
@@ -1151,12 +1201,16 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
         if (bossHoldingDais && chroniclesManhattan(actor, dest) > 2) continue;
         const area = getAreaCoords(state, h, sk.area, dest);
         const caught = heroes.filter((t) => area.some((c) => c.x === t.x && c.y === t.y));
-        const baseMagicDmg = sk.power > 0 ? computeMagicSkillDamage(actor, sk.power) : 0;
-        const estDmg = sk.power > 0 ? baseMagicDmg : Math.max(2, Math.round(getEffectiveAtk(actor) * (sk.physicalMult ?? 1.2) - getEffectiveDef(h)));
+        const baseMagicDmg = sk.power > 0 ? computeMagicSkillDamage(actor, sk.power, h) : 0;
+        const hLand = CHRONICLES_TERRAIN_INFO[state.tiles[h.y][h.x].terrain].landEffect;
+        const estDmg =
+          sk.power > 0
+            ? baseMagicDmg
+            : Math.max(2, Math.round(computePhysicalBaseDamage(actor, h, hLand) * (sk.physicalMult ?? 1.2)));
         const lethalCount = caught.filter((t) => {
           const perTarget =
             sk.power > 0
-              ? Math.round(baseMagicDmg * computeAoeFalloffMult(sk.area, h, t))
+              ? Math.round(computeMagicSkillDamage(actor, sk.power, t) * computeAoeFalloffMult(sk.area, h, t))
               : estDmg;
           return perTarget >= t.hp;
         }).length;

@@ -159,7 +159,8 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'physical',
     power: 0,
     physicalMult: 1.35,
-    description: '1–2 tile lance charge dealing 1.35× physical damage.',
+    critMult: 2,
+    description: '1–2 tile lance charge dealing 1.35× physical damage with 2× Crit chance!',
   },
   thunder_lance: {
     id: 'thunder_lance',
@@ -270,7 +271,8 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'holy',
     power: 0,
     healAmount: 15,
-    description: 'Restores 15 HP to an ally within 2 tiles.',
+    healPerLevel: 0.9,
+    description: 'Restores 15+ HP (scales with caster level) to an ally within 2 tiles.',
   },
   slow: {
     id: 'slow',
@@ -296,7 +298,8 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'holy',
     power: 0,
     healAmount: 28,
-    description: 'Restores 28 HP to an ally within 2 tiles.',
+    healPerLevel: 1.8,
+    description: 'Major heal restoring 28+ HP (strong caster-level scaling) to an ally within 2 tiles.',
   },
   aura_1: {
     id: 'aura_1',
@@ -309,7 +312,8 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'holy',
     power: 0,
     healAmount: 16,
-    description: 'Party heal restoring 16 HP to all allies in a cross (+) area!',
+    healPerLevel: 0.8,
+    description: 'Party heal restoring 16+ HP (scales with level) to all allies in a cross (+) area!',
   },
   aura_2: {
     id: 'aura_2',
@@ -322,7 +326,8 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'holy',
     power: 0,
     healAmount: 26,
-    description: 'Promoted Vicar spell: restores 26 HP across a wide diamond (◇) area!',
+    healPerLevel: 1.3,
+    description: 'Promoted Vicar spell: restores 26+ HP (scales with level) across a wide diamond (◇) area!',
   },
   sky_piercer: {
     id: 'sky_piercer',
@@ -335,8 +340,9 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'physical',
     power: 0,
     physicalMult: 1.4,
+    critMult: 2,
     bonusVsFlyerMult: 1.6,
-    description: '2–3 tile arrow shot (1.4× dmg; devastating 2.24× vs Flyers!).',
+    description: '2–3 tile precision arrow (1.4× dmg, 2× Crit chance; devastating 2.24× vs Flyers!).',
   },
   pinning_shot: {
     id: 'pinning_shot',
@@ -363,8 +369,9 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'physical',
     power: 0,
     physicalMult: 1.3,
+    critMult: 2,
     debuffDefPct: 25,
-    description: 'Armor-piercing arrow (1.3× dmg) that shreds −25% DEF for 2 rounds.',
+    description: 'Armor-piercing arrow (1.3× dmg, 2× Crit chance) that shreds −25% DEF for 2 rounds.',
   },
   rain_of_arrows: {
     id: 'rain_of_arrows',
@@ -481,8 +488,9 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'ice',
     power: 0,
     physicalMult: 1.4,
+    critMult: 2,
     debuffAgi: 3,
-    description: 'Crystalline rapier flourish (1.4× dmg & −3 AGI for 2 rounds).',
+    description: 'Crystalline rapier flourish (1.4× dmg, 2× Crit chance & −3 AGI for 2 rounds).',
   },
   iron_bastion: {
     id: 'iron_bastion',
@@ -509,7 +517,8 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'wind',
     power: 0,
     physicalMult: 1.45,
-    description: 'Swift corsair twin-cut dealing 1.45× wind-infused physical damage.',
+    critMult: 2,
+    description: 'Swift corsair twin-cut dealing 1.45× wind-infused physical damage with 2× Crit chance!',
   },
   tidal_palm: {
     id: 'tidal_palm',
@@ -522,8 +531,9 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'ice',
     power: 0,
     physicalMult: 1.35,
+    critMult: 2,
     debuffAgi: 3,
-    description: 'Focused tide-monk strike (1.35× dmg & −3 AGI for 2 rounds).',
+    description: 'Focused tide-monk strike (1.35× dmg, 2× Crit chance & −3 AGI for 2 rounds).',
   },
   eclipse_cleave: {
     id: 'eclipse_cleave',
@@ -536,8 +546,9 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'physical',
     power: 0,
     physicalMult: 1.65,
+    critMult: 2,
     debuffDefPct: 20,
-    description: 'Ascended melee art: devastating 1.65× strike that cracks −20% DEF.',
+    description: 'Ascended melee art: devastating 1.65× strike with 2× Crit chance that cracks −20% DEF.',
   },
   aegis_bastion: {
     id: 'aegis_bastion',
@@ -589,8 +600,9 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     element: 'holy',
     power: 0,
     healAmount: 42,
+    healPerLevel: 1.8,
     buffDefPct: 15,
-    description: 'Ascended revival: restores 42 HP & +15% DEF across a wide diamond (◇) area!',
+    description: 'Ascended revival: restores 42+ HP (scales with level) & +15% DEF across a wide diamond (◇) area!',
   },
   dragon_dive: {
     id: 'dragon_dive',
@@ -1194,19 +1206,42 @@ export function ensureChroniclesProgressRoster(progress: ChroniclesProgress): Ch
       m = promoteChroniclesHero(m);
       mutated = true;
     }
+    // v13.1 C-grade survival floor for existing saves (casters & glass cannons)
+    const lvOffset = Math.max(0, m.level - 1);
+    const tierNow = getHeroPromotionTier(m);
+    const promoHp = (tierNow >= 1 ? 6 : 0) + (tierNow >= 2 ? 8 : 0) + (tierNow >= 3 ? 10 : 0);
+    const promoDef = (tierNow >= 1 ? 3 : 0) + (tierNow >= 2 ? 3 : 0) + (tierNow >= 3 ? 4 : 0);
+    if (b.growths.hp === 'C') {
+      const minHp = b.baseStats.hp + Math.round(lvOffset * 2.05) + promoHp;
+      if (m.maxHp < minHp) {
+        m = { ...m, maxHp: minHp };
+        mutated = true;
+      }
+    }
+    if (b.growths.def === 'C') {
+      const minDef = b.baseStats.def + Math.round(lvOffset * 0.7) + promoDef;
+      if (m.def < minDef) {
+        m = { ...m, def: minDef };
+        mutated = true;
+      }
+    }
     roster[id] = m;
   }
   return mutated ? { ...progress, roster } : progress;
 }
 
-function growthGain(grade: GrowthGrade, stat: 'hp' | 'mp' | 'stat', roll0to99: number): number {
+function growthGain(grade: GrowthGrade, stat: 'hp' | 'mp' | 'def' | 'stat', roll0to99: number): number {
   if (stat === 'hp') {
-    const base = grade === 'S' ? 4 : grade === 'A' ? 3 : grade === 'B' ? 2 : 1;
+    if (grade === 'C') return 2 + (roll0to99 < 15 ? 1 : 0);
+    const base = grade === 'S' ? 4 : grade === 'A' ? 3 : 2;
     return base + (roll0to99 < 40 ? 1 : 0);
   }
   if (stat === 'mp') {
     const base = grade === 'S' ? 3 : grade === 'A' ? 2 : grade === 'B' ? 1 : 0;
     return base + (roll0to99 < (grade === 'C' ? 35 : 45) ? 1 : 0);
+  }
+  if (stat === 'def' && grade === 'C') {
+    return roll0to99 < 75 ? 1 : 0;
   }
   const base = grade === 'S' ? 2 : grade === 'A' ? 1 : grade === 'B' ? 1 : 0;
   const bonusChance = grade === 'S' ? 50 : grade === 'A' ? 65 : grade === 'B' ? 25 : 40;
@@ -1238,7 +1273,7 @@ export function awardHeroXp(
       hp: growthGain(book.growths.hp, 'hp', nextRoll()),
       mp: growthGain(book.growths.mp, 'mp', nextRoll()),
       atk: growthGain(book.growths.atk, 'stat', nextRoll()),
-      def: growthGain(book.growths.def, 'stat', nextRoll()),
+      def: growthGain(book.growths.def, 'def', nextRoll()),
       agi: growthGain(book.growths.agi, 'stat', nextRoll()),
     };
     updated.maxHp += gains.hp;

@@ -93,10 +93,14 @@ export interface ChroniclesSkillDef {
   /** Fixed magic power (ignores physical DEF) OR physical multiplier if physicalMult is set */
   power: number;
   physicalMult?: number;
+  /** Optional critical-hit chance multiplier (e.g. 2 = double crit chance, up to 50%) */
+  critMult?: number;
   /** Optional bonus multiplier vs flying enemies (e.g. Rowan's Sky Piercer) */
   bonusVsFlyerMult?: number;
   /** Optional heal amount (flat or % of max HP if healPct is set) */
   healAmount?: number;
+  /** Optional caster-level scaling added to healAmount (+healPerLevel * level) */
+  healPerLevel?: number;
   healPct?: number;
   /** Optional buff/debuff applied for 2 rounds */
   buffAtkPct?: number;
