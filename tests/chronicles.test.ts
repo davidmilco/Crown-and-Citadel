@@ -378,4 +378,39 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
       }
     }
   });
+
+  it('funnels overflow combat & victory XP from soft-capped heroes into lagging allies up to softCapLevel', () => {
+    const b1 = CHRONICLES_BATTLES[0];
+    const progress = createInitialChroniclesProgress();
+    // Put Kaelen, Wren, Tilly, Mona at softCapLevel, leaving Percy lagging at Lv 1
+    for (const hid of ['kaelen', 'wren', 'tilly', 'mona'] as const) {
+      progress.roster[hid].level = b1.softCapLevel;
+      progress.roster[hid].xp = 0;
+    }
+    progress.roster.percy.level = 1;
+    progress.roster.percy.xp = 0;
+
+    let state = createChroniclesBattleState(b1, progress, 7777);
+    // Simulate capped Kaelen finishing off the last remaining enemy on the map
+    const kaelen = state.units.find((u) => u.heroId === 'kaelen')!;
+    const enemies = state.units.filter((u) => u.faction === 'enemy');
+    for (let i = 1; i < enemies.length; i++) enemies[i].hp = 0;
+    const lastEnemy = enemies[0];
+    lastEnemy.x = kaelen.x + 1;
+    lastEnemy.y = kaelen.y;
+    lastEnemy.hp = 1;
+    state.activeUnitId = kaelen.id;
+
+    const res = executeChroniclesAction(state, progress, {
+      type: 'ATTACK',
+      moveTo: { x: kaelen.x, y: kaelen.y },
+      targetId: lastEnemy.id,
+    });
+
+    expect(res.state.status).toBe('victory');
+    expect((res.state.totalPooledXpDistributed ?? 0)).toBeGreaterThan(0);
+    // Percy should receive both his own victory bonus AND the capped party's pooled XP, leveling up!
+    expect(res.progress.roster.percy.level).toBeGreaterThan(1);
+    expect(res.progress.roster.percy.level).toBeLessThanOrEqual(b1.softCapLevel);
+  });
 });

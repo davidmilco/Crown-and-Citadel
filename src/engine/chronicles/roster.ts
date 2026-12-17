@@ -25,7 +25,7 @@ export const CHRONICLES_TERRAIN_INFO: Record<
     moveCost: 1,
     description: '20% Land Effect. Ending a turn here restores +40% HP & +4 MP!',
   },
-  water: { name: 'Deep Water', landEffect: 0, moveCost: null, description: 'Impassable except to Flyers.' },
+  water: { name: 'Deep Water', landEffect: 0, moveCost: null, description: 'Impassable except to Flyers & Amphibious units.' },
   wall: { name: 'Fortress Wall', landEffect: 0, moveCost: null, description: 'Solid stone wall.' },
 };
 

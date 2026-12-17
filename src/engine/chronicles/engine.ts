@@ -205,7 +205,9 @@ export function createChroniclesBattleState(
   const turnQueue = buildTurnQueue(units);
   return {
     battleId: def.id,
+    battleNumber: def.number,
     book: def.book ?? (def.number <= 25 ? 1 : def.number <= 50 ? 2 : 3),
+    overflowXpPool: 0,
     act: def.act,
     biome: def.biome,
     recommendedLevel: def.recommendedLevel,
@@ -785,30 +787,119 @@ function applyVictoryRewards(
   const deployedIds = new Set(
     state.units.filter((u) => u.faction === 'party' && u.heroId).map((u) => u.heroId!)
   );
-  const summary: ChroniclesVictoryXpEntry[] = [];
-  for (const hid of CHRONICLES_HERO_ORDER) {
+  const battleNum = state.battleNumber ?? 75;
+  const unlockedIds = CHRONICLES_HERO_ORDER.filter(
+    (hid) => deployedIds.has(hid) || CHRONICLES_HERO_BOOKS[hid].joinsAtBattle <= battleNum
+  );
+
+  // Track XP needed for any hero to reach state.softCapLevel (0 XP at softCapLevel)
+  const xpToReachCap = (lv: number, xp: number) =>
+    lv >= state.softCapLevel ? 0 : Math.max(0, (state.softCapLevel - lv) * 100 - xp);
+
+  const hasLaggingHero = unlockedIds.some(
+    (hid) => progress.roster[hid].level < state.softCapLevel
+  );
+
+  // 1. Start Shared Catch-Up Pool with all overflow combat XP banked by capped heroes during the battle!
+  let sharedPool = state.overflowXpPool ?? 0;
+  const baseGrant: Partial<Record<ChroniclesHeroId, number>> = {};
+  const pooledGrant: Partial<Record<ChroniclesHeroId, number>> = {};
+
+  for (const hid of unlockedIds) {
     const member = progress.roster[hid];
     const isDeployed = deployedIds.has(hid);
-    const cappedReplay = alreadyCleared && member.level >= state.softCapLevel;
-    const bonus = cappedReplay
-      ? 0
-      : computeVictoryXpBonus(member.level, state.recommendedLevel, isDeployed);
+    const rawBonus = computeVictoryXpBonus(member.level, state.recommendedLevel, isDeployed);
+    if (member.level >= state.softCapLevel) {
+      if (hasLaggingHero) {
+        // Capped hero donates their victory XP share straight into the Shared Catch-Up Pool!
+        sharedPool += rawBonus;
+        baseGrant[hid] = 0;
+      } else {
+        baseGrant[hid] = alreadyCleared ? 0 : rawBonus;
+      }
+    } else {
+      const capRoom = xpToReachCap(member.level, member.xp);
+      const granted = Math.min(rawBonus, capRoom);
+      baseGrant[hid] = granted;
+      if (rawBonus > granted) {
+        sharedPool += rawBonus - granted;
+      }
+    }
+  }
+
+  // 2. Funnel Shared Catch-Up Pool into lagging unlocked heroes (lowest level first) until everyone hits softCapLevel!
+  const projLevel: Record<string, number> = {};
+  const projXp: Record<string, number> = {};
+  for (const hid of unlockedIds) {
+    const m = progress.roster[hid];
+    const tot = m.xp + (baseGrant[hid] ?? 0);
+    projLevel[hid] = m.level + Math.floor(tot / 100);
+    projXp[hid] = tot % 100;
+  }
+
+  let totalPooledDistributed = 0;
+  while (sharedPool > 0) {
+    const needy = unlockedIds.filter(
+      (hid) => xpToReachCap(projLevel[hid], projXp[hid]) > 0
+    );
+    if (needy.length === 0) break;
+
+    // Sort lowest level first, then lowest XP, then deployed heroes first
+    needy.sort((a, b) => {
+      if (projLevel[a] !== projLevel[b]) return projLevel[a] - projLevel[b];
+      if (projXp[a] !== projXp[b]) return projXp[a] - projXp[b];
+      const aDep = deployedIds.has(a) ? 0 : 1;
+      const bDep = deployedIds.has(b) ? 0 : 1;
+      return aDep - bDep;
+    });
+
+    const minLv = projLevel[needy[0]];
+    const tierGroup = needy.filter((hid) => projLevel[hid] === minLv);
+    // Distribute evenly across the lowest-level group (at least 1 XP per pass)
+    const perHeroBudget = Math.max(1, Math.floor(sharedPool / tierGroup.length));
+    let spentThisPass = 0;
+    for (const hid of tierGroup) {
+      if (sharedPool <= 0) break;
+      const room = xpToReachCap(projLevel[hid], projXp[hid]);
+      // Don't overshoot next level by more than needed so other tied heroes stay balanced
+      const step = Math.min(sharedPool, room, Math.max(perHeroBudget, 100 - projXp[hid]));
+      if (step <= 0) continue;
+      pooledGrant[hid] = (pooledGrant[hid] ?? 0) + step;
+      const tot = projXp[hid] + step;
+      projLevel[hid] += Math.floor(tot / 100);
+      projXp[hid] = tot % 100;
+      sharedPool -= step;
+      spentThisPass += step;
+      totalPooledDistributed += step;
+    }
+    if (spentThisPass === 0) break;
+  }
+
+  // 3. Apply final XP awards and build the animated Victory XP Summary (deployed + any benched hero who caught up!)
+  const summary: ChroniclesVictoryXpEntry[] = [];
+  for (const hid of unlockedIds) {
+    const member = progress.roster[hid];
+    const isDeployed = deployedIds.has(hid);
+    const pooled = pooledGrant[hid] ?? 0;
+    const totalBonus = (baseGrant[hid] ?? 0) + pooled;
     const levelBefore = member.level;
     const xpBefore = member.xp;
-    if (bonus > 0) {
-      const res = awardHeroXp(member, bonus, state.rngState + hid.length * 97);
+    if (totalBonus > 0) {
+      const res = awardHeroXp(member, totalBonus, state.rngState + hid.length * 97);
       progress.roster[hid] = res.updated;
-      if (isDeployed) {
+      if (isDeployed || pooled > 0) {
         victoryLevelUps.push(...res.levelUps);
         summary.push({
           heroId: hid,
           levelBefore,
           xpBefore,
-          xpGained: bonus,
+          xpGained: totalBonus,
           levelAfter: res.updated.level,
           xpAfter: res.updated.xp,
           leveledUp: res.updated.level > levelBefore,
-          catchUpSurge: bonus >= 50,
+          catchUpSurge: totalBonus >= 50,
+          pooledXp: pooled > 0 ? pooled : undefined,
+          benched: !isDeployed,
         });
       }
     } else if (isDeployed) {
@@ -824,6 +915,12 @@ function applyVictoryRewards(
     }
   }
   state.victoryXpSummary = summary;
+  state.totalPooledXpDistributed = totalPooledDistributed;
+  if (totalPooledDistributed > 0) {
+    state.log.push(
+      `⚡ Shared XP Pool funneled +${totalPooledDistributed} overflow XP to under-leveled allies!`
+    );
+  }
 }
 
 export function executeChroniclesAction(
@@ -1080,8 +1177,10 @@ export function executeChroniclesAction(
     }
   }
 
-  // Anti-grinding Soft Level Cap: heroes at/above the battle's softCapLevel earn 1 XP per action
+  // Anti-grinding Soft Level Cap: heroes at/above softCapLevel earn 1 XP per action,
+  // while their overflow combat XP flows into the party's Shared Catch-Up Pool!
   if (actor.faction === 'party' && totalXp > 0 && actor.level >= state.softCapLevel) {
+    state.overflowXpPool = (state.overflowXpPool ?? 0) + Math.max(0, totalXp - 1);
     totalXp = 1;
   }
 

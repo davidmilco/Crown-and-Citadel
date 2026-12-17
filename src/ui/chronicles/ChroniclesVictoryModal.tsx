@@ -142,6 +142,23 @@ export function ChroniclesVictoryModal({
                 ? `Rodadas: ${battle.round} • Experiência de Vitória concedida`
                 : `Cleared in Round ${battle.round} • Shared Victory Experience`}
           </div>
+          {(battle.totalPooledXpDistributed ?? 0) > 0 && (
+            <div
+              style={{
+                marginTop: 6,
+                display: 'inline-block',
+                padding: '3px 10px',
+                borderRadius: 999,
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#7dd3fc',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+              }}
+            >
+              ⚡ Shared Catch-Up Pool: +{battle.totalPooledXpDistributed} overflow XP funneled from capped heroes!
+            </div>
+          )}
         </div>
 
         {/* Animated Per-Hero XP Grid */}
@@ -206,6 +223,11 @@ export function ChroniclesVictoryModal({
                   >
                     <strong style={{ fontSize: '0.9rem', color: justLeveled ? '#fef08a' : '#f8fafc' }}>
                       {book.name}
+                      {entry.benched && (
+                        <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 600, marginLeft: 5 }}>
+                          (Bench)
+                        </span>
+                      )}
                     </strong>
                     <span
                       style={{

@@ -349,10 +349,14 @@ export interface ChroniclesVictoryXpEntry {
   xpAfter: number;
   leveledUp: boolean;
   catchUpSurge?: boolean;
+  /** Extra XP funneled from capped allies' overflow combat & victory XP pool */
+  pooledXp?: number;
+  benched?: boolean;
 }
 
 export interface ChroniclesBattleState {
   battleId: string;
+  battleNumber?: number;
   book?: ChroniclesBook;
   act: ChroniclesAct;
   biome: ChroniclesBiome;
@@ -378,6 +382,9 @@ export interface ChroniclesBattleState {
   lastCutaway: ChroniclesCutawayEvent | null;
   recentLevelUps?: ChroniclesLevelUpEvent[];
   victoryLevelUps?: ChroniclesLevelUpEvent[];
+  /** Overflow combat XP banked by soft-capped heroes during battle to funnel to lagging allies */
+  overflowXpPool?: number;
+  totalPooledXpDistributed?: number;
   victoryXpSummary?: ChroniclesVictoryXpEntry[];
   cutawaySeq: number;
 }

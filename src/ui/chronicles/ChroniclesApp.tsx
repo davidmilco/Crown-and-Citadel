@@ -1712,8 +1712,40 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 />
                 <div>
                   <strong>{inspectedUnit.name}</strong>
-                  <div className="muted small">
-                    Lv.{inspectedUnit.level} {inspectedUnit.className}
+                  <div className="muted small" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
+                    <span>
+                      Lv.{inspectedUnit.level} {inspectedUnit.className}
+                    </span>
+                    {inspectedUnit.flying && (
+                      <span
+                        style={{
+                          background: 'rgba(56, 189, 248, 0.2)',
+                          color: '#bae6fd',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          borderRadius: 999,
+                          padding: '0px 6px',
+                          fontSize: '0.66rem',
+                          fontWeight: 700,
+                        }}
+                      >
+                        🪽 Flying
+                      </span>
+                    )}
+                    {inspectedUnit.amphibious && (
+                      <span
+                        style={{
+                          background: 'rgba(20, 184, 166, 0.22)',
+                          color: '#99f6e4',
+                          border: '1px solid rgba(45, 212, 191, 0.45)',
+                          borderRadius: 999,
+                          padding: '0px 6px',
+                          fontSize: '0.66rem',
+                          fontWeight: 700,
+                        }}
+                      >
+                        🌊 Amphibious
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: '0.78rem', color: '#4ade80' }}>
                     HP {inspectedUnit.hp}/{inspectedUnit.maxHp} • MP {inspectedUnit.mp}/

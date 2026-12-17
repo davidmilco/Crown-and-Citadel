@@ -20,15 +20,15 @@ const CELL = 54;
 
 const BIOME_CUSTOM_TILES: Record<ChroniclesBiome, Set<ChroniclesTerrain>> = {
   heartland: new Set(),
-  coast: new Set(['plains', 'woods', 'hill', 'road']),
+  coast: new Set(['plains', 'woods', 'hill', 'road', 'water', 'ruins']),
   canyon: new Set(['plains', 'hill', 'ruins', 'woods']),
   alpine: new Set(['plains', 'road', 'woods', 'water', 'hill', 'ruins']),
   obsidian: new Set(['plains', 'road', 'water', 'wall', 'hill', 'ruins']),
   interior: new Set(['plains', 'road', 'ruins', 'wall']),
   jungle: new Set(['plains', 'woods', 'road', 'water', 'hill', 'ruins']),
   coral: new Set(['plains', 'water', 'road', 'ruins', 'hill', 'woods']),
-  sky: new Set(['plains', 'water', 'road', 'hill', 'ruins']),
-  eclipse: new Set(['plains', 'water', 'road', 'hill', 'ruins']),
+  sky: new Set(['plains', 'water', 'road', 'hill', 'ruins', 'woods']),
+  eclipse: new Set(['plains', 'water', 'road', 'hill', 'ruins', 'woods']),
 };
 
 const BIOME_OVERLAY_TINT: Record<ChroniclesBiome, string | null> = {
@@ -101,6 +101,10 @@ function getChroniclesTerrainImage(
   terrain: ChroniclesTerrain
 ): { img: HTMLImageElement | null; isCustomBiomeTile: boolean } {
   if (terrain === 'bridge') {
+    if (biome === 'jungle') {
+      const jungleBridge = loadTileUrl('./chronicles/tiles/bridge_jungle.png');
+      if (jungleBridge) return { img: jungleBridge, isCustomBiomeTile: true };
+    }
     if (biome === 'sky' || biome === 'interior' || biome === 'coral') {
       const marble = loadTileUrl('./chronicles/tiles/bridge_marble.png');
       if (marble) return { img: marble, isCustomBiomeTile: true };
@@ -695,11 +699,21 @@ export function ChroniclesMapCanvas({
         const cy = drawY * CELL + CELL / 2 + bob - hopOffset;
         const isActive = activeUnit?.id === u.id;
 
-        // Ground shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-        ctx.beginPath();
-        ctx.ellipse(cx, drawY * CELL + CELL - 10, 14, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Ground shadow (or animated water-ripple ring for amphibious units swimming in deep water!)
+        const underTile = battle.tiles[Math.round(drawY)]?.[Math.round(drawX)]?.terrain;
+        if (u.amphibious && underTile === 'water') {
+          const ripple = (now / 600) % 1;
+          ctx.strokeStyle = `rgba(125, 211, 252, ${(0.85 - ripple * 0.6).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, drawY * CELL + CELL - 10, 12 + ripple * 9, 4 + ripple * 3, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.beginPath();
+          ctx.ellipse(cx, drawY * CELL + CELL - 10, 14, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         // Active unit pulsing gold floor ring
         if (isActive) {

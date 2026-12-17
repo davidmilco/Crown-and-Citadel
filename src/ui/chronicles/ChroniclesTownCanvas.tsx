@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHRONICLES_HERO_BOOKS } from '@/engine/chronicles/roster';
+import { CHRONICLES_HERO_BOOKS, getHeroPromotionTier } from '@/engine/chronicles/roster';
+import { AVAILABLE_CHRONICLES_SPRITES } from '@/ui/chronicles/chroniclesSprites';
 import type {
   ChroniclesAct,
   ChroniclesCoord,
@@ -588,7 +589,20 @@ export function ChroniclesTownCanvas({
         ctx.ellipse(cx, footY, 19, 7, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        const hImg = loadCachedImg(`./chronicles/sprites/${activeQuest.heroId}.png`);
+        const qMember = progress?.roster[activeQuest.heroId];
+        const qTier = qMember
+          ? getHeroPromotionTier(qMember)
+          : (CHRONICLES_HERO_BOOKS[activeQuest.heroId].joinPromotionTier ?? 0);
+        let qSpriteKey: string = activeQuest.heroId;
+        for (let t = qTier; t >= 1; t--) {
+          if (AVAILABLE_CHRONICLES_SPRITES.has(`${activeQuest.heroId}_t${t}`)) {
+            qSpriteKey = `${activeQuest.heroId}_t${t}`;
+            break;
+          }
+        }
+        const hImg =
+          loadCachedImg(`./chronicles/sprites/${qSpriteKey}.png`) ??
+          loadCachedImg(`./chronicles/sprites/${activeQuest.heroId}.png`);
         if (hImg) {
           const sz = 56;
           ctx.drawImage(hImg, cx - sz / 2, footY - sz + 4 + bob, sz, sz);
@@ -622,7 +636,18 @@ export function ChroniclesTownCanvas({
       for (const npc of companions) {
         const cx = npc.x * cellW + cellW / 2;
         const footY = npc.y * cellH + cellH - 4;
-        const sprite = loadCachedImg(`./chronicles/sprites/${npc.heroId}.png`);
+        const member = progress?.roster[npc.heroId];
+        const tier = member ? getHeroPromotionTier(member) : 0;
+        let companionSpriteKey: string = npc.heroId;
+        for (let t = tier; t >= 1; t--) {
+          if (AVAILABLE_CHRONICLES_SPRITES.has(`${npc.heroId}_t${t}`)) {
+            companionSpriteKey = `${npc.heroId}_t${t}`;
+            break;
+          }
+        }
+        const sprite =
+          loadCachedImg(`./chronicles/sprites/${companionSpriteKey}.png`) ??
+          loadCachedImg(`./chronicles/sprites/${npc.heroId}.png`);
         const bob = Math.sin(now / 320 + npc.x * 1.4 + npc.y) * 1.4;
         ctx.fillStyle = 'rgba(0,0,0,0.42)';
         ctx.beginPath();
