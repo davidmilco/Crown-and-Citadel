@@ -742,7 +742,7 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'General Vorthak',
       className: 'Void Commander',
-      portraitUrl: './portraits/eclipse_archon.jpg',
+      portraitUrl: './portraits/enemy_general_vorthak.jpg',
       skills: ['eclipse_cleave', 'starfall'],
     },
     intro: [
@@ -853,7 +853,7 @@ const BOOK3_SPECS: B3Spec[] = [
     boss: {
       name: 'Eclipse Seraph',
       className: 'Astral Herald',
-      portraitUrl: './portraits/eclipse_archon.jpg',
+      portraitUrl: './portraits/enemy_eclipse_seraph.jpg',
       skills: ['starfall', 'blaze_4'],
     },
     intro: [

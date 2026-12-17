@@ -80,6 +80,10 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'enemy_hellhound',
   'enemy_chimera',
   'enemy_demon',
+  'enemy_vine_matriarch',
+  'enemy_kael',
+  'enemy_eclipse_seraph',
+  'enemy_general_vorthak',
 ]);
 
 /**
@@ -100,6 +104,22 @@ export function getChroniclesSpriteKey(
     if (lower.includes('coral warlord')) return 'enemy_coral_warlord';
     if (lower.includes('malakor')) return 'enemy_malakor';
     if (lower.includes('nyx')) return 'enemy_priestess_nyx';
+    if (lower.includes('vespera')) return 'vespera';
+    if (lower.includes('garrick')) return 'garrick';
+    if (lower.includes('varek')) return 'enemy_knight';
+    if (lower.includes('abyssal warden')) return 'enemy_colossus';
+    if (lower.includes('vine matriarch') && AVAILABLE_CHRONICLES_SPRITES.has('enemy_vine_matriarch')) {
+      return 'enemy_vine_matriarch';
+    }
+    if (lower.includes('artificer kael') && AVAILABLE_CHRONICLES_SPRITES.has('enemy_kael')) {
+      return 'enemy_kael';
+    }
+    if (lower.includes('eclipse seraph') && AVAILABLE_CHRONICLES_SPRITES.has('enemy_eclipse_seraph')) {
+      return 'enemy_eclipse_seraph';
+    }
+    if (lower.includes('vorthak') && AVAILABLE_CHRONICLES_SPRITES.has('enemy_general_vorthak')) {
+      return 'enemy_general_vorthak';
+    }
     if (lower.includes('archon') || lower.includes('vorak') || book === 3 || biome === 'eclipse') {
       return 'enemy_eclipse_archon';
     }

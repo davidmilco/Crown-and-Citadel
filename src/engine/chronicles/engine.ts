@@ -747,6 +747,14 @@ function resolveCutawaySpriteKey(
     if (lower.includes('coral warlord')) return 'enemy_coral_warlord';
     if (lower.includes('malakor')) return 'enemy_malakor';
     if (lower.includes('nyx')) return 'enemy_priestess_nyx';
+    if (lower.includes('vespera')) return 'vespera';
+    if (lower.includes('garrick')) return 'garrick';
+    if (lower.includes('varek')) return 'enemy_knight';
+    if (lower.includes('abyssal warden')) return 'enemy_colossus';
+    if (lower.includes('vine matriarch')) return 'enemy_vine_matriarch';
+    if (lower.includes('artificer kael')) return 'enemy_kael';
+    if (lower.includes('eclipse seraph')) return 'enemy_eclipse_seraph';
+    if (lower.includes('vorthak')) return 'enemy_general_vorthak';
     if (lower.includes('archon') || lower.includes('vorak') || book === 3 || biome === 'eclipse') {
       return 'enemy_eclipse_archon';
     }
