@@ -837,7 +837,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 30, minPromotionTier: 2, skillId: 'eclipse_cleave' },
       { level: 46, minPromotionTier: 3, skillId: 'solar_judgment' },
     ],
-    joinsAtBattle: 7,
+    joinsAtBattle: 6,
     joinLevel: 6,
   },
   aldric: {
@@ -862,7 +862,7 @@ export const CHRONICLES_HERO_BOOKS: Record<ChroniclesHeroId, ChroniclesHeroBook>
       { level: 30, minPromotionTier: 2, skillId: 'freeze_3' },
       { level: 46, minPromotionTier: 3, skillId: 'starfall' },
     ],
-    joinsAtBattle: 10,
+    joinsAtBattle: 11,
     joinLevel: 9,
   },
   lyra: {

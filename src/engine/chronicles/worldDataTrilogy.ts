@@ -409,7 +409,7 @@ export const BOOK2_TOWNS: Record<
     subtitle: { en: 'Book II • Act VII Jungle Ruins', es: 'Libro II • Acto VII', pt: 'Livro II • Ato VII' },
     overworldPos: { x: 10, y: 8 },
     mapPos: { x: 25.0, y: 37.0 },
-    unlockAfterBattle: 30,
+    unlockAfterBattle: 31,
     grid: [
       '##########.#########',
       '#########..#########',
@@ -485,7 +485,7 @@ export const BOOK2_TOWNS: Record<
     subtitle: { en: 'Book II • Act VIII Reef Sanctuary', es: 'Libro II • Acto VIII', pt: 'Livro II • Ato VIII' },
     overworldPos: { x: 18, y: 11 },
     mapPos: { x: 58.0, y: 46.5 },
-    unlockAfterBattle: 35,
+    unlockAfterBattle: 38,
     grid: [
       '####################',
       '########....########',
@@ -551,7 +551,7 @@ export const BOOK2_TOWNS: Record<
     subtitle: { en: 'Book II • Act IX Sunken Capital', es: 'Libro II • Acto IX', pt: 'Livro II • Ato IX' },
     overworldPos: { x: 25, y: 16 },
     mapPos: { x: 73.0, y: 69.0 },
-    unlockAfterBattle: 40,
+    unlockAfterBattle: 42,
     grid: [
       '####################',
       '#########..#########',
@@ -680,7 +680,7 @@ export const BOOK3_TOWNS: Record<
     subtitle: { en: 'Book III • Act XI Sky-Cliff Promenade', es: 'Libro III • Acto XI', pt: 'Livro III • Ato XI' },
     overworldPos: { x: 6, y: 12 },
     mapPos: { x: 18.0, y: 55.0 },
-    unlockAfterBattle: 50,
+    unlockAfterBattle: 52,
     // Diagonal cliff-edge promenade (bottom-left -> top-right), War Tent upper-left, Dragon Head right, Sanctuary bottom-right!
     grid: [
       '##################E#',
@@ -747,7 +747,7 @@ export const BOOK3_TOWNS: Record<
     subtitle: { en: 'Book III • Act XII Reflecting Garden', es: 'Libro III • Acto XII', pt: 'Livro III • Ato XII' },
     overworldPos: { x: 14, y: 6 },
     mapPos: { x: 41.0, y: 31.0 },
-    unlockAfterBattle: 55,
+    unlockAfterBattle: 57,
     // Twin-bridge reflecting pool garden: Oracle Sundial left, Sun-Fountain Sanctuary right, Silk War Table bottom-left!
     grid: [
       '#########=E#########',
@@ -814,7 +814,7 @@ export const BOOK3_TOWNS: Record<
     subtitle: { en: 'Book III • Act XIII Celestial Foundry', es: 'Libro III • Acto XIII', pt: 'Livro III • Ato XIII' },
     overworldPos: { x: 18, y: 17 },
     mapPos: { x: 50.0, y: 71.0 },
-    unlockAfterBattle: 60,
+    unlockAfterBattle: 62,
     // Celestial bronze foundry: War Awning top-left, Golem Bay left, Solar Furnace/Anvil upper-right, Sanctuary bottom-right!
     grid: [
       '####################',
@@ -881,7 +881,7 @@ export const BOOK3_TOWNS: Record<
     subtitle: { en: 'Book III • Act XIV Star-Islands', es: 'Libro III • Acto XIV', pt: 'Livro III • Ato XIV' },
     overworldPos: { x: 24, y: 12 },
     mapPos: { x: 66.5, y: 52.0 },
-    unlockAfterBattle: 65,
+    unlockAfterBattle: 66,
     // Three separate floating obsidian islands linked by golden energy bridges!
     grid: [
       '####################',

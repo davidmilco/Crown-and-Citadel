@@ -350,5 +350,32 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
       for (const ins of town.inspectables) expect(canInteract(ins.x, ins.y), `${town.id} inspect ${ins.id}`).toBe(true);
       for (const c of town.companionSpots) expect(canInteract(c.x, c.y), `${town.id} companion (${c.x},${c.y})`).toBe(true);
     }
+
+    // Every town recruitment quest's unlocksBattleNumber must match that hero's roster joinsAtBattle!
+    for (const rq of ALL_TRILOGY_RECRUIT_QUESTS) {
+      const heroBook = CHRONICLES_HERO_BOOKS[rq.heroId];
+      expect(
+        heroBook.joinsAtBattle,
+        `Hero ${rq.heroId} joinsAtBattle must match quest ${rq.id} unlocksBattleNumber`
+      ).toBe(rq.unlocksBattleNumber);
+    }
+
+    // Every town must NOT unlock before the battle immediately preceding it in its Book's routeOrder!
+    for (const book of [1, 2, 3] as const) {
+      const cfg = BOOK_WORLD_CONFIGS[book];
+      let prevBattleNum = book === 1 ? 0 : book === 2 ? 25 : 50;
+      for (const key of cfg.routeOrder) {
+        if (key.startsWith('battle:')) {
+          prevBattleNum = Number(key.slice(7));
+        } else if (key.startsWith('town:')) {
+          const tid = key.slice(5);
+          const town = cfg.towns.find((t) => t.id === tid)!;
+          expect(
+            town.unlockAfterBattle,
+            `Town ${tid} unlockAfterBattle (${town.unlockAfterBattle}) must be >= preceding battle (${prevBattleNum})`
+          ).toBeGreaterThanOrEqual(prevBattleNum);
+        }
+      }
+    }
   });
 });

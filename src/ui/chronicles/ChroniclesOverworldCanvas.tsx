@@ -126,8 +126,10 @@ export function ChroniclesOverworldCanvas({
       if (tIdx >= 0) return tIdx;
     }
     // Default to the first unlocked town or first landmark on this Book continent
-    const firstTown = landmarks.findIndex((l) => l.kind === 'town');
-    return firstTown >= 0 ? firstTown : 0;
+    const firstUnlockedTown = landmarks.findIndex((l) => l.kind === 'town' && isLandmarkUnlocked(l));
+    if (firstUnlockedTown >= 0) return firstUnlockedTown;
+    const firstUnlocked = landmarks.findIndex((l) => isLandmarkUnlocked(l));
+    return firstUnlocked >= 0 ? firstUnlocked : 0;
   };
 
   const startIdx = resolveStartIndex();
