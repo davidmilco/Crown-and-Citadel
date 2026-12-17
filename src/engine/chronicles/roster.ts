@@ -171,8 +171,10 @@ export const CHRONICLES_SKILLS: Record<string, ChroniclesSkillDef> = {
     area: 'single',
     targetKind: 'enemy',
     element: 'lightning',
-    power: 24,
-    description: 'Lightning-charged spear thrust ignoring physical DEF & terrain cover (24 base power).',
+    power: 0,
+    physicalMult: 1.25,
+    ignoreDefPct: 70,
+    description: 'Lightning-charged spear thrust (1.25× ATK) piercing 70% of DEF & terrain cover!',
   },
   blaze_1: {
     id: 'blaze_1',

@@ -14,6 +14,7 @@ import type {
   ChroniclesBattleState,
   ChroniclesCoord,
   ChroniclesCutawayHit,
+  ChroniclesHeroId,
   ChroniclesLevelUpEvent,
   ChroniclesProgress,
   ChroniclesTerrain,
@@ -21,6 +22,7 @@ import type {
   ChroniclesUnit,
   ChroniclesVictoryXpEntry,
   SkillAreaShape,
+  SkillElement,
 } from '@/engine/chronicles/types';
 
 const TILE_CHAR_MAP: Record<string, ChroniclesTerrain> = {
@@ -425,24 +427,94 @@ export function computeProportionalDamageXp(
 }
 
 const COMBAT_PACING_SCALE = 0.78;
+const BOSS_DAMAGE_MULT = 1.4;
 const CRIT_DAMAGE_MULT = 1.35;
 const DOUBLE_ATTACK_AGI_GAP = 8;
 const DOUBLE_ATTACK_CHANCE = 0.30;
 const DOUBLE_ATTACK_BONUS_MULT = 0.50;
+const WEAK_ELEMENT_MULT = 1.35;
+const RESIST_ELEMENT_MULT = 0.75;
+
+const ENEMY_ELEMENTAL_AFFINITIES: Record<
+  string,
+  { weak: SkillElement[]; resist: SkillElement[] }
+> = {
+  raider: { weak: ['fire'], resist: [] },
+  archer: { weak: ['wind'], resist: [] },
+  mage: { weak: ['holy'], resist: ['fire', 'ice'] },
+  knight: { weak: ['lightning'], resist: ['wind'] },
+  wyvern: { weak: ['wind', 'ice'], resist: ['fire'] },
+  leviathan: { weak: ['lightning', 'fire'], resist: ['ice'] },
+  assassin: { weak: ['ice', 'holy'], resist: ['wind'] },
+  colossus: { weak: ['lightning', 'holy'], resist: ['fire', 'ice'] },
+  boss: { weak: ['holy'], resist: [] },
+};
+
+const HERO_ELEMENTAL_RESISTANCES: Record<ChroniclesHeroId, SkillElement[]> = {
+  kaelen: ['holy'],
+  wren: ['holy'],
+  tilly: ['lightning'],
+  mona: ['fire'],
+  percy: ['wind'],
+  sera: ['holy'],
+  rowan: ['wind'],
+  bram: ['wind'],
+  aldric: ['lightning'],
+  lyra: ['ice'],
+  garrick: ['wind'],
+  vespera: ['ice', 'holy'],
+  corvus: ['wind'],
+  naya: ['ice'],
+  drakon: ['fire'],
+  solaris: ['holy'],
+  valen: ['holy'],
+};
+
+/** Returns a unit's elemental weaknesses & resistances (enemies have weak+resist; heroes have thematic resistances). */
+export function getUnitElementalAffinity(unit: ChroniclesUnit): {
+  weak: SkillElement[];
+  resist: SkillElement[];
+} {
+  if (unit.faction === 'party' && unit.heroId) {
+    return { weak: [], resist: HERO_ELEMENTAL_RESISTANCES[unit.heroId] ?? [] };
+  }
+  const key = unit.isBoss ? 'boss' : (unit.enemyArchetype ?? '');
+  return ENEMY_ELEMENTAL_AFFINITIES[key] ?? { weak: [], resist: [] };
+}
+
+/** Computes elemental multiplier (1.35× WEAK, 0.75× RESIST, 1.0× neutral) for non-physical elemental skills. */
+export function computeElementalAffinity(
+  target: ChroniclesUnit,
+  element: SkillElement
+): { mult: number; tag?: 'weak' | 'resist' } {
+  if (element === 'physical') return { mult: 1 };
+  const aff = getUnitElementalAffinity(target);
+  if (aff.weak.includes(element)) return { mult: WEAK_ELEMENT_MULT, tag: 'weak' };
+  if (aff.resist.includes(element)) return { mult: RESIST_ELEMENT_MULT, tag: 'resist' };
+  return { mult: 1 };
+}
 
 /**
- * Physical base damage with a 22% ATK piercing chip-damage floor and 0.78× tactical pacing scalar
- * so regular engagements play out over 2–4 crisp exchanges instead of 1-shot rocket tag.
+ * Physical base damage with a 22% ATK piercing chip-damage floor (35% for Bosses) and 0.78× tactical pacing scalar.
+ * Bosses deal +40% damage so chapter commanders feel genuinely threatening against a full 10–11 hero squad.
+ * Optional `ignoreDefPct` (e.g. 70% for Tilly's Thunder Lance) pierces target DEF and terrain cover!
  */
 function computePhysicalBaseDamage(
   actor: ChroniclesUnit,
   target: ChroniclesUnit,
-  landEff: number
+  landEff: number,
+  ignoreDefPct = 0
 ): number {
   const atk = getEffectiveAtk(actor);
-  const chipFloor = Math.max(2, Math.round(atk * 0.22));
-  const raw = Math.max(chipFloor, atk - Math.floor(getEffectiveDef(target) * (1 + landEff)));
-  return Math.max(2, Math.round(raw * COMBAT_PACING_SCALE));
+  const chipPct = actor.isBoss ? 0.35 : 0.22;
+  const chipFloor = Math.max(2, Math.round(atk * chipPct));
+  const effDef =
+    ignoreDefPct > 0
+      ? Math.floor(getEffectiveDef(target) * (1 - ignoreDefPct / 100))
+      : Math.floor(getEffectiveDef(target) * (1 + landEff));
+  const raw = Math.max(chipFloor, atk - effDef);
+  const bossMult = actor.isBoss ? BOSS_DAMAGE_MULT : 1;
+  return Math.max(2, Math.round(raw * COMBAT_PACING_SCALE * bossMult));
 }
 
 /**
@@ -862,24 +934,33 @@ export function executeChroniclesAction(
         let healed = 0;
         let isCrit = false;
         let statusNote: string | undefined;
+        let elementalTag: 'weak' | 'resist' | undefined;
 
         if (skill.targetKind === 'enemy') {
+          const elemAff = computeElementalAffinity(target, skill.element);
+          elementalTag = elemAff.tag;
           if (skill.physicalMult) {
             const landEff = CHRONICLES_TERRAIN_INFO[state.tiles[target.y][target.x].terrain].landEffect;
-            const raw = computePhysicalBaseDamage(actor, target, landEff);
+            const raw = computePhysicalBaseDamage(actor, target, landEff, skill.ignoreDefPct ?? 0);
             const flyerBonus = target.flying && skill.bonusVsFlyerMult ? skill.bonusVsFlyerMult : 1;
             isCrit = roll() < computeCritChance(actor, target, true, skill.critMult ?? 1);
             dmg = Math.max(
               1,
-              Math.round(raw * skill.physicalMult * flyerBonus * (isCrit ? CRIT_DAMAGE_MULT : 1))
+              Math.round(
+                raw *
+                  skill.physicalMult *
+                  flyerBonus *
+                  elemAff.mult *
+                  (isCrit ? CRIT_DAMAGE_MULT : 1)
+              )
             );
           } else if (skill.power > 0) {
-            // Magic/Holy ignores terrain cover, uses light Magic RES (20% DEF), and epicenter AoE falloff
+            // Magic/Holy ignores terrain cover, uses light Magic RES (20% DEF), elemental affinity & epicenter AoE falloff
             const variance = 0.92 + roll() * 0.16;
             const falloff = computeAoeFalloffMult(skill.area, action.targetCoord, target);
             dmg = Math.max(
               1,
-              Math.round(computeMagicSkillDamage(actor, skill.power, target) * falloff * variance)
+              Math.round(computeMagicSkillDamage(actor, skill.power, target) * elemAff.mult * falloff * variance)
             );
           }
           if (dmg > 0) {
@@ -943,6 +1024,7 @@ export function executeChroniclesAction(
           targetMaxHp: target.maxHp,
           ko: target.hp <= 0,
           statusNote,
+          elementalTag,
         });
       }
 
@@ -1049,7 +1131,8 @@ export function computeMagicSkillDamage(
   const afterRes = target
     ? Math.max(Math.round(raw * 0.4), raw - Math.round(getEffectiveDef(target) * 0.2))
     : raw;
-  return Math.max(1, Math.round(afterRes * COMBAT_PACING_SCALE));
+  const bossMult = actor.isBoss ? BOSS_DAMAGE_MULT : 1;
+  return Math.max(1, Math.round(afterRes * COMBAT_PACING_SCALE * bossMult));
 }
 
 /**
@@ -1076,6 +1159,7 @@ export interface ChroniclesForecast {
   critPct: number;
   doublePct: number;
   counterPct: number;
+  elementalTag?: 'weak' | 'resist';
 }
 
 /**
@@ -1092,13 +1176,14 @@ export function computeChroniclesForecast(
   const dist = chroniclesManhattan(origin, target);
   if (skillId && CHRONICLES_SKILLS[skillId]) {
     const sk = CHRONICLES_SKILLS[skillId];
+    const elemAff = computeElementalAffinity(target, sk.element);
     let dmg = 0;
     if (sk.physicalMult) {
-      const raw = computePhysicalBaseDamage(actor, target, landEff);
+      const raw = computePhysicalBaseDamage(actor, target, landEff, sk.ignoreDefPct ?? 0);
       const flyerBonus = target.flying && sk.bonusVsFlyerMult ? sk.bonusVsFlyerMult : 1;
-      dmg = Math.max(1, Math.round(raw * sk.physicalMult * flyerBonus));
+      dmg = Math.max(1, Math.round(raw * sk.physicalMult * flyerBonus * elemAff.mult));
     } else if (sk.power > 0) {
-      dmg = computeMagicSkillDamage(actor, sk.power, target);
+      dmg = Math.max(1, Math.round(computeMagicSkillDamage(actor, sk.power, target) * elemAff.mult));
     }
     return {
       expectedDamage: dmg,
@@ -1108,6 +1193,7 @@ export function computeChroniclesForecast(
         : 0,
       doublePct: 0,
       counterPct: 0,
+      elementalTag: elemAff.tag,
     };
   }
   const baseRaw = computePhysicalBaseDamage(actor, target, landEff);
@@ -1201,16 +1287,29 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
         if (bossHoldingDais && chroniclesManhattan(actor, dest) > 2) continue;
         const area = getAreaCoords(state, h, sk.area, dest);
         const caught = heroes.filter((t) => area.some((c) => c.x === t.x && c.y === t.y));
-        const baseMagicDmg = sk.power > 0 ? computeMagicSkillDamage(actor, sk.power, h) : 0;
+        const hElem = computeElementalAffinity(h, sk.element).mult;
+        const baseMagicDmg = sk.power > 0 ? Math.round(computeMagicSkillDamage(actor, sk.power, h) * hElem) : 0;
         const hLand = CHRONICLES_TERRAIN_INFO[state.tiles[h.y][h.x].terrain].landEffect;
         const estDmg =
           sk.power > 0
             ? baseMagicDmg
-            : Math.max(2, Math.round(computePhysicalBaseDamage(actor, h, hLand) * (sk.physicalMult ?? 1.2)));
+            : Math.max(
+                2,
+                Math.round(
+                  computePhysicalBaseDamage(actor, h, hLand, sk.ignoreDefPct ?? 0) *
+                    (sk.physicalMult ?? 1.2) *
+                    hElem
+                )
+              );
         const lethalCount = caught.filter((t) => {
+          const tElem = computeElementalAffinity(t, sk.element).mult;
           const perTarget =
             sk.power > 0
-              ? Math.round(computeMagicSkillDamage(actor, sk.power, t) * computeAoeFalloffMult(sk.area, h, t))
+              ? Math.round(
+                  computeMagicSkillDamage(actor, sk.power, t) *
+                    tElem *
+                    computeAoeFalloffMult(sk.area, h, t)
+                )
               : estDmg;
           return perTarget >= t.hp;
         }).length;

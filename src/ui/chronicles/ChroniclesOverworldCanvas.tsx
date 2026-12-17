@@ -401,6 +401,25 @@ export function ChroniclesOverworldCanvas({
       }
       ctx.restore();
 
+      // Collect all visible pins & labels so we can run a zero-overlap placement pass!
+      type LabelRect = { x: number; y: number; w: number; h: number };
+      interface PendingLabel {
+        kind: 'battle' | 'town';
+        px: number;
+        py: number;
+        text: string;
+        font: string;
+        w: number;
+        h: number;
+        fillStyle: string;
+        strokeStyle: string;
+        strokeWidth: number;
+        textColor: string;
+        priority: number;
+      }
+      const pinObstacles: LabelRect[] = [];
+      const pendingLabels: PendingLabel[] = [];
+
       // Battle Nodes for this Book (hidden until unlocked so the continent stays mysterious!)
       for (const lm of landmarks) {
         if (lm.kind !== 'battle' || !lm.battleId || !lm.battleNumber) continue;
@@ -413,6 +432,8 @@ export function ChroniclesOverworldCanvas({
         const isHovered = hoveredKey === lm.key;
         const blocking = getBlockingTrilogyQuestForBattle(lm.battleNumber, progress);
         const isLockedByQuest = isNext && Boolean(blocking) && !devMode;
+
+        pinObstacles.push({ x: lm.px - 15, y: lm.py - 15, w: 30, h: 30 });
 
         if (isNext && !isLockedByQuest) {
           ctx.save();
@@ -462,15 +483,20 @@ export function ChroniclesOverworldCanvas({
             const label = pickLoc(bNode.shortName, lang);
             ctx.font = 'bold 11px sans-serif';
             const tw = ctx.measureText(label).width + 14;
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-            ctx.beginPath();
-            ctx.roundRect(lm.px - tw / 2, lm.py - 32, tw, 18, 5);
-            ctx.fill();
-            ctx.strokeStyle = isLockedByQuest ? '#f59e0b' : '#facc15';
-            ctx.lineWidth = 1.25;
-            ctx.stroke();
-            ctx.fillStyle = isLockedByQuest ? '#fde68a' : '#fef08a';
-            ctx.fillText(label, lm.px, lm.py - 23);
+            pendingLabels.push({
+              kind: 'battle',
+              px: lm.px,
+              py: lm.py,
+              text: label,
+              font: 'bold 11px sans-serif',
+              w: tw,
+              h: 18,
+              fillStyle: 'rgba(15, 23, 42, 0.92)',
+              strokeStyle: isLockedByQuest ? '#f59e0b' : '#facc15',
+              strokeWidth: 1.25,
+              textColor: isLockedByQuest ? '#fde68a' : '#fef08a',
+              priority: 0,
+            });
           }
         }
       }
@@ -483,6 +509,8 @@ export function ChroniclesOverworldCanvas({
         const town = ALL_TRILOGY_TOWNS[lm.townId];
         const activeQuest = getActiveTrilogyQuestInTown(town.id, progress);
         const isHovered = hoveredKey === lm.key;
+
+        pinObstacles.push({ x: lm.px - 16, y: lm.py - 18, w: 32, h: 34 });
 
         if (activeQuest) {
           ctx.save();
@@ -523,17 +551,20 @@ export function ChroniclesOverworldCanvas({
         const tname = pickLoc(town.name, lang);
         ctx.font = 'bold 10.5px sans-serif';
         const tw = ctx.measureText(tname).width + 12;
-        ctx.fillStyle = activeQuest ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.88)';
-        ctx.beginPath();
-        ctx.roundRect(lm.px - tw / 2, lm.py + 14, tw, 17, 5);
-        ctx.fill();
-        ctx.strokeStyle = activeQuest ? '#facc15' : '#60a5fa';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.fillStyle = activeQuest ? '#fef08a' : '#e0f2fe';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(tname, lm.px, lm.py + 22.5);
+        pendingLabels.push({
+          kind: 'town',
+          px: lm.px,
+          py: lm.py,
+          text: tname,
+          font: 'bold 10.5px sans-serif',
+          w: tw,
+          h: 17,
+          fillStyle: activeQuest ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.88)',
+          strokeStyle: activeQuest ? '#facc15' : '#60a5fa',
+          strokeWidth: 1.2,
+          textColor: activeQuest ? '#fef08a' : '#e0f2fe',
+          priority: activeQuest ? 1 : 2,
+        });
 
         if (activeQuest) {
           const qBob = Math.sin(now / 180) * 2.5;
@@ -548,6 +579,103 @@ export function ChroniclesOverworldCanvas({
           ctx.font = 'bold 12px sans-serif';
           ctx.fillText('!', lm.px + 12, lm.py - 11 + qBob);
         }
+      }
+
+      // Collision-free Label Placement Pass (prevents Battle & Town names from overlapping each other or pins!)
+      const rectsOverlap = (a: LabelRect, b: LabelRect, pad = 3) =>
+        a.x - pad < b.x + b.w &&
+        a.x + a.w + pad > b.x &&
+        a.y - pad < b.y + b.h &&
+        a.y + a.h + pad > b.y;
+
+      const placedLabels: LabelRect[] = [];
+      pendingLabels.sort((a, b) => a.priority - b.priority);
+
+      for (const lbl of pendingLabels) {
+        const candidates: Array<{ x: number; y: number }> =
+          lbl.kind === 'battle'
+            ? [
+                { x: lbl.px - lbl.w / 2, y: lbl.py - 16 - lbl.h }, // above (default)
+                { x: lbl.px - lbl.w / 2, y: lbl.py + 16 }, // below
+                { x: lbl.px + 18, y: lbl.py - lbl.h / 2 }, // right
+                { x: lbl.px - 18 - lbl.w, y: lbl.py - lbl.h / 2 }, // left
+                { x: lbl.px + 14, y: lbl.py - 14 - lbl.h }, // top-right
+                { x: lbl.px - 14 - lbl.w, y: lbl.py - 14 - lbl.h }, // top-left
+                { x: lbl.px + 14, y: lbl.py + 14 }, // bottom-right
+                { x: lbl.px - 14 - lbl.w, y: lbl.py + 14 }, // bottom-left
+                { x: lbl.px - lbl.w / 2, y: lbl.py - 34 - lbl.h }, // high above
+                { x: lbl.px - lbl.w / 2, y: lbl.py + 34 }, // low below
+              ]
+            : [
+                { x: lbl.px - lbl.w / 2, y: lbl.py + 15 }, // below (default)
+                { x: lbl.px - lbl.w / 2, y: lbl.py - 16 - lbl.h }, // above
+                { x: lbl.px + 18, y: lbl.py - lbl.h / 2 }, // right
+                { x: lbl.px - 18 - lbl.w, y: lbl.py - lbl.h / 2 }, // left
+                { x: lbl.px + 14, y: lbl.py + 14 }, // bottom-right
+                { x: lbl.px - 14 - lbl.w, y: lbl.py + 14 }, // bottom-left
+                { x: lbl.px + 14, y: lbl.py - 14 - lbl.h }, // top-right
+                { x: lbl.px - 14 - lbl.w, y: lbl.py - 14 - lbl.h }, // top-left
+                { x: lbl.px - lbl.w / 2, y: lbl.py + 34 }, // low below
+                { x: lbl.px - lbl.w / 2, y: lbl.py - 34 - lbl.h }, // high above
+              ];
+
+        let bestRect: LabelRect = {
+          x: Math.max(8, Math.min(CANVAS_W - lbl.w - 8, candidates[0].x)),
+          y: Math.max(8, Math.min(CANVAS_H - lbl.h - 8, candidates[0].y)),
+          w: lbl.w,
+          h: lbl.h,
+        };
+        let bestScore = Infinity;
+
+        candidates.forEach((c, idx) => {
+          const rect: LabelRect = {
+            x: Math.max(8, Math.min(CANVAS_W - lbl.w - 8, c.x)),
+            y: Math.max(8, Math.min(CANVAS_H - lbl.h - 8, c.y)),
+            w: lbl.w,
+            h: lbl.h,
+          };
+          let score = idx * 4;
+          for (const pl of placedLabels) {
+            if (rectsOverlap(rect, pl, 4)) score += 10000;
+          }
+          for (const po of pinObstacles) {
+            if (rectsOverlap(rect, po, 2)) score += 2000;
+          }
+          if (score < bestScore) {
+            bestScore = score;
+            bestRect = rect;
+          }
+        });
+
+        placedLabels.push(bestRect);
+
+        // Subtle leader line if the label nudged off-center to avoid a neighbor
+        const cx = bestRect.x + bestRect.w / 2;
+        const cy = bestRect.y + bestRect.h / 2;
+        if (Math.hypot(cx - lbl.px, cy - lbl.py) > 28) {
+          ctx.save();
+          ctx.strokeStyle = lbl.strokeStyle;
+          ctx.globalAlpha = 0.6;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(lbl.px, lbl.py);
+          ctx.lineTo(cx, cy);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = lbl.fillStyle;
+        ctx.beginPath();
+        ctx.roundRect(bestRect.x, bestRect.y, bestRect.w, bestRect.h, 5);
+        ctx.fill();
+        ctx.strokeStyle = lbl.strokeStyle;
+        ctx.lineWidth = lbl.strokeWidth;
+        ctx.stroke();
+        ctx.fillStyle = lbl.textColor;
+        ctx.font = lbl.font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl.text, cx, cy + 0.5);
       }
 
       // Solo Kaelen Chibi Sprite smoothly running along the painted roads

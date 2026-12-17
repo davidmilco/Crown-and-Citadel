@@ -733,6 +733,16 @@ export function ChroniclesCutawayModal({
                         : ''}
                     </div>
                   )}
+                  {activeHit.elementalTag === 'weak' && (
+                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fde047' }}>
+                      ▲ WEAK! (1.35×)
+                    </div>
+                  )}
+                  {activeHit.elementalTag === 'resist' && (
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#94a3b8' }}>
+                      ▼ RESIST (0.75×)
+                    </div>
+                  )}
                   {activeHit.healed > 0 && (
                     <div style={{ fontSize: '1.7rem', fontWeight: 900, color: '#4ade80' }}>
                       +{activeHit.healed} HP

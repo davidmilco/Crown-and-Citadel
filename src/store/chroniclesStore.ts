@@ -20,6 +20,7 @@ import {
   createChroniclesBattleState,
   executeChroniclesAction,
   findChroniclesPath,
+  getAreaCoords,
 } from '@/engine/chronicles/engine';
 import {
   CHRONICLES_HERO_ORDER,
@@ -115,6 +116,18 @@ export interface ChroniclesMoveAnim {
   msPerStep: number;
 }
 
+export interface ChroniclesEnemyTelegraph {
+  actorId: string;
+  actorName: string;
+  origin: ChroniclesCoord;
+  targetCoord: ChroniclesCoord;
+  areaCoords: ChroniclesCoord[];
+  label: string;
+  element: 'physical' | 'fire' | 'ice' | 'lightning' | 'holy' | 'wind';
+  isSkill: boolean;
+  startedAt: number;
+}
+
 export interface ChroniclesStore {
   profileId: string;
   view: 'camp' | 'battle';
@@ -125,6 +138,7 @@ export interface ChroniclesStore {
   dialogueQueue: Array<{ speaker: string; portraitUrl: string; text: string }>;
   stagedMove: ChroniclesCoord | null;
   moveAnim: ChroniclesMoveAnim | null;
+  enemyTelegraph: ChroniclesEnemyTelegraph | null;
   actionMode: 'move' | 'menu' | 'attack' | 'skill';
   selectedSkillId: string | null;
   cutaway: ChroniclesCutawayEvent | null;
@@ -256,10 +270,10 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         });
       }
 
-      window.setTimeout(() => {
+      const finalizeEnemyAction = () => {
         const latest = get();
         if (!latest.battle || latest.battle.status !== 'active') {
-          set({ enemyBusy: false, moveAnim: null });
+          set({ enemyBusy: false, moveAnim: null, enemyTelegraph: null });
           return;
         }
         const { state: nextBattle, progress: nextProgress } = executeChroniclesAction(
@@ -285,6 +299,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           enemyBusy: false,
           stagedMove: null,
           moveAnim: null,
+          enemyTelegraph: null,
           actionMode: 'move',
           selectedSkillId: null,
         });
@@ -295,6 +310,64 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
           nextBattle.status === 'active'
         ) {
           maybeScheduleEnemyTurn();
+        }
+      };
+
+      window.setTimeout(() => {
+        const latest = get();
+        if (!latest.battle || latest.battle.status !== 'active') {
+          set({ enemyBusy: false, moveAnim: null, enemyTelegraph: null });
+          return;
+        }
+
+        // Shining Force-style enemy cast / ranged attack reticle telegraph before impact!
+        let telegraph: ChroniclesEnemyTelegraph | null = null;
+        if (enemyAction.type === 'SKILL') {
+          const sk = CHRONICLES_SKILLS[enemyAction.skillId];
+          if (sk) {
+            const areaCoords = getAreaCoords(
+              latest.battle,
+              enemyAction.targetCoord,
+              sk.area,
+              enemyAction.moveTo
+            );
+            telegraph = {
+              actorId: actor.id,
+              actorName: actor.name,
+              origin: enemyAction.moveTo,
+              targetCoord: enemyAction.targetCoord,
+              areaCoords,
+              label: sk.name,
+              element: sk.element,
+              isSkill: true,
+              startedAt: performance.now(),
+            };
+          }
+        } else if (enemyAction.type === 'ATTACK') {
+          const targetUnit = latest.battle.units.find(
+            (u) => u.id === enemyAction.targetId && u.hp > 0
+          );
+          if (targetUnit && chroniclesManhattan(enemyAction.moveTo, targetUnit) >= 2) {
+            telegraph = {
+              actorId: actor.id,
+              actorName: actor.name,
+              origin: enemyAction.moveTo,
+              targetCoord: { x: targetUnit.x, y: targetUnit.y },
+              areaCoords: [{ x: targetUnit.x, y: targetUnit.y }],
+              label: actor.enemyArchetype === 'archer' ? 'Aimed Shot' : 'Ranged Attack',
+              element: 'physical',
+              isSkill: false,
+              startedAt: performance.now(),
+            };
+          }
+        }
+
+        if (telegraph) {
+          playSelectSfx();
+          set({ moveAnim: null, enemyTelegraph: telegraph });
+          window.setTimeout(finalizeEnemyAction, 760);
+        } else {
+          finalizeEnemyAction();
         }
       }, moveMs);
     }, 340);
@@ -310,6 +383,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
     dialogueQueue: [],
     stagedMove: null,
     moveAnim: null,
+    enemyTelegraph: null,
     actionMode: 'move',
     selectedSkillId: null,
     cutaway: null,
@@ -329,6 +403,8 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         activeBattleDef: null,
         dialogueQueue: [],
         stagedMove: null,
+        moveAnim: null,
+        enemyTelegraph: null,
         actionMode: 'move',
         selectedSkillId: null,
         cutaway: null,
@@ -358,6 +434,8 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
         activeBattleDef: def,
         dialogueQueue: [...def.introLines],
         stagedMove: null,
+        moveAnim: null,
+        enemyTelegraph: null,
         actionMode: 'move',
         selectedSkillId: null,
         cutaway: null,

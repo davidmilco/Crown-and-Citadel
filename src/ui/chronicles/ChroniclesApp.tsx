@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { isBgmEnabled, setBgmEnabled } from '@/audio/bgm';
 import { CHRONICLES_ACTS, CHRONICLES_BATTLES, CHRONICLES_BOOKS } from '@/engine/chronicles/battles';
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
-import { chroniclesManhattan, computeChroniclesForecast } from '@/engine/chronicles/engine';
+import {
+  chroniclesManhattan,
+  computeChroniclesForecast,
+  getUnitElementalAffinity,
+} from '@/engine/chronicles/engine';
 import {
   getActInterludeLines,
   getHeroTownDialogue,
@@ -66,6 +70,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     dialogueQueue,
     stagedMove,
     moveAnim,
+    enemyTelegraph,
     actionMode,
     selectedSkillId,
     cutaway,
@@ -1414,6 +1419,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             battle={battle}
             stagedMove={stagedMove}
             moveAnim={moveAnim}
+            enemyTelegraph={enemyTelegraph}
             actionMode={actionMode}
             selectedSkillId={selectedSkillId}
             hoveredCoord={hoveredCoord}
@@ -1613,20 +1619,50 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                 <strong style={{ color: '#fde047', fontSize: '0.86rem' }}>
                   ⚔ {t('chronicles.forecastTitle')} ({liveForecast.label})
                 </strong>
-                {liveForecast.data.likelyKo && (
-                  <span
-                    style={{
-                      background: '#dc2626',
-                      color: '#fff',
-                      padding: '1px 7px',
-                      borderRadius: 999,
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {t('chronicles.forecastLethal')}
-                  </span>
-                )}
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {liveForecast.data.elementalTag === 'weak' && (
+                    <span
+                      style={{
+                        background: '#ca8a04',
+                        color: '#fefce8',
+                        padding: '1px 7px',
+                        borderRadius: 999,
+                        fontSize: '0.68rem',
+                        fontWeight: 800,
+                      }}
+                    >
+                      ▲ WEAK 1.35×
+                    </span>
+                  )}
+                  {liveForecast.data.elementalTag === 'resist' && (
+                    <span
+                      style={{
+                        background: '#334155',
+                        color: '#cbd5e1',
+                        padding: '1px 7px',
+                        borderRadius: 999,
+                        fontSize: '0.68rem',
+                        fontWeight: 800,
+                      }}
+                    >
+                      ▼ RESIST 0.75×
+                    </span>
+                  )}
+                  {liveForecast.data.likelyKo && (
+                    <span
+                      style={{
+                        background: '#dc2626',
+                        color: '#fff',
+                        padding: '1px 7px',
+                        borderRadius: 999,
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {t('chronicles.forecastLethal')}
+                    </span>
+                  )}
+                </div>
               </div>
               <div style={{ fontSize: '0.8rem', marginTop: 6, color: '#e2e8f0' }}>
                 {liveForecast.target.name}:{' '}
@@ -1705,6 +1741,44 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   XP: {inspectedUnit.xp}/100
                 </div>
               )}
+              {(() => {
+                const aff = getUnitElementalAffinity(inspectedUnit);
+                if (aff.weak.length === 0 && aff.resist.length === 0) return null;
+                const elemBadge = (el: string) =>
+                  el === 'fire'
+                    ? '🔥Fire'
+                    : el === 'ice'
+                      ? '❄️Ice'
+                      : el === 'lightning'
+                        ? '⚡Bolt'
+                        : el === 'wind'
+                          ? '🌪Wind'
+                          : el === 'holy'
+                            ? '✦Holy'
+                            : el;
+                return (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      fontSize: '0.72rem',
+                    }}
+                  >
+                    {aff.weak.length > 0 && (
+                      <span style={{ color: '#fde047', fontWeight: 700 }}>
+                        Weak: {aff.weak.map(elemBadge).join(' ')}
+                      </span>
+                    )}
+                    {aff.resist.length > 0 && (
+                      <span style={{ color: '#93c5fd', fontWeight: 600 }}>
+                        Resist: {aff.resist.map(elemBadge).join(' ')}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

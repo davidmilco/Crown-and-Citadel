@@ -13,7 +13,7 @@ import type {
   ChroniclesTerrain,
   ChroniclesUnit,
 } from '@/engine/chronicles/types';
-import type { ChroniclesMoveAnim } from '@/store/chroniclesStore';
+import type { ChroniclesEnemyTelegraph, ChroniclesMoveAnim } from '@/store/chroniclesStore';
 import { getChroniclesSpriteKey } from '@/ui/chronicles/chroniclesSprites';
 
 const CELL = 54;
@@ -134,6 +134,7 @@ interface ChroniclesMapCanvasProps {
   battle: ChroniclesBattleState;
   stagedMove: ChroniclesCoord | null;
   moveAnim: ChroniclesMoveAnim | null;
+  enemyTelegraph?: ChroniclesEnemyTelegraph | null;
   actionMode: 'move' | 'menu' | 'attack' | 'skill';
   selectedSkillId: string | null;
   hoveredCoord: ChroniclesCoord | null;
@@ -318,6 +319,7 @@ export function ChroniclesMapCanvas({
   battle,
   stagedMove,
   moveAnim,
+  enemyTelegraph,
   actionMode,
   selectedSkillId,
   hoveredCoord,
@@ -656,9 +658,17 @@ export function ChroniclesMapCanvas({
       for (const u of battle.units) {
         if (u.hp <= 0) continue;
         let drawX =
-          activeUnit && u.id === activeUnit.id && stagedMove ? stagedMove.x : u.x;
+          enemyTelegraph && enemyTelegraph.actorId === u.id
+            ? enemyTelegraph.origin.x
+            : activeUnit && u.id === activeUnit.id && stagedMove
+              ? stagedMove.x
+              : u.x;
         let drawY =
-          activeUnit && u.id === activeUnit.id && stagedMove ? stagedMove.y : u.y;
+          enemyTelegraph && enemyTelegraph.actorId === u.id
+            ? enemyTelegraph.origin.y
+            : activeUnit && u.id === activeUnit.id && stagedMove
+              ? stagedMove.y
+              : u.y;
         let hopOffset = 0;
         let isMoving = false;
 
@@ -740,6 +750,92 @@ export function ChroniclesMapCanvas({
         }
       }
 
+      // 3.5. Shining Force-style Enemy Spell / Ranged Attack Telegraph Reticle!
+      if (enemyTelegraph) {
+        const elPalette: Record<
+          ChroniclesEnemyTelegraph['element'],
+          { fill: string; stroke: string; bright: string; icon: string }
+        > = {
+          fire: { fill: '249, 115, 22', stroke: '#f97316', bright: '#fef08a', icon: '🔥' },
+          ice: { fill: '56, 189, 248', stroke: '#38bdf8', bright: '#e0f2fe', icon: '❄️' },
+          lightning: { fill: '250, 204, 21', stroke: '#facc15', bright: '#fef9c3', icon: '⚡' },
+          holy: { fill: '232, 121, 249', stroke: '#e879f9', bright: '#fae8ff', icon: '✦' },
+          wind: { fill: '52, 211, 153', stroke: '#34d399', bright: '#d1fae5', icon: '🌪' },
+          physical: { fill: '239, 68, 68', stroke: '#ef4444', bright: '#fecaca', icon: '🏹' },
+        };
+        const pal = elPalette[enemyTelegraph.element] ?? elPalette.physical;
+        const pulse = 0.5 + Math.sin(now / 95) * 0.22;
+
+        // AoE tile highlights (epicenter bright, outer splash rings tapered)
+        for (const ac of enemyTelegraph.areaCoords) {
+          const dist = chroniclesManhattan(enemyTelegraph.targetCoord, ac);
+          const alphaScale = dist === 0 ? 1.0 : dist === 1 ? 0.72 : 0.48;
+          ctx.fillStyle = `rgba(${pal.fill}, ${(pulse * alphaScale).toFixed(2)})`;
+          ctx.fillRect(ac.x * CELL + 2, ac.y * CELL + 2, CELL - 4, CELL - 4);
+          ctx.strokeStyle = dist === 0 ? pal.bright : pal.stroke;
+          ctx.lineWidth = dist === 0 ? 2.8 : 1.8;
+          ctx.strokeRect(ac.x * CELL + 3, ac.y * CELL + 3, CELL - 6, CELL - 6);
+        }
+
+        // Animated dashed aiming beam from caster/archer to target epicenter
+        const ox = enemyTelegraph.origin.x * CELL + CELL / 2;
+        const oy = enemyTelegraph.origin.y * CELL + CELL / 2;
+        const tx = enemyTelegraph.targetCoord.x * CELL + CELL / 2;
+        const ty = enemyTelegraph.targetCoord.y * CELL + CELL / 2;
+        ctx.save();
+        ctx.strokeStyle = pal.bright;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -(now / 28);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.restore();
+
+        // Spinning Shining Force target reticle locked on epicenter
+        ctx.save();
+        ctx.translate(tx, ty);
+        const rot = now / 320;
+        const reticleR = 20 + Math.sin(now / 110) * 2.5;
+        ctx.rotate(rot);
+        ctx.strokeStyle = pal.bright;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, reticleR, 0, Math.PI * 2);
+        ctx.stroke();
+        // 4 cardinal crosshair ticks
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (reticleR - 7), Math.sin(a) * (reticleR - 7));
+          ctx.lineTo(Math.cos(a) * (reticleR + 6), Math.sin(a) * (reticleR + 6));
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Floating spell / ranged-attack banner pill clamped inside canvas
+        const bannerText = `${pal.icon} ${enemyTelegraph.label}`;
+        ctx.save();
+        ctx.font = 'bold 12px sans-serif';
+        const pillW = ctx.measureText(bannerText).width + 18;
+        const pillH = 22;
+        const pillX = Math.max(6, Math.min(w - pillW - 6, tx - pillW / 2));
+        const pillY = Math.max(6, ty - CELL * 0.78 - pillH / 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+        ctx.fill();
+        ctx.strokeStyle = pal.stroke;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = pal.bright;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bannerText, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+        ctx.restore();
+      }
+
       // 4. Hover cursor
       if (hoveredCoord) {
         ctx.strokeStyle = '#ffffff';
@@ -757,7 +853,7 @@ export function ChroniclesMapCanvas({
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [battle, stagedMove, moveAnim, actionMode, selectedSkillId, hoveredCoord]);
+  }, [battle, stagedMove, moveAnim, enemyTelegraph, actionMode, selectedSkillId, hoveredCoord]);
 
   function getCoordFromEvent(e: React.MouseEvent<HTMLCanvasElement>): ChroniclesCoord | null {
     const canvas = canvasRef.current;

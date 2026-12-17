@@ -93,6 +93,8 @@ export interface ChroniclesSkillDef {
   /** Fixed magic power (ignores physical DEF) OR physical multiplier if physicalMult is set */
   power: number;
   physicalMult?: number;
+  /** Optional % of target DEF (and terrain cover) ignored by this physical/hybrid skill (e.g. 70 for Thunder Lance) */
+  ignoreDefPct?: number;
   /** Optional critical-hit chance multiplier (e.g. 2 = double crit chance, up to 50%) */
   critMult?: number;
   /** Optional bonus multiplier vs flying enemies (e.g. Rowan's Sky Piercer) */
@@ -257,6 +259,7 @@ export interface ChroniclesCutawayHit {
   targetMaxHp: number;
   ko: boolean;
   statusNote?: string;
+  elementalTag?: 'weak' | 'resist';
 }
 
 export interface ChroniclesLevelUpEvent {
