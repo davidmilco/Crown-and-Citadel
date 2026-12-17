@@ -703,7 +703,12 @@ function applyChestPickup(
     actor.def = res.updated.def;
     actor.agi = res.updated.agi;
     actor.mov = res.updated.mov;
-    actor.skills = getUnlockedSkillsForHero(actor.heroId, res.updated.level, res.updated.promoted);
+    actor.skills = getUnlockedSkillsForHero(
+      actor.heroId,
+      res.updated.level,
+      res.updated.promoted,
+      getHeroPromotionTier(res.updated)
+    );
     state.log.push(`🎁 ${actor.name} opened ${chest.label} (+${chest.rewardXp} XP)!`);
   }
 }
@@ -1205,7 +1210,12 @@ export function executeChroniclesAction(
     actor.def = res.updated.def;
     actor.agi = res.updated.agi;
     actor.mov = res.updated.mov;
-    actor.skills = getUnlockedSkillsForHero(actor.heroId, res.updated.level, res.updated.promoted);
+    actor.skills = getUnlockedSkillsForHero(
+      actor.heroId,
+      res.updated.level,
+      res.updated.promoted,
+      getHeroPromotionTier(res.updated)
+    );
 
     for (const lu of res.levelUps) {
       state.log.push(

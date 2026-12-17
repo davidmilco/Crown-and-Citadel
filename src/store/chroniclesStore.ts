@@ -23,6 +23,7 @@ import {
   getAreaCoords,
 } from '@/engine/chronicles/engine';
 import {
+  canPromoteChroniclesHero,
   CHRONICLES_HERO_ORDER,
   CHRONICLES_SKILLS,
   createInitialChroniclesProgress,
@@ -753,7 +754,7 @@ export const useChroniclesStore = create<ChroniclesStore>((set, get) => {
     promoteHero: (heroId) => {
       const st = get();
       const member = st.progress.roster[heroId];
-      if (!member || member.promoted || member.level < 10) return;
+      if (!member || !canPromoteChroniclesHero(member)) return;
       const nextProgress: ChroniclesProgress = {
         ...st.progress,
         roster: {
