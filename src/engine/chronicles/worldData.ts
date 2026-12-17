@@ -26,7 +26,15 @@ export interface TownNpcDef {
   x: number;
   y: number;
   /** Real 2.5-head chibi villager sprite key in public/chronicles/sprites/ */
-  spriteKey: 'npc_elder' | 'npc_guard' | 'npc_merchant' | 'npc_sailor';
+  spriteKey:
+    | 'npc_elder'
+    | 'npc_guard'
+    | 'npc_merchant'
+    | 'npc_sailor'
+    | 'npc_priestess'
+    | 'npc_blacksmith'
+    | 'npc_villager'
+    | 'npc_scholar';
   /** Legacy fallback badge color & icon */
   color: string;
   icon: string;
@@ -447,7 +455,7 @@ export const BOOK1_TOWNS: Record<Book1TownId, Book1TownDef> = {
         name: { en: 'Baker Maren', es: 'Panadera Maren', pt: 'Padeira Maren' },
         x: 5,
         y: 6,
-        spriteKey: 'npc_merchant',
+        spriteKey: 'npc_villager',
         color: '#d97706',
         icon: '🥖',
         portraitUrl: './portraits/sera.jpg',
@@ -783,7 +791,7 @@ export const BOOK1_TOWNS: Record<Book1TownId, Book1TownDef> = {
         name: { en: 'Elder Freya', es: 'Anciana Freya', pt: 'Anciã Freya' },
         x: 9,
         y: 4,
-        spriteKey: 'npc_elder',
+        spriteKey: 'npc_priestess',
         color: '#0ea5e9',
         icon: '❄️',
         portraitUrl: './portraits/mona.jpg',
@@ -810,7 +818,7 @@ export const BOOK1_TOWNS: Record<Book1TownId, Book1TownDef> = {
         name: { en: 'Frost-Smith Tor', es: 'Herrero Tor', pt: 'Ferreiro Tor' },
         x: 7,
         y: 7,
-        spriteKey: 'npc_merchant',
+        spriteKey: 'npc_blacksmith',
         color: '#475569',
         icon: '🔨',
         portraitUrl: './portraits/tilly.jpg',

@@ -117,8 +117,12 @@ function getChroniclesTerrainImage(
   return { img: loadTileUrl(`./chronicles/tiles/${terrain}.png`), isCustomBiomeTile: false };
 }
 
-function getChroniclesSpriteImage(u: ChroniclesUnit): HTMLImageElement | null {
-  const key = getChroniclesSpriteKey(u);
+function getChroniclesSpriteImage(
+  u: ChroniclesUnit,
+  biome: ChroniclesBiome,
+  book?: 1 | 2 | 3
+): HTMLImageElement | null {
+  const key = getChroniclesSpriteKey(u, biome, book);
   if (!key) return null;
   const cached = spriteCache.get(key);
   if (cached === 'failed') return null;
@@ -708,7 +712,7 @@ export function ChroniclesMapCanvas({
         }
 
         // Standing RPG sprite (prefer custom 16-bit HD-2D PNG when available)
-        const spriteImg = getChroniclesSpriteImage(u);
+        const spriteImg = getChroniclesSpriteImage(u, battle.biome, battle.book);
         if (spriteImg) {
           const drawSize = Math.round(CELL * 1.12);
           const tilt = isMoving ? Math.sin(now / 55) * 0.08 : 0;

@@ -449,7 +449,7 @@ export const BOOK2_TOWNS: Record<
       {
         id: 'ec_herbalist',
         name: { en: 'Botanist Sena', es: 'Botánica Sena', pt: 'Botânica Sena' },
-        x: 6, y: 4, spriteKey: 'npc_merchant', color: '#16a34a', icon: '🌺', portraitUrl: './portraits/sera.jpg',
+        x: 6, y: 4, spriteKey: 'npc_villager', color: '#16a34a', icon: '🌺', portraitUrl: './portraits/sera.jpg',
         dialogue: {
           en: 'When your heroes reach Level 30, visit the Sanctuary shrine for Tier-2 Ascension!',
           es: '¡Cuando tus héroes alcancen el Nivel 30, visita el Santuario para la Ascensión de Nivel 2!',
@@ -575,7 +575,7 @@ export const BOOK2_TOWNS: Record<
       {
         id: 'ds_scholar',
         name: { en: 'Historian Vael', es: 'Historiador Vael', pt: 'Historiador Vael' },
-        x: 6, y: 5, spriteKey: 'npc_elder', color: '#0369a1', icon: '📜', portraitUrl: './portraits/sage.jpg',
+        x: 6, y: 5, spriteKey: 'npc_scholar', color: '#0369a1', icon: '📜', portraitUrl: './portraits/sage.jpg',
         dialogue: {
           en: 'These marble colonnades stood before Solaria was founded. Thalassor’s Abyssal Spire rises just ahead!',
           es: 'Estas columnas existían antes de Solaria. ¡La Aguja Abisal de Thalassor se alza adelante!',
@@ -772,7 +772,7 @@ export const BOOK3_TOWNS: Record<
       {
         id: 'ds_acolyte',
         name: { en: 'Dawn Acolyte', es: 'Acólito del Alba', pt: 'Acólito da Aurora' },
-        x: 8, y: 3, spriteKey: 'npc_elder', color: '#eab308', icon: '☀️', portraitUrl: './portraits/sera.jpg',
+        x: 8, y: 3, spriteKey: 'npc_priestess', color: '#eab308', icon: '☀️', portraitUrl: './portraits/sera.jpg',
         dialogue: {
           en: 'Sunlight never fades inside the First Dawn gardens. Visit the Sun-Fountain to the east for promotions!',
           es: 'La luz solar nunca se apaga aquí. ¡Visita la Fuente Solar al este para ascensos!',
@@ -839,7 +839,7 @@ export const BOOK3_TOWNS: Record<
       {
         id: 'sf_artificer',
         name: { en: 'Master Forger Sol', es: 'Maestro Forjador Sol', pt: 'Mestre Forjador Sol' },
-        x: 11, y: 5, spriteKey: 'npc_merchant', color: '#d97706', icon: '🔨', portraitUrl: './portraits/bram.jpg',
+        x: 11, y: 5, spriteKey: 'npc_blacksmith', color: '#d97706', icon: '🔨', portraitUrl: './portraits/bram.jpg',
         dialogue: {
           en: 'At Level 46, bring your heroes to the Sun-Crest Sanctuary to unlock their final Tier-3 Paragon form!',
           es: '¡En Nivel 46, lleva a tus héroes al Santuario para desbloquear su forma Paragón de Nivel 3!',
@@ -906,7 +906,7 @@ export const BOOK3_TOWNS: Record<
       {
         id: 'ao_astronomer',
         name: { en: 'Stargazer Mira', es: 'Astrónoma Mira', pt: 'Astrônoma Mira' },
-        x: 15, y: 4, spriteKey: 'npc_elder', color: '#7c3aed', icon: '🔭', portraitUrl: './portraits/mona.jpg',
+        x: 15, y: 4, spriteKey: 'npc_scholar', color: '#7c3aed', icon: '🔭', portraitUrl: './portraits/mona.jpg',
         dialogue: {
           en: 'Through the brass telescope I can see Ascended Thalassor gathering power atop the Eclipse Citadel. Only one bridge remains!',
           es: 'Por el telescopio veo a Thalassor Ascendido reuniendo poder en la Ciudadela Eclipse. ¡Solo queda un puente!',

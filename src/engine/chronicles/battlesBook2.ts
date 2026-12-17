@@ -614,6 +614,22 @@ function buildBook2Battle(s: B2Spec): ChroniclesBattleDef {
     assassin: 'Shadow',
     colossus: 'Colossus',
     boss: 'Lord',
+    goblin: 'Goblin',
+    ogre: 'Ogre',
+    harpy: 'Birdman',
+    lizardman: 'Lizardman',
+    skeleton: 'Skeleton',
+    gargoyle: 'Gargoyle',
+    golem: 'Golem',
+    lich: 'Lich',
+    wolf: 'Direwolf',
+    minotaur: 'Minotaur',
+    scorpion: 'Scorpion',
+    yeti: 'Yeti',
+    siren: 'Siren',
+    hellhound: 'Hellhound',
+    chimera: 'Chimera',
+    demon: 'Demon',
   };
   let idx = 0;
   for (const pos of layout.enemies) {
@@ -676,7 +692,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'harborPier',
     unitPrefix: 'Tideborn',
-    rosterMix: ['leviathan', 'raider', 'archer', 'mage'],
+    rosterMix: ['lizardman', 'raider', 'archer', 'siren'],
     intro: [
       { speaker: 'Elder Aldric', portraitUrl: './portraits/sage.jpg', text: 'The Obsidian Seal was not a weapon, Kaelen — it was a lock! Breaking it has woken an ancient empire beneath the Shattered Sea!' },
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Serpents are swarming Stormport’s piers! Dawnblade Company, hold the harbor and board the galleon!' },
@@ -697,7 +713,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'dockAndShip',
     unitPrefix: 'Abyssal',
-    rosterMix: ['assassin', 'knight', 'archer', 'mage'],
+    rosterMix: ['raider', 'lizardman', 'assassin', 'siren'],
     intro: [
       { speaker: 'Tilly', portraitUrl: './portraits/tilly.jpg', text: 'Their warship Ironwake is moored right off the pier! Clear the dock guards and charge across the gangplanks!' },
     ],
@@ -718,7 +734,7 @@ const BOOK2_SPECS: B2Spec[] = [
     mapKey: 'coastalShoals',
     chest: { id: 'c_b28_1', x: 10, y: 6, label: 'Sunken Captain’s Chest', rewardXp: 50 },
     unitPrefix: 'Reef',
-    rosterMix: ['leviathan', 'assassin', 'archer', 'mage'],
+    rosterMix: ['leviathan', 'lizardman', 'harpy', 'siren'],
     intro: [
       { speaker: 'Rowan', portraitUrl: './portraits/rowan.jpg', text: 'Abyssal scouts are digging in along the rocky beach! Push across the coastal road and clear the shoals!' },
     ],
@@ -738,7 +754,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'palmCove',
     unitPrefix: 'Tidebreaker',
-    rosterMix: ['leviathan', 'knight', 'mage', 'wyvern'],
+    rosterMix: ['lizardman', 'harpy', 'siren', 'wyvern'],
     intro: [
       { speaker: 'Sera', portraitUrl: './portraits/sera.jpg', text: 'They’ve fortified both sides of the palm cove! Hold the coastal road and sweep around the bay!' },
     ],
@@ -758,7 +774,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'mayanCoastTemple',
     unitPrefix: 'Abyssal',
-    rosterMix: ['leviathan', 'assassin', 'knight', 'mage'],
+    rosterMix: ['leviathan', 'lizardman', 'knight', 'siren'],
     boss: {
       name: 'Herald Vorak',
       className: 'Abyssal Herald',
@@ -789,7 +805,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/dawnbridge.jpg',
     mapKey: 'jungleBeach',
     unitPrefix: 'Canopy',
-    rosterMix: ['assassin', 'raider', 'archer', 'mage'],
+    rosterMix: ['goblin', 'wolf', 'archer', 'mage'],
     intro: [
       { speaker: 'Lyra', portraitUrl: './portraits/lyra.jpg', text: 'Shadows moving in the ferns — Coral Assassins! Keep our casters shielded as we push off the beach!' },
     ],
@@ -809,7 +825,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/dawnbridge.jpg',
     mapKey: 'canopyBridges',
     unitPrefix: 'Jungle',
-    rosterMix: ['assassin', 'leviathan', 'archer', 'wyvern'],
+    rosterMix: ['goblin', 'lizardman', 'harpy', 'ogre'],
     intro: [
       { speaker: 'Rowan', portraitUrl: './portraits/rowan.jpg', text: 'Three narrow bridges over flooded ravines — perfect ground for Rain of Arrows!' },
     ],
@@ -830,7 +846,7 @@ const BOOK2_SPECS: B2Spec[] = [
     mapKey: 'verticalZiggurat',
     chest: { id: 'c_b33_1', x: 7, y: 6, label: 'Emerald Relic Chest', rewardXp: 50, healPartyPct: 40 },
     unitPrefix: 'Ziggurat',
-    rosterMix: ['colossus', 'assassin', 'archer', 'mage'],
+    rosterMix: ['ogre', 'assassin', 'archer', 'siren'],
     intro: [
       { speaker: 'Warden Garrick', portraitUrl: './portraits/garrick.jpg', text: 'Stone colossi guarding the upper terraces! Advance terrace by terrace and hold the Sun Shrine mid-climb!' },
     ],
@@ -850,7 +866,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'palmCove',
     unitPrefix: 'Lagoon',
-    rosterMix: ['leviathan', 'assassin', 'knight', 'archer'],
+    rosterMix: ['lizardman', 'goblin', 'harpy', 'ogre'],
     intro: [
       { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'Name’s Corvus! These tide-freaks sank half my fleet — point me at the nearest sea serpent and watch me work!' },
     ],
@@ -870,7 +886,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/dawnbridge.jpg',
     mapKey: 'cruciformTemple',
     unitPrefix: 'Blighted',
-    rosterMix: ['colossus', 'assassin', 'mage', 'archer'],
+    rosterMix: ['golem', 'ogre', 'siren', 'harpy'],
     boss: {
       name: 'Vine Matriarch',
       className: 'Abyssal Druid',
@@ -900,7 +916,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'twinGateCoral',
     unitPrefix: 'Coral',
-    rosterMix: ['colossus', 'knight', 'archer', 'mage'],
+    rosterMix: ['lizardman', 'golem', 'archer', 'siren'],
     intro: [
       { speaker: 'Warden Garrick', portraitUrl: './portraits/garrick.jpg', text: 'Twin coral barbicans ahead! Hit both gates at once — and unleash our newly Ascended arts!' },
     ],
@@ -920,7 +936,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'sunkenAqueduct',
     unitPrefix: 'Aqueduct',
-    rosterMix: ['leviathan', 'knight', 'archer', 'mage'],
+    rosterMix: ['leviathan', 'lizardman', 'siren', 'harpy'],
     intro: [
       { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'Snipers in both side alcoves! I’ll wade the reef channels while the heavy knights smash the center!' },
     ],
@@ -940,7 +956,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'whirlpoolDonut',
     unitPrefix: 'Trench',
-    rosterMix: ['leviathan', 'assassin', 'mage', 'wyvern'],
+    rosterMix: ['lizardman', 'assassin', 'siren', 'wyvern'],
     intro: [
       { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Ancient currents echo down here. Watch for Leviathans emerging from the central abyss!' },
     ],
@@ -961,7 +977,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'centerAlamo',
     unitPrefix: 'Abyssal',
-    rosterMix: ['assassin', 'knight', 'mage', 'leviathan'],
+    rosterMix: ['skeleton', 'golem', 'siren', 'leviathan'],
     intro: [
       { speaker: 'Sister Naya', portraitUrl: './portraits/naya.jpg', text: 'Hold the four monastery gates for five rounds! My Tidal Palm and healing arts are with you!' },
     ],
@@ -982,7 +998,7 @@ const BOOK2_SPECS: B2Spec[] = [
     mapKey: 'twinGateCoral',
     chest: { id: 'c_b40_1', x: 10, y: 7, label: 'Pearl Sovereign Chest', rewardXp: 55, healPartyPct: 50 },
     unitPrefix: 'Bastion',
-    rosterMix: ['colossus', 'leviathan', 'archer', 'mage'],
+    rosterMix: ['colossus', 'lizardman', 'siren', 'harpy'],
     boss: {
       name: 'Coral Warlord',
       className: 'Abyssal Titan',
@@ -1012,7 +1028,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'cruciformTemple',
     unitPrefix: 'Imperial',
-    rosterMix: ['colossus', 'knight', 'mage', 'archer'],
+    rosterMix: ['skeleton', 'golem', 'lich', 'archer'],
     intro: [
       { speaker: 'Elder Aldric', portraitUrl: './portraits/sage.jpg', text: 'We walk the halls of an empire older than Solaria itself. Their constructs know neither fear nor fatigue!' },
     ],
@@ -1032,7 +1048,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'archipelago',
     unitPrefix: 'Abyssal',
-    rosterMix: ['leviathan', 'leviathan', 'mage', 'wyvern'],
+    rosterMix: ['leviathan', 'siren', 'lich', 'wyvern'],
     intro: [
       { speaker: 'Captain Corvus', portraitUrl: './portraits/corvus.jpg', text: 'A whole nest of sea serpents! Use our lightning mages and hold the bridgeheads!' },
     ],
@@ -1052,7 +1068,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'cruciformTemple',
     unitPrefix: 'Mirror',
-    rosterMix: ['assassin', 'mage', 'knight', 'archer'],
+    rosterMix: ['skeleton', 'lich', 'golem', 'assassin'],
     intro: [
       { speaker: 'Lyra', portraitUrl: './portraits/lyra.jpg', text: 'Assassins in both mirrored wings! Sweep left and right together so they can’t flank our center!' },
     ],
@@ -1072,7 +1088,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'abyssalAscent',
     unitPrefix: 'Spire',
-    rosterMix: ['colossus', 'assassin', 'mage', 'wyvern'],
+    rosterMix: ['colossus', 'gargoyle', 'siren', 'lich'],
     intro: [
       { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'Archmages on both side balconies! I’ll sweep the ledges while the ground squad storms the causeway!' },
     ],
@@ -1092,7 +1108,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'twinGateCoral',
     unitPrefix: 'Tidegate',
-    rosterMix: ['colossus', 'leviathan', 'mage', 'knight'],
+    rosterMix: ['golem', 'leviathan', 'lich', 'knight'],
     boss: {
       name: 'Abyssal Warden',
       className: 'Drowned Sentinel',
@@ -1122,7 +1138,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'sunkenAqueduct',
     unitPrefix: 'Sovereign',
-    rosterMix: ['colossus', 'leviathan', 'assassin', 'mage'],
+    rosterMix: ['gargoyle', 'leviathan', 'lich', 'siren'],
     intro: [
       { speaker: 'Tilly', portraitUrl: './portraits/tilly.jpg', text: 'The whole trench is shaking! Punch across the triple span before the Sovereign completes his ritual!' },
     ],
@@ -1142,7 +1158,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'whirlpoolDonut',
     unitPrefix: 'Conclave',
-    rosterMix: ['mage', 'colossus', 'assassin', 'wyvern'],
+    rosterMix: ['lich', 'colossus', 'gargoyle', 'demon'],
     intro: [
       { speaker: 'Mona', portraitUrl: './portraits/mona.jpg', text: 'High Conclave mages lining the entire ring! Match their fire with Blaze 4 and Freeze 3!' },
     ],
@@ -1163,7 +1179,7 @@ const BOOK2_SPECS: B2Spec[] = [
     mapKey: 'lighthouseRescue',
     chest: { id: 'c_b48_1', x: 14, y: 6, label: 'Abyssal Relic Chest', rewardXp: 60, healPartyPct: 50 },
     unitPrefix: 'Abyssal',
-    rosterMix: ['colossus', 'assassin', 'leviathan', 'mage'],
+    rosterMix: ['colossus', 'demon', 'leviathan', 'lich'],
     intro: [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'The floor split beneath us — half the squad is cut off on the far altar! Hold together until we link up!' },
     ],
@@ -1183,7 +1199,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'cruciformTemple',
     unitPrefix: 'Royal Abyss',
-    rosterMix: ['colossus', 'knight', 'mage', 'assassin'],
+    rosterMix: ['golem', 'gargoyle', 'lich', 'demon'],
     intro: [
       { speaker: 'Wren', portraitUrl: './portraits/wren.jpg', text: 'Every elite champion Thalassor commands is in this hall. Stand shoulder to shoulder — for Solaria!' },
     ],
@@ -1203,7 +1219,7 @@ const BOOK2_SPECS: B2Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'abyssalAscent',
     unitPrefix: 'Crown',
-    rosterMix: ['colossus', 'leviathan', 'mage', 'wyvern'],
+    rosterMix: ['colossus', 'leviathan', 'siren', 'demon'],
     boss: {
       name: 'Sovereign Thalassor',
       className: 'Tide-Sovereign',

@@ -357,6 +357,22 @@ function buildBook3Battle(s: B3Spec): ChroniclesBattleDef {
     assassin: 'Shade',
     colossus: 'Titan',
     boss: 'Overlord',
+    goblin: 'Goblin',
+    ogre: 'Ogre',
+    harpy: 'Birdman',
+    lizardman: 'Lizardman',
+    skeleton: 'Skeleton',
+    gargoyle: 'Gargoyle',
+    golem: 'Golem',
+    lich: 'Lich',
+    wolf: 'Direwolf',
+    minotaur: 'Minotaur',
+    scorpion: 'Scorpion',
+    yeti: 'Yeti',
+    siren: 'Siren',
+    hellhound: 'Hellhound',
+    chimera: 'Chimera',
+    demon: 'Demon',
   };
   let idx = 0;
   for (const pos of layout.enemies) {
@@ -419,7 +435,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/frostpeak.jpg',
     mapKey: 'sunSanctuary',
     unitPrefix: 'Eclipse',
-    rosterMix: ['knight', 'assassin', 'archer', 'wyvern'],
+    rosterMix: ['harpy', 'knight', 'archer', 'wyvern'],
     intro: [
       { speaker: 'Elder Aldric', portraitUrl: './portraits/sage.jpg', text: 'Thalassor’s Sky Citadel darkens the sun above Solaria! To shatter his astral ward, we must wake the three Ancient Solarian Allies — starting at the Dragon Aerie!' },
     ],
@@ -439,7 +455,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/frostpeak.jpg',
     mapKey: 'cloudBridge',
     unitPrefix: 'Void',
-    rosterMix: ['wyvern', 'knight', 'archer', 'mage'],
+    rosterMix: ['chimera', 'harpy', 'archer', 'mage'],
     intro: [
       { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'We’re fighting above the clouds! Watch the voidwyrms swooping out of the mist!' },
     ],
@@ -460,7 +476,7 @@ const BOOK3_SPECS: B3Spec[] = [
     mapKey: 'skyIslands',
     chest: { id: 'c_b53_1', x: 10, y: 6, label: 'Sunscale Relic', rewardXp: 65 },
     unitPrefix: 'Eclipse',
-    rosterMix: ['wyvern', 'colossus', 'assassin', 'mage'],
+    rosterMix: ['chimera', 'golem', 'assassin', 'mage'],
     intro: [
       { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'For a thousand years I slumbered awaiting the true Dawnblade! Mount up — my solar dragon and I fly with you!' },
     ],
@@ -480,7 +496,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/frostpeak.jpg',
     mapKey: 'astralRing',
     unitPrefix: 'Astral',
-    rosterMix: ['wyvern', 'knight', 'mage', 'archer'],
+    rosterMix: ['harpy', 'chimera', 'mage', 'archer'],
     intro: [
       { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'Percy and I will dominate the sky over the ring while the ground company sweeps both marble arcs!' },
     ],
@@ -500,7 +516,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/frostpeak.jpg',
     mapKey: 'eclipseFort',
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'wyvern', 'mage', 'knight'],
+    rosterMix: ['golem', 'chimera', 'mage', 'knight'],
     boss: {
       name: 'Archon Malvex',
       className: 'Eclipse Archon',
@@ -530,7 +546,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'sunSanctuary',
     unitPrefix: 'Void',
-    rosterMix: ['assassin', 'mage', 'colossus', 'archer'],
+    rosterMix: ['harpy', 'mage', 'golem', 'archer'],
     intro: [
       { speaker: 'Mona', portraitUrl: './portraits/mona.jpg', text: 'Eclipse Voidmages hold the upper marble terraces — advance step by step and keep Aura 3 ready!' },
     ],
@@ -550,7 +566,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'splitSanctuary',
     unitPrefix: 'Eclipse',
-    rosterMix: ['wyvern', 'assassin', 'knight', 'mage'],
+    rosterMix: ['chimera', 'assassin', 'knight', 'lich'],
     intro: [
       { speaker: 'Wren', portraitUrl: './portraits/wren.jpg', text: 'Kaelen’s vanguard is cut off on the eastern altar! Cross both cloud bridges and break their encirclement!' },
     ],
@@ -571,7 +587,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'eclipseAlamo',
     unitPrefix: 'Eclipse',
-    rosterMix: ['assassin', 'colossus', 'mage', 'wyvern'],
+    rosterMix: ['gargoyle', 'golem', 'mage', 'chimera'],
     intro: [
       { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'My Starfall ritual needs five rounds to cleanse this sanctuary! Hold all four gates and I shall lend Solaria the light of the First Sun!' },
     ],
@@ -592,7 +608,7 @@ const BOOK3_SPECS: B3Spec[] = [
     mapKey: 'eclipseCathedral',
     chest: { id: 'c_b59_1', x: 1, y: 6, label: 'Chalice of First Dawn', rewardXp: 70, healPartyPct: 50 },
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'knight', 'mage', 'assassin'],
+    rosterMix: ['golem', 'knight', 'lich', 'harpy'],
     intro: [
       { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'Clear both transept chapels and watch Starfall scatter their dark choir!' },
     ],
@@ -612,7 +628,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/sunken_shrine.jpg',
     mapKey: 'skyIslands',
     unitPrefix: 'Void',
-    rosterMix: ['mage', 'colossus', 'wyvern', 'assassin'],
+    rosterMix: ['lich', 'golem', 'chimera', 'assassin'],
     boss: {
       name: 'High Priestess Nyx',
       className: 'Eclipse Oracle',
@@ -642,7 +658,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'cloudBridge',
     unitPrefix: 'Forge-Void',
-    rosterMix: ['colossus', 'knight', 'archer', 'mage'],
+    rosterMix: ['hellhound', 'minotaur', 'archer', 'mage'],
     intro: [
       { speaker: 'Bram', portraitUrl: './portraits/bram.jpg', text: 'Paragon steel in our hands! Let’s test it on Thalassor’s war titans!' },
     ],
@@ -662,7 +678,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'astralRing',
     unitPrefix: 'Crucible',
-    rosterMix: ['colossus', 'wyvern', 'mage', 'assassin'],
+    rosterMix: ['gargoyle', 'chimera', 'lich', 'assassin'],
     intro: [
       { speaker: 'Warden Garrick', portraitUrl: './portraits/garrick.jpg', text: 'Split around the molten crucible — Bastion Valen’s chamber is on the northern rim!' },
     ],
@@ -682,7 +698,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'eclipseFort',
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'knight', 'mage', 'archer'],
+    rosterMix: ['hellhound', 'golem', 'lich', 'archer'],
     intro: [
       { speaker: 'Bastion Valen', portraitUrl: './portraits/valen.jpg', text: 'THE SUN-FORGE LIVES. THALASSOR’S WARD SHALL CRUMBLE BENEATH MY HAMMER. FORWARD, DAWNBLADE!' },
     ],
@@ -702,7 +718,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'skyIslands',
     unitPrefix: 'Eclipse',
-    rosterMix: ['assassin', 'colossus', 'wyvern', 'mage'],
+    rosterMix: ['gargoyle', 'hellhound', 'demon', 'lich'],
     intro: [
       { speaker: 'Sir Drakon', portraitUrl: './portraits/drakon.jpg', text: 'We’ve touched down on the Eclipse Citadel! Stars beneath our boots and voidwyrms overhead — charge!' },
     ],
@@ -722,7 +738,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'eclipseFort',
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'knight', 'mage', 'wyvern'],
+    rosterMix: ['golem', 'minotaur', 'lich', 'demon'],
     boss: {
       name: 'General Vorthak',
       className: 'Void Commander',
@@ -752,7 +768,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'cloudBridge',
     unitPrefix: 'Astral Void',
-    rosterMix: ['colossus', 'assassin', 'archer', 'mage'],
+    rosterMix: ['skeleton', 'gargoyle', 'archer', 'lich'],
     intro: [
       { speaker: 'Rowan', portraitUrl: './portraits/rowan.jpg', text: 'Starbows in both void alcoves! Cover our frontline and push across!' },
     ],
@@ -772,7 +788,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'sunSanctuary',
     unitPrefix: 'Eclipse',
-    rosterMix: ['assassin', 'mage', 'colossus', 'knight'],
+    rosterMix: ['demon', 'lich', 'golem', 'knight'],
     intro: [
       { speaker: 'Oracle Aurelia', portraitUrl: './portraits/solaris.jpg', text: 'Thalassor’s void wardens are channeling darkness from the top terrace — ascend and silence them!' },
     ],
@@ -793,7 +809,7 @@ const BOOK3_SPECS: B3Spec[] = [
     mapKey: 'splitSanctuary',
     chest: { id: 'c_b68_1', x: 14, y: 6, label: 'Astral Crown Chest', rewardXp: 80, healPartyPct: 50 },
     unitPrefix: 'Void',
-    rosterMix: ['colossus', 'wyvern', 'assassin', 'mage'],
+    rosterMix: ['gargoyle', 'chimera', 'demon', 'lich'],
     intro: [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Hold the far sanctuary! Relief squad, smash across the astral bridges!' },
     ],
@@ -813,7 +829,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'eclipseCathedral',
     unitPrefix: 'Eclipse',
-    rosterMix: ['mage', 'colossus', 'knight', 'assassin'],
+    rosterMix: ['lich', 'golem', 'demon', 'gargoyle'],
     intro: [
       { speaker: 'Admiral Vespera', portraitUrl: './portraits/vespera_hero.jpg', text: 'Both cathedral wings are packed with Voidmages — sweep the wings and break their center!' },
     ],
@@ -833,7 +849,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'eclipseFinale',
     unitPrefix: 'Night',
-    rosterMix: ['wyvern', 'colossus', 'mage', 'knight'],
+    rosterMix: ['demon', 'colossus', 'lich', 'chimera'],
     boss: {
       name: 'Eclipse Seraph',
       className: 'Astral Herald',
@@ -863,7 +879,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'skyIslands',
     unitPrefix: 'Astral',
-    rosterMix: ['wyvern', 'colossus', 'assassin', 'mage'],
+    rosterMix: ['chimera', 'demon', 'gargoyle', 'lich'],
     intro: [
       { speaker: 'Percy', portraitUrl: './portraits/percy.jpg', text: 'Three floating island paths across the void — let’s sweep them clean!' },
     ],
@@ -883,7 +899,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'astralRing',
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'mage', 'assassin', 'wyvern'],
+    rosterMix: ['golem', 'lich', 'demon', 'chimera'],
     intro: [
       { speaker: 'Bastion Valen', portraitUrl: './portraits/valen.jpg', text: 'ENCIRCLE THE CHASM. NO ENEMY ESCAPES THE LIGHT.' },
     ],
@@ -904,7 +920,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'eclipseAlamo',
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'assassin', 'mage', 'wyvern'],
+    rosterMix: ['colossus', 'demon', 'lich', 'wyvern'],
     intro: [
       { speaker: 'Wren', portraitUrl: './portraits/wren.jpg', text: 'They’re throwing everything they have left from all four directions! Hold the plaza for five rounds!' },
     ],
@@ -925,7 +941,7 @@ const BOOK3_SPECS: B3Spec[] = [
     mapKey: 'eclipseCathedral',
     chest: { id: 'c_b74_1', x: 1, y: 6, label: 'Crown of Solaria', rewardXp: 90, healPartyPct: 50 },
     unitPrefix: 'Sovereign',
-    rosterMix: ['colossus', 'knight', 'mage', 'assassin'],
+    rosterMix: ['demon', 'knight', 'lich', 'gargoyle'],
     intro: [
       { speaker: 'Kaelen', portraitUrl: './portraits/kaelen.jpg', text: 'Break Thalassor’s final royal guard — and then we end this trilogy once and for all!' },
     ],
@@ -945,7 +961,7 @@ const BOOK3_SPECS: B3Spec[] = [
     backdropUrl: './chronicles/backdrops/obsidian_throne.jpg',
     mapKey: 'eclipseFinale',
     unitPrefix: 'Eclipse',
-    rosterMix: ['colossus', 'wyvern', 'mage', 'assassin'],
+    rosterMix: ['demon', 'chimera', 'lich', 'golem'],
     boss: {
       name: 'Ascended Thalassor',
       className: 'Eclipse God-King',

@@ -448,6 +448,22 @@ const ENEMY_ELEMENTAL_AFFINITIES: Record<
   assassin: { weak: ['ice', 'holy'], resist: ['wind'] },
   colossus: { weak: ['lightning', 'holy'], resist: ['fire', 'ice'] },
   boss: { weak: ['holy'], resist: [] },
+  goblin: { weak: ['fire'], resist: [] },
+  ogre: { weak: ['fire', 'ice'], resist: ['wind'] },
+  harpy: { weak: ['wind', 'lightning'], resist: ['ice'] },
+  lizardman: { weak: ['lightning', 'ice'], resist: ['fire'] },
+  skeleton: { weak: ['holy', 'fire'], resist: ['ice'] },
+  gargoyle: { weak: ['lightning', 'holy'], resist: ['fire', 'wind'] },
+  golem: { weak: ['lightning', 'holy'], resist: ['fire', 'ice'] },
+  lich: { weak: ['holy', 'fire'], resist: ['ice', 'lightning'] },
+  wolf: { weak: ['fire'], resist: ['wind'] },
+  minotaur: { weak: ['ice'], resist: ['fire'] },
+  scorpion: { weak: ['ice', 'lightning'], resist: ['fire'] },
+  yeti: { weak: ['fire'], resist: ['ice'] },
+  siren: { weak: ['lightning'], resist: ['ice'] },
+  hellhound: { weak: ['ice'], resist: ['fire'] },
+  chimera: { weak: ['ice', 'holy'], resist: ['fire', 'wind'] },
+  demon: { weak: ['holy'], resist: ['fire', 'lightning'] },
 };
 
 const HERO_ELEMENTAL_RESISTANCES: Record<ChroniclesHeroId, SkillElement[]> = {
@@ -707,21 +723,46 @@ function applyShrineEndOfTurnHeal(state: ChroniclesBattleState, unit: Chronicles
   }
 }
 
-function resolveCutawaySpriteKey(u: ChroniclesUnit): string | undefined {
+function resolveCutawaySpriteKey(
+  u: ChroniclesUnit,
+  biome?: ChroniclesBattleState['biome'],
+  book?: ChroniclesBattleState['book']
+): string | undefined {
   if (u.heroId) {
     const tier = u.promotionTier ?? (u.promoted ? 1 : 0);
     return tier >= 1 ? `${u.heroId}_t${tier}` : u.heroId;
   }
-  if (u.isBoss && u.name.toLowerCase().includes('thalassor')) {
-    return u.name.toLowerCase().includes('ascended')
-      ? 'enemy_eclipse_thalassor'
-      : 'enemy_thalassor';
+  const lower = u.name.toLowerCase();
+  if (u.isBoss) {
+    if (lower.includes('thalassor')) {
+      return lower.includes('ascended') ? 'enemy_eclipse_thalassor' : 'enemy_thalassor';
+    }
+    if (lower.includes('coral warlord')) return 'enemy_coral_warlord';
+    if (lower.includes('malakor')) return 'enemy_malakor';
+    if (lower.includes('nyx')) return 'enemy_priestess_nyx';
+    if (lower.includes('archon') || lower.includes('vorak') || book === 3 || biome === 'eclipse') {
+      return 'enemy_eclipse_archon';
+    }
   }
-  if (u.isBoss && u.name.toLowerCase().includes('coral warlord')) {
-    return 'enemy_coral_warlord';
-  }
-  if (u.faction === 'enemy' && u.enemyArchetype === 'knight' && u.name.toLowerCase().includes('sentinel')) {
-    return 'enemy_eclipse_sentinel';
+  if (u.faction === 'enemy') {
+    if (u.enemyArchetype === 'knight') {
+      if (lower.includes('sentinel') || book === 3 || biome === 'eclipse') {
+        return 'enemy_eclipse_sentinel';
+      }
+      if (biome === 'alpine') return 'enemy_frost_knight';
+    }
+    if (u.enemyArchetype === 'raider' && (biome === 'coast' || biome === 'coral' || book === 2)) {
+      return 'enemy_corsair_raider';
+    }
+    if (u.enemyArchetype === 'mage' && (book === 3 || biome === 'eclipse' || biome === 'sky')) {
+      return 'enemy_eclipse_mage';
+    }
+    if (u.enemyArchetype === 'archer' && (book === 3 || biome === 'eclipse' || biome === 'sky')) {
+      return 'enemy_eclipse_archer';
+    }
+    if (u.enemyArchetype === 'wyvern' && (book === 3 || biome === 'eclipse' || biome === 'sky')) {
+      return 'enemy_eclipse_wyvern';
+    }
   }
   return u.enemyArchetype ? `enemy_${u.enemyArchetype}` : undefined;
 }
@@ -856,7 +897,7 @@ export function executeChroniclesAction(
 
       hits.push({
         targetId: target.id,
-        targetSpriteKey: resolveCutawaySpriteKey(target),
+        targetSpriteKey: resolveCutawaySpriteKey(target, state.biome, state.book),
         targetName: target.name,
         targetPortraitUrl: target.portraitUrl,
         damage: dmg,
@@ -1013,7 +1054,7 @@ export function executeChroniclesAction(
 
         hits.push({
           targetId: target.id,
-          targetSpriteKey: resolveCutawaySpriteKey(target),
+          targetSpriteKey: resolveCutawaySpriteKey(target, state.biome, state.book),
           targetName: target.name,
           targetPortraitUrl: target.portraitUrl,
           damage: dmg,
@@ -1084,7 +1125,7 @@ export function executeChroniclesAction(
       id: state.cutawaySeq++,
       backdropUrl: state.backdropUrl,
       actorId: actor.id,
-      actorSpriteKey: resolveCutawaySpriteKey(actor),
+      actorSpriteKey: resolveCutawaySpriteKey(actor, state.biome, state.book),
       actorName: actor.name,
       actorClass: actor.className,
       actorFaction: actor.faction,
@@ -1230,10 +1271,24 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
   const injured = actor.hp < actor.maxHp;
   const lowHp = actor.hp < actor.maxHp * 0.45;
   const isRanged =
-    actor.minRange >= 2 || actor.enemyArchetype === 'archer' || actor.enemyArchetype === 'mage';
-  const isFlanker = Boolean(actor.flying) || actor.enemyArchetype === 'assassin';
+    actor.minRange >= 2 ||
+    actor.enemyArchetype === 'archer' ||
+    actor.enemyArchetype === 'mage' ||
+    actor.enemyArchetype === 'siren' ||
+    actor.enemyArchetype === 'lich';
+  const isFlanker =
+    Boolean(actor.flying) ||
+    actor.enemyArchetype === 'assassin' ||
+    actor.enemyArchetype === 'wolf' ||
+    actor.enemyArchetype === 'hellhound' ||
+    actor.enemyArchetype === 'goblin';
   const isVanguard =
-    actor.enemyArchetype === 'knight' || actor.enemyArchetype === 'colossus';
+    actor.enemyArchetype === 'knight' ||
+    actor.enemyArchetype === 'colossus' ||
+    actor.enemyArchetype === 'golem' ||
+    actor.enemyArchetype === 'ogre' ||
+    actor.enemyArchetype === 'minotaur' ||
+    actor.enemyArchetype === 'yeti';
 
   const curNearestHeroDist = Math.min(...heroes.map((h) => chroniclesManhattan(actor, h)));
   const isSurvive = state.objective === 'survive';

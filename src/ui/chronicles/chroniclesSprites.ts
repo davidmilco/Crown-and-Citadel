@@ -1,4 +1,4 @@
-import type { ChroniclesUnit } from '@/engine/chronicles/types';
+import type { ChroniclesBiome, ChroniclesBook, ChroniclesUnit } from '@/engine/chronicles/types';
 
 /**
  * Complete 16-bit / HD-2D standing RPG sprite roster in `public/chronicles/sprites/`.
@@ -55,24 +55,74 @@ export const AVAILABLE_CHRONICLES_SPRITES = new Set<string>([
   'enemy_eclipse_sentinel',
   'enemy_eclipse_thalassor',
   'enemy_coral_warlord',
+  // v13.3 Biome Variants, Book I/III Bosses & 16 Fantasy Monster Bestiary Sprites
+  'enemy_malakor',
+  'enemy_corsair_raider',
+  'enemy_eclipse_archer',
+  'enemy_frost_knight',
+  'enemy_eclipse_mage',
+  'enemy_eclipse_wyvern',
+  'enemy_priestess_nyx',
+  'enemy_eclipse_archon',
+  'enemy_goblin',
+  'enemy_ogre',
+  'enemy_harpy',
+  'enemy_lizardman',
+  'enemy_skeleton',
+  'enemy_gargoyle',
+  'enemy_golem',
+  'enemy_lich',
+  'enemy_wolf',
+  'enemy_minotaur',
+  'enemy_scorpion',
+  'enemy_yeti',
+  'enemy_siren',
+  'enemy_hellhound',
+  'enemy_chimera',
+  'enemy_demon',
 ]);
 
 /**
  * Resolves the sprite key for a live battle unit (used on the tactical map & cutaways).
- * Automatically prefers tier-specific promoted sprites (`${heroId}_t3` -> `_t2` -> `_t1`)
- * whenever they are added to `AVAILABLE_CHRONICLES_SPRITES`, falling back to base `${heroId}`.
+ * Supports Book/Biome visual variants, dedicated chapter bosses, all 16 fantasy monster archetypes,
+ * and automatic tiered hero promotions (`_t3` -> `_t2` -> `_t1` -> base).
  */
-export function getChroniclesSpriteKey(u: ChroniclesUnit): string | null {
-  if (u.isBoss && u.name.toLowerCase().includes('thalassor')) {
-    return u.name.toLowerCase().includes('ascended')
-      ? 'enemy_eclipse_thalassor'
-      : 'enemy_thalassor';
+export function getChroniclesSpriteKey(
+  u: ChroniclesUnit,
+  biome?: ChroniclesBiome,
+  book?: ChroniclesBook
+): string | null {
+  const lower = u.name.toLowerCase();
+  if (u.isBoss) {
+    if (lower.includes('thalassor')) {
+      return lower.includes('ascended') ? 'enemy_eclipse_thalassor' : 'enemy_thalassor';
+    }
+    if (lower.includes('coral warlord')) return 'enemy_coral_warlord';
+    if (lower.includes('malakor')) return 'enemy_malakor';
+    if (lower.includes('nyx')) return 'enemy_priestess_nyx';
+    if (lower.includes('archon') || lower.includes('vorak') || book === 3 || biome === 'eclipse') {
+      return 'enemy_eclipse_archon';
+    }
   }
-  if (u.isBoss && u.name.toLowerCase().includes('coral warlord')) {
-    return 'enemy_coral_warlord';
-  }
-  if (u.faction === 'enemy' && u.enemyArchetype === 'knight' && u.name.toLowerCase().includes('sentinel')) {
-    return 'enemy_eclipse_sentinel';
+  if (u.faction === 'enemy') {
+    if (u.enemyArchetype === 'knight') {
+      if (lower.includes('sentinel') || book === 3 || biome === 'eclipse') {
+        return 'enemy_eclipse_sentinel';
+      }
+      if (biome === 'alpine') return 'enemy_frost_knight';
+    }
+    if (u.enemyArchetype === 'raider' && (biome === 'coast' || biome === 'coral' || book === 2)) {
+      return 'enemy_corsair_raider';
+    }
+    if (u.enemyArchetype === 'mage' && (book === 3 || biome === 'eclipse' || biome === 'sky')) {
+      return 'enemy_eclipse_mage';
+    }
+    if (u.enemyArchetype === 'archer' && (book === 3 || biome === 'eclipse' || biome === 'sky')) {
+      return 'enemy_eclipse_archer';
+    }
+    if (u.enemyArchetype === 'wyvern' && (book === 3 || biome === 'eclipse' || biome === 'sky')) {
+      return 'enemy_eclipse_wyvern';
+    }
   }
   if (u.heroId) {
     const tier = u.promotionTier ?? (u.promoted ? 1 : 0);
