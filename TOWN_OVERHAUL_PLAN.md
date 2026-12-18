@@ -82,45 +82,85 @@ To convert any remaining town at maximum speed:
 
 ---
 
-## 5. Master 15-Town Rollout & Biome Batching Plan
+## 5. Master 15-Town Rollout (Full Bespoke Art — Every Town Unique!)
 
-Grouping the remaining **13 towns** by visual biome lets us share building & prop sheets across sister hubs—requiring only **~12–14 total `2×2` sheets** for the entire trilogy!
+Rather than aggressively reusing buildings across towns, **every single remaining hub gets its own bespoke buildings, signature props, and biome-specific ground/interior tiles** (plus extra biome NPCs). Having extra tiles and props in the library is a huge plus—it guarantees that all 15 hubs feel handcrafted and unmistakably distinct from Book I through the finale of Book III.
 
-### Wave 2 — Finish Book I (3 Towns • 5 Sheets)
-| # | Town (`id`) | Biome | Recruit Quest | New Sheets Needed |
+### Wave 2 — Finish Book I (3 Towns • 9 Environment Sheets + 1 Bonus NPC Sheet)
+| # | Town (`id`) | Biome | Recruit Quest | Bespoke Sheets |
 |---|---|---|---|---|
-| 3 | **Dustwater Oasis** (`dustwater`) | `canyon` (Desert Oasis) | **Elder Aldric** (Obelisk) | **2 sheets:** Desert Buildings (Adobe Chapel, Caravan Bazaar, Mudbrick House, Oasis Pavilion) + Desert Props (Ancient Obelisk, Oasis Palm Cluster, Caravan Cart, Star-Iron Whetstone) |
-| 4 | **Snowdrift Village** (`snowdrift`) | `alpine` (Snowy Nordic) | **Lyra** (Frozen Lake Shrine) | **2 sheets:** Alpine Buildings (Timber Longhouse, Frost Shrine, Snow-Roof Cottage, Frost-Smith Forge) + Alpine Props (Glacial Wardstone, Frozen Pine/Ice Lantern, Woodpile/Sled, Stone Hearth) |
-| 5 | **Obsidian Siege Camp** (`obsidian_camp`) | `obsidian` (Volcanic Siege) | *(Warden Garrick joins in B18)* | **1 sheet:** Siege Camp Set (Command Bastion, Field Chapel Tent, Siege Armory, Iron Brazier / Barricade) — *reuses `prop_war_tent.png` & `prop_watchtower.png`!* |
+| 3 | **Dustwater Oasis** (`dustwater`) | `canyon` (Desert Oasis) | **Elder Aldric** (Obelisk) | **3 sheets:** `D1` Desert Buildings, `D2` Desert Props & Landmarks, `D3` Desert Plaza/Oasis & Interior Tiles |
+| 4 | **Snowdrift Village** (`snowdrift`) | `alpine` (Snowy Nordic) | **Lyra** (Frozen Lake Shrine) | **3 sheets:** `S1` Alpine Buildings, `S2` Alpine Props & Ice Shrines, `S3` Snow/Timber/Ice Ground & Interior Tiles |
+| 5 | **Obsidian Siege Camp** (`obsidian_camp`) | `obsidian` (Volcanic Siege) | *(Warden Garrick joins in B18)* | **3 sheets:** `O1` Siege Bastions & Command Tents, `O2` Siege Engines, Braziers & Armory Props, `O3` Basalt/Ash/Fortress Ground & Interior Tiles |
+| + | **Book I Regional Villagers** | Desert / Alpine / Siege | — | **1 sheet (`N2`):** Desert Merchant, Nomad Scholar, Frost-Smith, Siege Quartermaster |
 
-### Wave 3 — Book II: The Sunken Crown (5 Towns • 5 Sheets)
-| # | Town (`id`) | Biome | Recruit Quest | New Sheets Needed |
+### Wave 3 — Book II: The Sunken Crown (5 Towns • 14–15 Bespoke Sheets + 1–2 NPC Sheets)
+| # | Town (`id`) | Biome | Recruit Quest | Bespoke Sheets |
 |---|---|---|---|---|
-| 6 | **Galleon Wharf** (`galleon_wharf`) | `coast` (Naval Staging) | — | **0 sheets!** Reuses Stormport Harbor pack (`building_port_*`, `prop_harbor_ship`, `prop_dock_cargo`, `prop_war_tent`) with a grand naval dockyard layout! |
-| 7 | **Emerald Canopy** (`emerald_canopy`) | `jungle` (Jungle Ruins) | **Corvus** | **2 sheets:** Jungle Buildings (Treehouse Lodge, Vine-Wrapped Shrine, Bamboo Hut, Herbalist Tent) + Jungle Props (Jade Totem, Rope Bridge Pillar, Glow-Fern Cluster, Hanging Brazier) |
-| 8 | **Coral Outpost** (`coral_outpost`) | `coral` (Reef Sanctuary) | **Naya** | **2 sheets:** Coral Buildings (Pearl Pagoda/Sanctuary, Shell-Roof Hall, Reef Stilt-House, Tide Pool Arch) + Coral Props (Giant Pearl Shrine, Bioluminescent Coral, Driftwood Lantern, Tide Skiff) |
-| 9 | **Drowned Capital Staging** (`drowned_staging`) | `interior` (Sunken Ruins) | — | **1 sheet:** Sunken Ruins Set (Flooded Archway Chapel, Sunken Library Hall, Ancient Ruin Pillar, Mossy King Statue) |
-| 10 | **Abyssal Threshold** (`abyssal_threshold`) | `obsidian` (Deep Trench) | — | **0 sheets!** Reuses Obsidian Siege Camp + Sunken Ruins assets with abyssal blue-violet water/chasm lighting! |
+| 6 | **Galleon Wharf** (`galleon_wharf`) | `coast` (Grand Naval Dockyard) | — | **3 sheets:** Naval Drydock & Admiralty Hall, Flagship War-Galleon / Crane / Cannons, Heavy Dock Timber & Stone Quay Tiles |
+| 7 | **Emerald Canopy** (`emerald_canopy`) | `jungle` (Jungle Ruins) | **Corvus** | **3 sheets:** Jungle Treehouses & Vine Shrine, Jade Totem / Rope-Bridge Pillars / Glow-Ferns, Mossy Stone & Bamboo Interior Tiles |
+| 8 | **Coral Outpost** (`coral_outpost`) | `coral` (Reef Sanctuary) | **Naya** | **3 sheets:** Pearl Pagoda / Shell-Roof Hall / Reef Stilt-Houses, Giant Pearl Shrine / Bioluminescent Coral / Tide Skiff, Coral Cobble & Mother-of-Pearl Interior Tiles |
+| 9 | **Drowned Capital Staging** (`drowned_staging`) | `interior` (Sunken Ruins) | — | **3 sheets:** Flooded Cathedral / Sunken Library / Ruined Archway, Mossy King Statue / Sunken Brazier / Broken Columns, Flooded Marble & Ancient Tilework |
+| 10 | **Abyssal Threshold** (`abyssal_threshold`) | `obsidian` (Deep Trench) | — | **2–3 sheets:** Abyssal Watch-Spire / Trench Outpost / Seal-Gate, Abyssal Lanterns / Rune Chains / Trench Overlook, Deep-Trench Stone & Bioluminescent Seam Tiles |
+| + | **Book II Regional Villagers** | Naval / Jungle / Reef | — | **1–2 sheets:** Bosun, Jungle Herbalist, Reef Monk, Abyssal Scholar |
 
-### Wave 4 — Book III: The Skyward Crown (5 Towns • 4 Sheets)
-| # | Town (`id`) | Biome | Recruit Quest | New Sheets Needed |
+### Wave 4 — Book III: The Skyward Crown (5 Towns • 14–15 Bespoke Sheets + 1–2 NPC Sheets)
+| # | Town (`id`) | Biome | Recruit Quest | Bespoke Sheets |
 |---|---|---|---|---|
-| 11 | **Dragon Aerie Overlook** (`dragon_aerie`) | `sky` (Sky-Cliff) | **Drakon** | **2 sheets (shared across Acts XI–XIII):** Sky-Citadel Buildings (Marble Sun Temple, Cloud-Spire Hall, Sky-Cliff Villa, Celestial Foundry) + Sky Props (Wind Chime Pillar, Reflecting Sun Pool, Celestial Anvil, Cloud-Dock Mooring) |
-| 12 | **Sanctuary of the First Dawn** (`dawn_sanctuary`) | `sky` (Reflecting Garden) | **Solaris** | **0 sheets!** Reuses Sky-Citadel pack with grand reflecting pools & marble gardens. |
-| 13 | **Sun-Forge Bastion** (`sunforge_bastion`) | `sky` (Celestial Foundry) | **Valen** | **0 sheets!** Reuses Sky-Citadel + Forge props with radiant foundry terraces. |
-| 14 | **Astral Wastes Outpost** (`astral_outpost`) | `eclipse` (Star-Islands) | — | **2 sheets (shared across Acts XIV–XV):** Astral/Eclipse Set (Star-Observatory Dome, Crystal Sanctum, Void-Stone Bastion, Astral Beacon) + Eclipse Props (Floating Star Crystal, Astral Bridge Pylon, Sunbeam Obelisk, Void Brazier) |
-| 15 | **Eclipse Citadel Threshold** (`eclipse_threshold`) | `eclipse` (Final Ascent) | — | **0 sheets!** Reuses Astral/Eclipse + Siege Camp assets for the climactic final staging ground. |
-
-**Total Remaining Asset Effort for All 13 Towns:** Just **14 `2×2` sheets** (56 assets total), with **5 towns requiring 0 new art** thanks to smart biome sharing!
+| 11 | **Dragon Aerie Overlook** (`dragon_aerie`) | `sky` (Sky-Cliff) | **Drakon** | **3 sheets:** Wyvern Perch Tower / Aerie Lodge / Cliffside Chapel, Wind-Chime Pillar / Sky-Mooring / Dragon Statue, Cloud-Rim Stone & Marble Tiles |
+| 12 | **Sanctuary of the First Dawn** (`dawn_sanctuary`) | `sky` (Reflecting Garden) | **Solaris** | **3 sheets:** Grand Sun-Cathedral / Cloister Pavilion / Sun-Library, Reflecting Sun Pool / Golden Sundial / Marble Gazebo, Sunlit Marble & Mosaic Garden Tiles |
+| 13 | **Sun-Forge Bastion** (`sunforge_bastion`) | `sky` (Celestial Foundry) | **Valen** | **3 sheets:** Celestial Foundry / Radiant Armory / Artificer Hall, Sun-Forged Anvil / Molten Gold Conduit / Forge Golem Pedestal, Gilded Forge Floor & Brass-Inlaid Tiles |
+| 14 | **Astral Wastes Outpost** (`astral_outpost`) | `eclipse` (Star-Islands) | — | **3 sheets:** Star-Observatory Dome / Astral Sanctum / Rift-Watch Tower, Floating Star Crystal / Astrolabe / Star-Bridge Pylon, Starlight Slate & Nebula-Edge Tiles |
+| 15 | **Eclipse Citadel Threshold** (`eclipse_threshold`) | `eclipse` (Final Ascent) | — | **2–3 sheets:** Final War-Citadel Gate / Dawnblade Command Pavilion / Eclipse Altar, Sunbeam Obelisk / Royal Banners / Void-Ward Braziers, Obsidian-Gold Citadel Tiles |
+| + | **Book III Regional Villagers** | Sky / Dawn / Astral | — | **1–2 sheets:** Wind-Keeper, Dawn Acolyte, Master Forger, Stargazer / Royal Herald |
 
 ---
 
-## 6. Ready-to-Generate Prompts for Wave 2 (Next Up: Dustwater Oasis)
+## 6. Ready-to-Generate Prompts for Wave 2 (Finish Book I!)
 
-Whenever you're ready to tackle **Town #3 (Dustwater Oasis)**, generate these two `2×2` sheets:
+All building & prop sheets use solid **hot magenta (`#FF00FF`)** with no cast ground shadows; all seamless tile sheets are edge-to-edge `2×2` squares; all NPC sheets use solid **chroma green (`#00FF00`)**.
 
-### Sheet D1 — Dustwater Oasis Buildings (2×2 on `#FF00FF`)
+---
+
+### Town #3 — Dustwater Oasis (`dustwater`)
+
+#### Sheet D1 — Dustwater Oasis Buildings (2×2 on `#FF00FF`)
 > **Prompt:** `2x2 grid of 4 top-down 3/4 view 16-bit JRPG desert oasis buildings in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), warm sandstone and terracotta palette, clean dark outlines, isolated on a solid flat pure hot magenta (#FF00FF) background with generous spacing between items and no cast ground shadows: (top-left) small desert sun-sanctuary chapel with sandstone dome, golden sun crest above wooden double doors, and desert archways; (top-right) bustling desert caravan bazaar hall with colorful red-and-gold striped cloth awnings, sandstone walls, and woven rugs at the doorway; (bottom-left) cozy flat-roofed sandstone adobe cottage with wooden shutters, clay amphora jars, and arched door; (bottom-right) ornate desert oasis pavilion tent with cream-and-turquoise silk drapes, brass lanterns, and open shaded entrance.`
 
-### Sheet D2 — Dustwater Oasis Props (2×2 on `#FF00FF`)
+#### Sheet D2 — Dustwater Oasis Props & Landmarks (2×2 on `#FF00FF`)
 > **Prompt:** `2x2 grid of 4 top-down 3/4 view 16-bit JRPG desert oasis props in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), clean dark outlines, isolated on a solid flat pure hot magenta (#FF00FF) background with generous spacing and no ground shadows: (top-left) tall ancient weathered sandstone obelisk covered in glowing cyan-gold desert runes; (top-right) wooden desert merchant caravan wagon loaded with spice sacks, rolled carpets, and water skins; (bottom-left) glowing meteoric star-iron whetstone shard resting on a carved desert stone pedestal; (bottom-right) carved sandstone desert well with wooden canopy and hanging clay water bucket.`
+
+#### Sheet D3 — Dustwater Oasis Seamless Tiles (2×2 edge-to-edge tiles)
+> **Prompt:** `2x2 grid of 4 seamless top-down 16-bit JRPG desert oasis ground and interior tiles in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), filling each quadrant edge-to-edge with no borders, no grid lines, and no text: (top-left) warm sun-baked sandstone plaza flagstones with subtle sandy mortar joints; (top-right) desert caravan stone mosaic path with terracotta and turquoise geometric accents; (bottom-left) cool interior sandstone temple floor with woven desert carpet border pattern; (bottom-right) warm adobe mudbrick interior wall with carved desert niches and subtle plastered texture.`
+
+---
+
+### Town #4 — Snowdrift Village (`snowdrift`)
+
+#### Sheet S1 — Snowdrift Village Buildings (2×2 on `#FF00FF`)
+> **Prompt:** `2x2 grid of 4 top-down 3/4 view 16-bit JRPG snowy mountain village buildings in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), dark Nordic timber, stone foundations, and thick snow-laden roofs with icicles, warm glowing amber windows, clean dark outlines, isolated on a solid flat pure hot magenta (#FF00FF) background with generous spacing and no cast ground shadows: (top-left) Nordic alpine sun-shrine chapel with steep snow-covered timber roof, carved wooden gable, and warm lantern beside arched doors; (top-right) grand timber mead-hall tavern with smoking stone chimney, elk antlers above the heavy wooden door, and glowing windows; (bottom-left) cozy snow-roofed mountain cottage with stacked firewood under the eaves and stone doorstep; (bottom-right) rugged frost-smith mountain forge with glowing orange furnace hearth, outdoor anvil under a snow-dusted lean-to roof, and steaming chimney.`
+
+#### Sheet S2 — Snowdrift Village Props & Landmarks (2×2 on `#FF00FF`)
+> **Prompt:** `2x2 grid of 4 top-down 3/4 view 16-bit JRPG snowy alpine village props in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), clean dark outlines, isolated on a solid flat pure hot magenta (#FF00FF) background with generous spacing and no ground shadows: (top-left) ancient carved glacial wardstone monolith glowing with pale ice-blue runes; (top-right) wooden alpine cargo sled piled with fur bundles, supply crates, and iron lanterns; (bottom-left) tall snow-covered evergreen pine tree dusted with frost and sparkling icicles; (bottom-right) stone mountain brazier hearth with roaring warm orange flames and glowing embers.`
+
+#### Sheet S3 — Snowdrift Village Seamless Tiles (2×2 edge-to-edge tiles)
+> **Prompt:** `2x2 grid of 4 seamless top-down 16-bit JRPG snowy alpine ground and interior tiles in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), filling each quadrant edge-to-edge with no borders, no grid lines, and no text: (top-left) frosted grey mountain cobblestones lightly dusted with white snow in the cracks; (top-right) shimmering translucent frozen mountain lake ice with subtle pale-blue cracks and frost sheen; (bottom-left) warm dark-oak Nordic lodge interior floorboards with woven wool rug texture; (bottom-right) sturdy hewn pine-log cabin interior wall with stone trim.`
+
+---
+
+### Town #5 — Obsidian Siege Camp (`obsidian_camp`)
+
+#### Sheet O1 — Obsidian Siege Camp Buildings (2×2 on `#FF00FF`)
+> **Prompt:** `2x2 grid of 4 top-down 3/4 view 16-bit JRPG volcanic siege camp structures in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), dark ironwood, basalt stone, and royal blue-and-gold Dawnblade banners contrasting against volcanic iron, clean dark outlines, isolated on a solid flat pure hot magenta (#FF00FF) background with generous spacing and no cast ground shadows: (top-left) fortified stone-and-iron field bastion keep with arched ironbound doorway and Dawnblade sun banners; (top-right) large white-and-gold military field chapel tent with glowing lantern and sun-crest entrance flap for healing and promotions; (bottom-left) dark timber-and-steel siege armory shed with weapon racks, shields, and open double doors; (bottom-right) heavy iron-plated siege watchtower with spiked battlements and glowing signal brazier on top.`
+
+#### Sheet O2 — Obsidian Siege Camp Props & Landmarks (2×2 on `#FF00FF`)
+> **Prompt:** `2x2 grid of 4 top-down 3/4 view 16-bit JRPG military siege camp props in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), clean dark outlines, isolated on a solid flat pure hot magenta (#FF00FF) background with generous spacing and no ground shadows: (top-left) tall wrought-iron volcanic fire brazier blazing with bright orange-gold flames; (top-right) wooden military weapon rack and shield stand holding spears, longswords, and blue-and-gold Dawnblade kite shields; (bottom-left) heavy timber-and-iron siege ballista / supply cannon cart ready for battle; (bottom-right) carved basalt war-monument stone with a glowing golden sun emblem inlaid at its center.`
+
+#### Sheet O3 — Obsidian Siege Camp Seamless Tiles (2×2 edge-to-edge tiles)
+> **Prompt:** `2x2 grid of 4 seamless top-down 16-bit JRPG volcanic siege camp ground and interior tiles in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), filling each quadrant edge-to-edge with no borders, no grid lines, and no text: (top-left) dark volcanic basalt flagstone courtyard paving with subtle warm ash in the mortar; (top-right) packed volcanic ash and charred gravel military camp road with faint wagon tracks; (bottom-left) dark fortified stone fortress interior floor with inlaid iron border trim; (bottom-right) heavy dark basalt fortress interior wall with iron wall brackets.`
+
+---
+
+### Bonus Sheet N2 — Book I Regional Townfolk NPCs (2×2 on `#00FF00`)
+> **Prompt:** `2x2 grid of 4 full-body chibi 2.5-head-tall 16-bit JRPG townfolk NPC sprites facing front-right in crisp hand-painted pixel-art style (Shining Force / SNES RPG style), clean dark outlines, isolated on a solid flat pure chroma green (#00FF00) background with generous spacing and no ground shadows: (top-left) cheerful desert caravan master in cream turban, crimson-and-gold vest, and holding a rolled parchment map; (top-right) wise robed desert nomad scholar wearing turquoise veil and holding a brass astrolabe; (bottom-left) burly Nordic mountain frost-smith in thick fur-lined leather apron holding a glowing forging hammer; (bottom-right) battle-hardened Dawnblade siege quartermaster in blue-and-steel brigandine carrying a clipboard and iron lantern.`
+
