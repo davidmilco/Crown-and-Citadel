@@ -34,7 +34,11 @@ export interface TownNpcDef {
     | 'npc_priestess'
     | 'npc_blacksmith'
     | 'npc_villager'
-    | 'npc_scholar';
+    | 'npc_scholar'
+    | 'npc_innkeeper'
+    | 'npc_bard'
+    | 'npc_child'
+    | 'npc_captain';
   /** Legacy fallback badge color & icon */
   color: string;
   icon: string;

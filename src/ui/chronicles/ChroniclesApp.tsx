@@ -281,35 +281,17 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
-              className={`btn ${campTab === 'town' ? 'gold' : 'ghost'}`}
+              className={`btn ${campTab !== 'overworld' ? 'gold' : 'ghost'}`}
               onClick={() => setCampTab('town')}
             >
               🏘 {t('chronicles.townTab')}
+              {promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
             </button>
             <button
               className={`btn ${campTab === 'overworld' ? 'gold' : 'ghost'}`}
               onClick={() => setCampTab('overworld')}
             >
               🗺 {pickLoc({ en: 'Overworld', es: 'Mapa Mundial', pt: 'Mapa Mundi' }, locale)}
-            </button>
-            <button
-              className={`btn ${campTab === 'war_tent' ? 'gold' : 'ghost'}`}
-              onClick={() => setCampTab('war_tent')}
-            >
-              ⛺ {t('chronicles.warTentTab')}
-            </button>
-            <button
-              className={`btn ${campTab === 'sanctuary' ? 'gold' : 'ghost'}`}
-              onClick={() => setCampTab('sanctuary')}
-            >
-              ⛪ {t('chronicles.sanctuaryTab')}
-              {promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
-            </button>
-            <button
-              className={`btn ${campTab === 'campfire' ? 'gold' : 'ghost'}`}
-              onClick={() => setCampTab('campfire')}
-            >
-              🔥 {t('chronicles.campfireTab')}
             </button>
             <button
               className="btn ghost"
@@ -350,7 +332,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
             overflowY: 'auto',
           }}
         >
-          {campTab === 'town' && (
+          {campTab !== 'overworld' && (
             <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
               <ChroniclesTownCanvas
                 act={currentActiveAct}
@@ -459,36 +441,13 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   }
                 }}
               />
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-                {prologueStage === 'alarm' ? (
+              {prologueStage === 'alarm' && (
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                   <button className="btn gold" onClick={launchPrologueBattle1}>
                     ⚔ {t('chronicles.marchToDawnbridge')}
                   </button>
-                ) : (
-                  <>
-                    <button
-                      className="btn gold"
-                      onClick={() => {
-                        setExplorationLocation(activeTrilogyTown.id, activeTrilogyTown.overworldPos);
-                        setOverworldBook(activeTrilogyTown.book);
-                        setCampTab('overworld');
-                      }}
-                    >
-                      🗺 {pickLoc({ en: 'World Overworld', es: 'Mapa Mundial', pt: 'Mapa Mundi' }, locale)}
-                    </button>
-                    <button className="btn ghost" onClick={() => setCampTab('war_tent')}>
-                      ⚔ {t('chronicles.warTentTab')}
-                    </button>
-                  </>
-                )}
-                <button className="btn ghost" onClick={() => setCampTab('sanctuary')}>
-                  ⛪ {t('chronicles.sanctuaryTab')}
-                  {promotableHeroes.length > 0 ? ` (${promotableHeroes.length}!)` : ''}
-                </button>
-                <button className="btn ghost" onClick={() => setCampTab('campfire')}>
-                  🔥 {t('chronicles.campfireTab')}
-                </button>
-              </div>
+                </div>
+              )}
             </section>
           )}
 
@@ -513,7 +472,31 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           )}
 
           {campTab === 'war_tent' && (
-            <>
+            <div
+              className="modal-backdrop"
+              style={{ zIndex: 82, padding: 16 }}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setCampTab('town');
+              }}
+            >
+              <div
+                style={{
+                  width: 'min(1040px, 95vw)',
+                  maxHeight: '88dvh',
+                  overflowY: 'auto',
+                  background: 'linear-gradient(165deg, #111827 0%, #070c18 100%)',
+                  border: '2px solid rgba(250, 204, 21, 0.5)',
+                  borderRadius: 16,
+                  padding: '18px 20px',
+                  boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <h2 style={{ color: '#fde047', margin: 0 }}>⛺ {t('chronicles.warTentTab')}</h2>
+                  <button className="btn ghost" onClick={() => setCampTab('town')}>
+                    ✕ {pickLoc({ en: 'Return to Town', es: 'Volver al Pueblo', pt: 'Voltar à Vila' }, locale)}
+                  </button>
+                </div>
               {/* Active 11-Hero Battle Squad Bar (appears once >11 heroes are recruited or in Dev Mode) */}
               {recruitedHeroes.length > 11 && (
                 <section
@@ -970,13 +953,37 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   })}
                 </div>
               </section>
-            </>
+              </div>
+            </div>
           )}
 
           {campTab === 'sanctuary' && (
-            <section style={{ maxWidth: 760 }}>
-              <h2 style={{ color: '#fde047' }}>⛪ {t('chronicles.sanctuaryTitle')}</h2>
-              <p className="muted">{t('chronicles.sanctuaryDesc')}</p>
+            <div
+              className="modal-backdrop"
+              style={{ zIndex: 82, padding: 16 }}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setCampTab('town');
+              }}
+            >
+              <section
+                style={{
+                  width: 'min(780px, 94vw)',
+                  maxHeight: '86dvh',
+                  overflowY: 'auto',
+                  background: 'linear-gradient(165deg, #111827 0%, #070c18 100%)',
+                  border: '2px solid rgba(250, 204, 21, 0.5)',
+                  borderRadius: 16,
+                  padding: '18px 20px',
+                  boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <h2 style={{ color: '#fde047', margin: 0 }}>⛪ {t('chronicles.sanctuaryTitle')}</h2>
+                  <button className="btn ghost" onClick={() => setCampTab('town')}>
+                    ✕ {pickLoc({ en: 'Return to Town', es: 'Volver al Pueblo', pt: 'Voltar à Vila' }, locale)}
+                  </button>
+                </div>
+                <p className="muted">{t('chronicles.sanctuaryDesc')}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
                 {recruitedHeroes.map((hid) => {
                   const book = CHRONICLES_HERO_BOOKS[hid];
@@ -1037,29 +1044,56 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   );
                 })}
               </div>
-            </section>
+              </section>
+            </div>
           )}
 
           {campTab === 'campfire' && (
-            <section style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-                  <h2 style={{ color: '#fde047', margin: 0 }}>
-                    🔥 {t('chronicles.campfireBanterTitle')}
-                  </h2>
-                  <button
-                    className="btn ghost"
-                    onClick={() => {
-                      setPrologueStage('peaceful');
-                      setPrologueTalked([]);
-                      setPendingAlarmAfterChat(false);
-                      setCampTab('town');
-                      setCampfireQueue(getPrologueOpeningLines(locale));
-                    }}
-                  >
-                    ▶ {t('chronicles.replayPrologue')}
-                  </button>
-                </div>
+            <div
+              className="modal-backdrop"
+              style={{ zIndex: 82, padding: 16 }}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setCampTab('town');
+              }}
+            >
+              <section
+                style={{
+                  width: 'min(840px, 94vw)',
+                  maxHeight: '86dvh',
+                  overflowY: 'auto',
+                  background: 'linear-gradient(165deg, #111827 0%, #070c18 100%)',
+                  border: '2px solid rgba(250, 204, 21, 0.5)',
+                  borderRadius: 16,
+                  padding: '18px 20px',
+                  boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 18,
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+                    <h2 style={{ color: '#fde047', margin: 0 }}>
+                      🔥 {t('chronicles.campfireBanterTitle')}
+                    </h2>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        className="btn ghost"
+                        onClick={() => {
+                          setPrologueStage('peaceful');
+                          setPrologueTalked([]);
+                          setPendingAlarmAfterChat(false);
+                          setCampTab('town');
+                          setCampfireQueue(getPrologueOpeningLines(locale));
+                        }}
+                      >
+                        ▶ {t('chronicles.replayPrologue')}
+                      </button>
+                      <button className="btn ghost" onClick={() => setCampTab('town')}>
+                        ✕ {pickLoc({ en: 'Return to Town', es: 'Volver al Pueblo', pt: 'Voltar à Vila' }, locale)}
+                      </button>
+                    </div>
+                  </div>
                 <div
                   style={{
                     display: 'grid',
@@ -1142,7 +1176,8 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   </ul>
                 </div>
               </div>
-            </section>
+              </section>
+            </div>
           )}
         </main>
 

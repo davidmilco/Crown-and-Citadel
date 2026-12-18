@@ -1,3 +1,8 @@
+import { STORMPORT_LIVING_TOWN } from '@/engine/chronicles/stormportLivingTown';
+import {
+  isLivingTileWalkable,
+  TIMBERMILL_LIVING_TOWN,
+} from '@/engine/chronicles/timbermillLivingTown';
 import { describe, expect, it } from 'vitest';
 import { CHRONICLES_BATTLES } from '@/engine/chronicles/battles';
 import { CHRONICLES_CAMPFIRE_SCENES } from '@/engine/chronicles/campfire';
@@ -412,5 +417,83 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
     // Percy should receive both his own victory bonus AND the capped party's pooled XP, leveling up!
     expect(res.progress.roster.percy.level).toBeGreaterThan(1);
     expect(res.progress.roster.percy.level).toBeLessThanOrEqual(b1.softCapLevel);
+  });
+
+  it('validates v14.0 Living Towns (Timbermill 7 rooms & Stormport Harbor 6 rooms) with 100% BFS reachability', () => {
+    const livingTowns = [
+      { town: TIMBERMILL_LIVING_TOWN, expectedRooms: 7 },
+      { town: STORMPORT_LIVING_TOWN, expectedRooms: 6 },
+    ];
+    for (const { town: livingTown, expectedRooms } of livingTowns) {
+    const rooms = Object.values(livingTown.rooms);
+    expect(rooms.length, `${livingTown.townId} room count`).toBe(expectedRooms);
+
+    for (const room of rooms) {
+      const cols = room.grid[0].length;
+      expect(room.grid.every((r) => r.length === cols), `Row lengths in ${livingTown.townId}:${room.id}`).toBe(true);
+
+      // Start BFS from default spawn (exterior) or the room's entry door target
+      const start =
+        room.id === livingTown.defaultRoomId
+          ? livingTown.spawn
+          : { x: room.doors[0].x, y: room.doors[0].y };
+      expect(isLivingTileWalkable(room, start.x, start.y), `${livingTown.townId}:${room.id} start walkable`).toBe(true);
+
+      const blocked = new Set<string>([
+        ...room.companionSpots.map((c) => `${c.x},${c.y}`),
+        ...room.npcs.map((n) => `${n.x},${n.y}`),
+        ...room.inspectables.map((i) => `${i.x},${i.y}`),
+        ...Object.values(room.questAnchors ?? {}).map((q) => `${q.x},${q.y}`),
+      ]);
+      const canWalk = (x: number, y: number) => {
+        if (!isLivingTileWalkable(room, x, y)) return false;
+        const ch = room.grid[y][x];
+        if (ch === 'S' || ch === 'W' || ch === 'F') return false;
+        return !blocked.has(`${x},${y}`);
+      };
+      const seen = new Set<string>([`${start.x},${start.y}`]);
+      const q = [start];
+      while (q.length > 0) {
+        const cur = q.shift()!;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cur.x + dx;
+          const ny = cur.y + dy;
+          const k = `${nx},${ny}`;
+          if (!seen.has(k) && canWalk(nx, ny)) {
+            seen.add(k);
+            q.push({ x: nx, y: ny });
+          }
+        }
+      }
+      const canInteract = (tx: number, ty: number) =>
+        seen.has(`${tx},${ty}`) ||
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${tx + dx},${ty + dy}`));
+
+      // Verify every door, return target, NPC, quest anchor, inspectable, companion spot, and interactive tile!
+      for (const d of room.doors) {
+        expect(seen.has(`${d.x},${d.y}`), `${livingTown.townId}:${room.id} door (${d.x},${d.y}) reachable`).toBe(true);
+        const destRoom = livingTown.rooms[d.targetRoomId];
+        expect(destRoom, `Door targetRoomId ${d.targetRoomId}`).toBeDefined();
+        expect(
+          isLivingTileWalkable(destRoom, d.targetX, d.targetY),
+          `${livingTown.townId}:${room.id} -> ${d.targetRoomId} landing (${d.targetX},${d.targetY}) walkable`
+        ).toBe(true);
+      }
+      for (const n of room.npcs) expect(canInteract(n.x, n.y), `${livingTown.townId}:${room.id} NPC ${n.id}`).toBe(true);
+      for (const ins of room.inspectables) expect(canInteract(ins.x, ins.y), `${livingTown.townId}:${room.id} inspect ${ins.id}`).toBe(true);
+      for (const c of room.companionSpots) expect(canInteract(c.x, c.y), `${livingTown.townId}:${room.id} companion (${c.x},${c.y})`).toBe(true);
+      for (const [qid, pos] of Object.entries(room.questAnchors ?? {})) {
+        expect(canInteract(pos.x, pos.y), `${livingTown.townId}:${room.id} quest ${qid}`).toBe(true);
+      }
+      for (let y = 0; y < room.grid.length; y++) {
+        for (let x = 0; x < cols; x++) {
+          const ch = room.grid[y][x];
+          if (ch === 'S' || ch === 'W' || ch === 'F' || ch === 'E') {
+            expect(canInteract(x, y), `${livingTown.townId}:${room.id} tile '${ch}' at (${x},${y})`).toBe(true);
+          }
+        }
+      }
+    }
+    }
   });
 });

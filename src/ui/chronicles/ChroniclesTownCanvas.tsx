@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHRONICLES_HERO_BOOKS, getHeroPromotionTier } from '@/engine/chronicles/roster';
+import { STORMPORT_LIVING_TOWN } from '@/engine/chronicles/stormportLivingTown';
+import { LIVING_TILE_TOWNS } from '@/engine/chronicles/timbermillLivingTown';
+import { ChroniclesLivingTownCanvas } from '@/ui/chronicles/ChroniclesLivingTownCanvas';
 import { AVAILABLE_CHRONICLES_SPRITES } from '@/ui/chronicles/chroniclesSprites';
+
+const ALL_LIVING_TOWNS = {
+  ...LIVING_TILE_TOWNS,
+  stormport: STORMPORT_LIVING_TOWN,
+};
 import type {
   ChroniclesAct,
   ChroniclesCoord,
@@ -186,7 +194,36 @@ function drawNamePill(
   ctx.fillText(text, cx, cy);
 }
 
-export function ChroniclesTownCanvas({
+export function ChroniclesTownCanvas(props: ChroniclesTownCanvasProps) {
+  const living =
+    (!props.prologueStage || props.prologueStage === 'none') && props.book1Town
+      ? ALL_LIVING_TOWNS[props.book1Town.id as keyof typeof ALL_LIVING_TOWNS]
+      : undefined;
+  if (living && props.book1Town) {
+    return (
+      <ChroniclesLivingTownCanvas
+        key={living.townId}
+        livingTown={living}
+        townMeta={props.book1Town}
+        recruitedHeroes={props.recruitedHeroes}
+        promotableCount={props.promotableCount}
+        progress={props.progress}
+        kaelenSpriteKey={props.kaelenSpriteKey}
+        onOpenWarTent={props.onOpenWarTent}
+        onOpenSanctuary={props.onOpenSanctuary}
+        onOpenCampfire={props.onOpenCampfire}
+        onTalkToHero={props.onTalkToHero}
+        onExitToOverworld={props.onExitToOverworld}
+        onTriggerRecruitQuest={props.onTriggerRecruitQuest}
+        onTalkToTownNpc={props.onTalkToTownNpc}
+        onInspectLandmark={props.onInspectLandmark}
+      />
+    );
+  }
+  return <ChroniclesPaintedTownCanvas {...props} />;
+}
+
+function ChroniclesPaintedTownCanvas({
   act,
   recruitedHeroes,
   promotableCount,
