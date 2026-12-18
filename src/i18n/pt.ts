@@ -681,9 +681,9 @@ export const PT_UI: Record<UiKey, string> = {
   'chronicles.cutawayLearned': ' • Aprendeu {skill}!',
   'chronicles.cutawayContinue': 'Continuar ▸',
   'chronicles.prologuePeacefulHint':
-    'Prólogo: Passeie pela Praça de Solaria — fale com 2 Irmãs ou vá ao Portão Leste!',
+    'Prólogo: Passeie por Timbermill — fale com 2 Irmãs ou vá ao Portão Sul!',
   'chronicles.prologueAlarmHint':
-    'ALARME! Invasores de Ironhold no Portão Leste — marche até a Ponte da Aurora!',
+    'ALARME! Invasores de Ironhold no Portão Sul — marche até a Ponte da Aurora!',
   'chronicles.marchToDawnbridge': 'Marchar para Ponte da Aurora (Batalha 1)',
   'chronicles.replayPrologue': 'Rever Prólogo',
   'chronicles.levelUpBanner': 'SUBIU DE NÍVEL!',

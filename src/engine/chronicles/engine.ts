@@ -517,7 +517,7 @@ export function computeElementalAffinity(
  * Bosses deal +40% damage so chapter commanders feel genuinely threatening against a full 10–11 hero squad.
  * Optional `ignoreDefPct` (e.g. 70% for Tilly's Thunder Lance) pierces target DEF and terrain cover!
  */
-function computePhysicalBaseDamage(
+export function computePhysicalBaseDamage(
   actor: ChroniclesUnit,
   target: ChroniclesUnit,
   landEff: number,
@@ -1371,6 +1371,26 @@ export function computeChroniclesForecast(
 }
 
 /**
+ * True when this enemy will not leave its post. Bosses hold until a hero is within 6 tiles
+ * or they are wounded. Other squads hold past 8 tiles (10 if they fly), except on a survive
+ * map and except the late cleanup when three or fewer remain after round 6.
+ */
+export function enemyHoldsPosition(
+  state: ChroniclesBattleState,
+  enemy: ChroniclesUnit,
+  heroes: readonly ChroniclesUnit[]
+): boolean {
+  if (enemy.hp < enemy.maxHp || heroes.length === 0) return false;
+  const nearest = Math.min(...heroes.map((hero) => chroniclesManhattan(enemy, hero)));
+  if (enemy.isBoss) return nearest > 6;
+  if (state.objective === 'survive') return false;
+  const enemiesRemaining = state.units.filter((unit) => unit.faction === 'enemy' && unit.hp > 0).length;
+  if (state.round >= 6 && enemiesRemaining <= 3) return false;
+  const aggroRadius = enemy.flying ? 10 : 8;
+  return nearest > aggroRadius;
+}
+
+/**
  * Tactical Shining Force-style RPG Enemy AI:
  * - Respects Zone Aggro (distant squads hold their posts until heroes approach, except on Survive maps)
  * - Anchors Bosses to their throne/dais until heroes enter their inner sanctum or injure them
@@ -1384,8 +1404,6 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
   const heroes = state.units.filter((u) => u.faction === 'party' && u.hp > 0);
   if (heroes.length === 0) return { type: 'WAIT', moveTo: { x: actor.x, y: actor.y } };
 
-  const enemiesRemaining = state.units.filter((u) => u.faction === 'enemy' && u.hp > 0).length;
-  const injured = actor.hp < actor.maxHp;
   const lowHp = actor.hp < actor.maxHp * 0.45;
   const isRanged =
     actor.minRange >= 2 ||
@@ -1407,18 +1425,9 @@ export function chooseChroniclesEnemyAction(state: ChroniclesBattleState): Chron
     actor.enemyArchetype === 'minotaur' ||
     actor.enemyArchetype === 'yeti';
 
-  const curNearestHeroDist = Math.min(...heroes.map((h) => chroniclesManhattan(actor, h)));
-  const isSurvive = state.objective === 'survive';
-  // Bosses stay anchored to their dais/sanctum until heroes approach within 6 tiles or wound them
-  const bossHoldingDais = Boolean(actor.isBoss) && !injured && curNearestHeroDist > 6;
-  // Distant squads hold formation until heroes enter their aggro zone (or late-game cleanup)
-  const aggroRadius = actor.flying ? 10 : 8;
-  const garrisonHoldingPost =
-    !isSurvive &&
-    !actor.isBoss &&
-    !injured &&
-    curNearestHeroDist > aggroRadius &&
-    !(state.round >= 6 && enemiesRemaining <= 3);
+  const holdingPost = enemyHoldsPosition(state, actor, heroes);
+  const bossHoldingDais = Boolean(actor.isBoss) && holdingPost;
+  const garrisonHoldingPost = !actor.isBoss && holdingPost;
 
   const countAdjacentMeleeHeroes = (coord: ChroniclesCoord) =>
     heroes.filter((h) => h.minRange === 1 && chroniclesManhattan(coord, h) === 1).length;

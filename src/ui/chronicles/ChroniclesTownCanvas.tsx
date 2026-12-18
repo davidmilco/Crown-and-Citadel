@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHRONICLES_HERO_BOOKS, getHeroPromotionTier } from '@/engine/chronicles/roster';
+import { DUSTWATER_LIVING_TOWN } from '@/engine/chronicles/dustwaterLivingTown';
+import { OBSIDIAN_CAMP_LIVING_TOWN } from '@/engine/chronicles/obsidianCampLivingTown';
+import { SNOWDRIFT_LIVING_TOWN } from '@/engine/chronicles/snowdriftLivingTown';
 import { STORMPORT_LIVING_TOWN } from '@/engine/chronicles/stormportLivingTown';
 import { LIVING_TILE_TOWNS } from '@/engine/chronicles/timbermillLivingTown';
 import { ChroniclesLivingTownCanvas } from '@/ui/chronicles/ChroniclesLivingTownCanvas';
@@ -8,6 +11,9 @@ import { AVAILABLE_CHRONICLES_SPRITES } from '@/ui/chronicles/chroniclesSprites'
 const ALL_LIVING_TOWNS = {
   ...LIVING_TILE_TOWNS,
   stormport: STORMPORT_LIVING_TOWN,
+  dustwater: DUSTWATER_LIVING_TOWN,
+  snowdrift: SNOWDRIFT_LIVING_TOWN,
+  obsidian_camp: OBSIDIAN_CAMP_LIVING_TOWN,
 };
 import type {
   ChroniclesAct,
@@ -195,10 +201,9 @@ function drawNamePill(
 }
 
 export function ChroniclesTownCanvas(props: ChroniclesTownCanvasProps) {
-  const living =
-    (!props.prologueStage || props.prologueStage === 'none') && props.book1Town
-      ? ALL_LIVING_TOWNS[props.book1Town.id as keyof typeof ALL_LIVING_TOWNS]
-      : undefined;
+  const living = props.book1Town
+    ? ALL_LIVING_TOWNS[props.book1Town.id as keyof typeof ALL_LIVING_TOWNS]
+    : undefined;
   if (living && props.book1Town) {
     return (
       <ChroniclesLivingTownCanvas
@@ -209,6 +214,9 @@ export function ChroniclesTownCanvas(props: ChroniclesTownCanvasProps) {
         promotableCount={props.promotableCount}
         progress={props.progress}
         kaelenSpriteKey={props.kaelenSpriteKey}
+        prologueStage={props.prologueStage}
+        prologueHint={props.prologueHint}
+        onReachEastGate={props.onReachEastGate}
         onOpenWarTent={props.onOpenWarTent}
         onOpenSanctuary={props.onOpenSanctuary}
         onOpenCampfire={props.onOpenCampfire}

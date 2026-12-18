@@ -1,3 +1,6 @@
+import { DUSTWATER_LIVING_TOWN } from '@/engine/chronicles/dustwaterLivingTown';
+import { OBSIDIAN_CAMP_LIVING_TOWN } from '@/engine/chronicles/obsidianCampLivingTown';
+import { SNOWDRIFT_LIVING_TOWN } from '@/engine/chronicles/snowdriftLivingTown';
 import { STORMPORT_LIVING_TOWN } from '@/engine/chronicles/stormportLivingTown';
 import {
   isLivingTileWalkable,
@@ -419,10 +422,13 @@ describe('Version 11.5 — Dawnblade Saga Full Trilogy (Books I–III)', () => {
     expect(res.progress.roster.percy.level).toBeLessThanOrEqual(b1.softCapLevel);
   });
 
-  it('validates v14.0 Living Towns (Timbermill 7 rooms & Stormport Harbor 6 rooms) with 100% BFS reachability', () => {
+  it('validates all 5 Book I Living Towns (28 rooms total) with 100% BFS reachability', () => {
     const livingTowns = [
       { town: TIMBERMILL_LIVING_TOWN, expectedRooms: 7 },
       { town: STORMPORT_LIVING_TOWN, expectedRooms: 6 },
+      { town: DUSTWATER_LIVING_TOWN, expectedRooms: 5 },
+      { town: SNOWDRIFT_LIVING_TOWN, expectedRooms: 5 },
+      { town: OBSIDIAN_CAMP_LIVING_TOWN, expectedRooms: 5 },
     ];
     for (const { town: livingTown, expectedRooms } of livingTowns) {
     const rooms = Object.values(livingTown.rooms);

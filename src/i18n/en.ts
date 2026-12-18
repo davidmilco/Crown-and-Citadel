@@ -678,9 +678,9 @@ export const EN_UI = {
   'chronicles.cutawayLearned': ' • Learned {skill}!',
   'chronicles.cutawayContinue': 'Continue ▸',
   'chronicles.prologuePeacefulHint':
-    'Prologue: Stroll Solaria Square — chat with 2 Sisters or head to the Eastern Gate!',
+    'Prologue: Stroll Timbermill — chat with 2 Sisters, or head south to the town gate!',
   'chronicles.prologueAlarmHint':
-    'ALARM! Ironhold raiders sighted at the Eastern Gate — march out to Dawnbridge!',
+    'ALARM! Ironhold raiders sighted at the South Gate — march out to Dawnbridge!',
   'chronicles.marchToDawnbridge': 'March to Dawnbridge (Battle 1)',
   'chronicles.replayPrologue': 'Replay Prologue',
   'chronicles.levelUpBanner': 'LEVEL UP!',

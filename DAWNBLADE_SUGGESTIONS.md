@@ -28,7 +28,7 @@ What a player actually receives between fights:
 | Act openers | Two lines each, and only for Acts II–V. `getActInterludeLines` in `src/engine/chronicles/prologue.ts` has no scenes for Acts VI–XV. The camp screen asks for them and gets nothing back. |
 | Campfire | Optional character banter in `src/engine/chronicles/campfire.ts`. Marching from the war tent skips it. |
 
-The goal lives in act subtitles, then leaves the screen.
+The goal lives in act subtitles, then leaves the screen. The beat-by-beat plan for putting it back is in `DAWNBLADE_STORY_OVERHAUL.md`.
 
 ### Do this
 

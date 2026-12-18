@@ -40,8 +40,12 @@ export interface LivingTownRoomDef {
   id: string;
   name: LocText;
   isInterior: boolean;
-  /** Optional water style: 'coast' uses turquoise coast/water.png; defaults to river water.png */
-  waterStyle?: 'river' | 'coast';
+  /** Optional water/liquid style: 'river' | 'coast' | 'oasis' | 'ice' | 'lava' */
+  waterStyle?: 'river' | 'coast' | 'oasis' | 'ice' | 'lava';
+  /** Optional canvas clear color outside map bounds */
+  backdropColor?: string;
+  /** Optional per-character tile PNG overrides so every biome uses its own bespoke tile set */
+  tileOverrides?: Partial<Record<string, string>>;
   /** Optional Overworld exit banner position */
   exitBanner?: { x: number; y: number; label: LocText };
   /**

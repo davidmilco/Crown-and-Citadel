@@ -548,11 +548,27 @@ const STORMPORT_HARBORMASTER: LivingTownRoomDef = {
       },
       dialogueStages: [
         {
+          minCleared: 6,
+          text: {
+            en: 'The docks are holding. An axe-sentinel named Bram is still fighting on the southern pier — he will not last another tide alone.',
+            es: 'Los muelles resisten. Un centinela con hacha llamado Bram sigue peleando en el muelle sur — no aguantará otra marea solo.',
+            pt: 'As docas estão resistindo. Um sentinela de machado chamado Bram ainda luta no píer sul — ele não aguenta outra maré sozinho.',
+          },
+        },
+        {
+          minCleared: 7,
+          text: {
+            en: 'Bram took the company’s banner. The saltmarsh is the last dry road to the Sunken Seal.',
+            es: 'Bram tomó el estandarte de la compañía. El pantano salado es el último camino seco hacia el Sello Hundido.',
+            pt: 'Bram tomou o estandarte da companhia. O pântano salgado é a última estrada seca até o Selo Submerso.',
+          },
+        },
+        {
           minCleared: 10,
           text: {
-            en: 'With Vespera driven back, our charts point inland across the Redrock Canyons toward Dustwater Oasis — Elder Aldric awaits you there!',
-            es: 'Con Vespera derrotada, nuestras cartas señalan hacia el Oasis de Dustwater — ¡el Sabio Aldric te espera allá!',
-            pt: 'Com Vespera derrotada, nossas cartas apontam para o Oásis Dustwater — o Ancião Aldric espera por você lá!',
+            en: 'Vespera has fled, and the outer ward of the Sunken Seal is shattered. Two Seals remain — one past the Redrock Canyons, one in Frostpeak. Our charts still point inland to Dustwater Oasis, where Elder Aldric is waiting.',
+            es: 'Vespera huyó y el recinto exterior del Sello Hundido se rompió. Quedan dos Sellos: uno tras los Cañones Rojos y otro en Cumbre Helada. Nuestras cartas siguen señalando el Oasis de Dustwater, donde espera el Anciano Aldric.',
+            pt: 'Vespera fugiu, e a ala externa do Selo Submerso se quebrou. Restam dois Selos — um além dos Desfiladeiros Rubros, outro no Pico Gelado. Nossas cartas ainda apontam para o Oásis Dustwater, onde o Ancião Aldric espera.',
           },
         },
         {

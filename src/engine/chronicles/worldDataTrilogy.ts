@@ -17,6 +17,7 @@ import {
   type TownInspectableDef,
   type TownNpcDef,
 } from '@/engine/chronicles/worldData';
+import { getActGoal } from '@/engine/chronicles/prologue';
 import type { LanguageId } from '@/i18n';
 
 export type TrilogyTownId =
@@ -1282,6 +1283,14 @@ export function getTrilogyObjective(
 
   const nextNode = cfg.battleNodes.find((n) => n.battleNumber === nextBattleNumber);
   if (nextNode) {
+    const actGoal = getActGoal(nextNode.act, lang);
+    if (actGoal) {
+      return {
+        text: actGoal,
+        battleNumber: nextNode.battleNumber,
+        isQuest: false,
+      };
+    }
     const label = pickLoc(nextNode.shortName, lang);
     return {
       text: pickLoc(

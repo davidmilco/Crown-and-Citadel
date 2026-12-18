@@ -99,12 +99,22 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/wren.jpg',
         text: 'And the old Sun Shrine still glows across the river. If anyone takes a hard hit, fall back to its light!',
       },
+      {
+        speaker: 'Wren',
+        portraitUrl: './portraits/wren.jpg',
+        text: 'If this bridge stays in Ironhold hands, the raid reaches the mill by nightfall.',
+      },
     ],
     victoryLines: [
       {
-        speaker: 'Tilly',
-        portraitUrl: './portraits/tilly.jpg',
-        text: 'Dawnbridge is ours! Smoke is rising from Timbermill Village just up the road — let’s ride!',
+        speaker: 'Millhand',
+        portraitUrl: './portraits/scout.jpg',
+        text: 'The ballista is wreckage. You held the bridge.',
+      },
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'Timbermill is next. If we are not there by dark, the raid reaches the mill.',
       },
     ],
     grid: [
@@ -163,6 +173,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/kaelen.jpg',
         text: 'Use the cobblestone alleys to flank their archers. Drive every last raider out of Timbermill!',
       },
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'These streets are the company’s home. A raider in the square means the families behind the chapel.',
+      },
     ],
     victoryLines: [
       {
@@ -213,6 +228,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Sera',
         portraitUrl: './portraits/sera.jpg',
         text: 'Thank the sun you’re here! Ironhold scouts cornered me near the forest shrine. Stand close — my Heal spells will keep everyone fighting!',
+      },
+      {
+        speaker: 'Sera',
+        portraitUrl: './portraits/sera.jpg',
+        text: 'The wounded in these trees will not last until Border Keep without a healer on the road.',
       },
       {
         speaker: 'Kaelen',
@@ -271,6 +291,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Tilly',
         portraitUrl: './portraits/tilly.jpg',
         text: 'Two bridges across the Suncrest River — if we split our strike force, their heavy knights can’t plug both!',
+      },
+      {
+        speaker: 'Tilly',
+        portraitUrl: './portraits/tilly.jpg',
+        text: 'Varek’s scouts are holding this ford to buy the keep another day.',
       },
       {
         speaker: 'Mona',
@@ -413,6 +438,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/percy.jpg',
         text: 'Ironhold marines are swarming the coastal piers! We need to secure the harbor before they unload siege engines!',
       },
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'If the fleet digs into these docks, the road to the temple is gone.',
+      },
     ],
     victoryLines: [
       {
@@ -470,12 +500,22 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         text: 'Haha! About time reinforcements showed up! Point my battleaxe at their heaviest knights and watch their armor crack!',
       },
       {
+        speaker: 'Bram',
+        portraitUrl: './portraits/bram.jpg',
+        text: 'I cannot hold this pier through another tide. Stand with me, or the landing is theirs.',
+      },
+      {
         speaker: 'Wren',
         portraitUrl: './portraits/wren.jpg',
         text: 'Glad to have you on the frontline, Bram! Sweep the pier and cut off Admiral Vespera’s landing party!',
       },
     ],
     victoryLines: [
+      {
+        speaker: 'Bram',
+        portraitUrl: './portraits/bram.jpg',
+        text: 'The pier is ours, and so is my axe. I take the Dawnblade banner.',
+      },
       {
         speaker: 'Bram',
         portraitUrl: './portraits/bram.jpg',
@@ -532,6 +572,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Rowan',
         portraitUrl: './portraits/rowan.jpg',
         text: 'Watch your footing — deep water channels split the marsh. Percy and my arrows will have to cover our flank!',
+      },
+      {
+        speaker: 'Sera',
+        portraitUrl: './portraits/sera.jpg',
+        text: 'This causeway is the last dry path. Past it, Vespera is already in the hall.',
       },
     ],
     victoryLines: [
@@ -590,6 +635,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Mona',
         portraitUrl: './portraits/mona.jpg',
         text: 'Ancient temple pillars everywhere — use the stonework for cover while we close in on Vespera’s mages!',
+      },
+      {
+        speaker: 'Mona',
+        portraitUrl: './portraits/mona.jpg',
+        text: 'This courtyard is the lock on the Seal hall. She is on the other side of it.',
       },
     ],
     victoryLines: [
@@ -727,6 +777,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/tilly.jpg',
         text: 'Wide redrock plateaus — perfect ground for a cavalry charge! Watch those cliff ridges for crossbowmen!',
       },
+      {
+        speaker: 'Elder Aldric',
+        portraitUrl: './portraits/sage.jpg',
+        text: 'This road feeds Malakor’s army. Every wagon that gets past us reaches the second Seal.',
+      },
     ],
     victoryLines: [
       {
@@ -792,6 +847,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/bram.jpg',
         text: 'Rock walls on both sides! Put me and Wren in front to break their shield line while Mona rains fire overhead!',
       },
+      {
+        speaker: 'Wren',
+        portraitUrl: './portraits/wren.jpg',
+        text: 'This gorge is the ambush they planned. Breaking through is the only way the Seal does not get another week.',
+      },
     ],
     victoryLines: [
       {
@@ -856,6 +916,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/sera.jpg',
         text: 'Hold the oasis square! The townsfolk opened the side alleys so our squad can outflank Ironhold’s garrison!',
       },
+      {
+        speaker: 'Tilly',
+        portraitUrl: './portraits/tilly.jpg',
+        text: 'The oasis is the last water before the fortress. Lose the square and the march stops.',
+      },
     ],
     victoryLines: [
       {
@@ -916,6 +981,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
         text: 'Tight stone tunnels underground! Keep Sera and Aldric protected behind our heavy hitters as we clear the mine!',
+      },
+      {
+        speaker: 'Bram',
+        portraitUrl: './portraits/bram.jpg',
+        text: 'The ore in this mine is the armor on Garrick’s gate.',
       },
     ],
     victoryLines: [
@@ -1060,6 +1130,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         text: 'Dawnblade Company? Perfect timing — Ironhold frost-raiders are sealing the mountain pass. Watch my Frost Waltz slice right through them!',
       },
       {
+        speaker: 'Lyra',
+        portraitUrl: './portraits/lyra.jpg',
+        text: 'This pass is Kael’s door. If his sentries hold it, Snowdrift burns before we arrive.',
+      },
+      {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
         text: 'Welcome aboard, Lyra! Claim the ridge shrine and push through the snowdrifts!',
@@ -1133,6 +1208,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Percy',
         portraitUrl: './portraits/percy.jpg',
         text: 'The ice in the middle of Mirror Lake is too thin to cross on foot! Split along the east and west shores while I watch the sky for Rime Wyverns!',
+      },
+      {
+        speaker: 'Percy',
+        portraitUrl: './portraits/percy.jpg',
+        text: 'The lake road splits. The long way reaches Snowdrift too late.',
       },
     ],
     victoryLines: [
@@ -1289,12 +1369,17 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/mona.jpg',
         text: 'Rows of iron War Golems activating on the foundry floor! Hit them with Blaze, Freeze, and Bolt — magic melts right through their plating!',
       },
+      {
+        speaker: 'Warden Garrick',
+        portraitUrl: './portraits/garrick.jpg',
+        text: 'This floor feeds the spire. Take it and Kael’s cannons go hungry.',
+      },
     ],
     victoryLines: [
       {
         speaker: 'Warden Garrick',
         portraitUrl: './portraits/garrick.jpg',
-        text: 'The lower furnaces are cold! High Artificer Kael has retreated up to the Ice Spire Citadel — finish him!',
+        text: 'The lower furnaces are cold, and the crane span is ours! High Artificer Kael has retreated up to the Ice Spire Citadel — finish him!',
       },
     ],
     // Molten iron foundry with lava channels & dark obsidian forge walkways!
@@ -1437,8 +1522,18 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/wren.jpg',
         text: 'The sky burns crimson over the Ashfall Wastes. Malakor has thrown his Royal Dreadguard onto the field — hold formation!',
       },
+      {
+        speaker: 'Kaelen',
+        portraitUrl: './portraits/kaelen.jpg',
+        text: 'This waste is the last open ground. Past it, Malakor chooses the roads.',
+      },
     ],
     victoryLines: [
+      {
+        speaker: 'Wren',
+        portraitUrl: './portraits/wren.jpg',
+        text: 'The vent is dead. From this span I can see the citadel gate.',
+      },
       {
         speaker: 'Kaelen',
         portraitUrl: './portraits/kaelen.jpg',
@@ -1509,6 +1604,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         portraitUrl: './portraits/tilly.jpg',
         text: 'A shattered triple-span bridge over a sea of lava — and archers perched in the side alcoves! Keep Sera’s Aura ready and punch straight through!',
       },
+      {
+        speaker: 'Elder Aldric',
+        portraitUrl: './portraits/sage.jpg',
+        text: 'The causeway is the throat of the citadel. Hold it and the throne is a siege, not a march.',
+      },
     ],
     victoryLines: [
       {
@@ -1576,6 +1676,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Warden Garrick',
         portraitUrl: './portraits/garrick.jpg',
         text: 'I built these inner walls myself — hit the north and south barbican gates simultaneously so their Bastion Champions can’t reinforce both!',
+      },
+      {
+        speaker: 'Bram',
+        portraitUrl: './portraits/bram.jpg',
+        text: 'The bastion is the shield wall in front of the cathedral.',
       },
     ],
     victoryLines: [
@@ -1653,6 +1758,11 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         speaker: 'Elder Aldric',
         portraitUrl: './portraits/sage.jpg',
         text: 'Malakor’s High Vicars are entrenched in both transept wings! Clear the side chapels before charging up the central nave!',
+      },
+      {
+        speaker: 'Sera',
+        portraitUrl: './portraits/sera.jpg',
+        text: 'The vicars are keeping the last Seal lit. Break the nave and it starts to flicker.',
       },
     ],
     victoryLines: [
@@ -1743,9 +1853,9 @@ const CHRONICLES_BOOK1_BATTLES: ChroniclesBattleDef[] = [
         text: 'High Regent Malakor has fallen! Sunlight is breaking through the obsidian vault — the Obsidian Seal is shattered forever!',
       },
       {
-        speaker: 'Kaelen',
-        portraitUrl: './portraits/kaelen.jpg',
-        text: 'Peace returns to Solaria! Thank you for leading the Dawnblade Company through every single battle, Commander!',
+        speaker: 'Elder Aldric',
+        portraitUrl: './portraits/sage.jpg',
+        text: 'That shattering felt like a door opening, not a lock closing. The sea has gone quiet in a way I do not trust.',
       },
     ],
     // 18x20 Vertical South-to-North Final Boss Sanctum — lava-ringed balconies & grand causeway ascending to Malakor's Obsidian Dais!

@@ -38,7 +38,11 @@ export interface TownNpcDef {
     | 'npc_innkeeper'
     | 'npc_bard'
     | 'npc_child'
-    | 'npc_captain';
+    | 'npc_captain'
+    | 'npc_caravan_master'
+    | 'npc_nomad_scholar'
+    | 'npc_frost_smith'
+    | 'npc_quartermaster';
   /** Legacy fallback badge color & icon */
   color: string;
   icon: string;

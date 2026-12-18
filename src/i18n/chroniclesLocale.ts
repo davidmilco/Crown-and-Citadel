@@ -505,11 +505,19 @@ const BATTLE_LOCALE: Record<
         es: 'Y el antiguo Santuario Solar aún brilla al otro lado del río. ¡Si alguien recibe un golpe duro, busque su luz!',
         pt: 'E o antigo Santuário Solar ainda brilha do outro lado do rio. Se alguém levar um golpe duro, busque sua luz!',
       },
+      {
+        es: 'Si este puente sigue en manos de Ironhold, la incursión llega al molino al anochecer.',
+        pt: 'Se esta ponte continuar nas mãos de Ironhold, o ataque chega ao moinho ao anoitecer.',
+      },
     ],
     victory: [
       {
-        es: '¡Puente del Alba es nuestro! Sube humo desde la Aldea de Timbermill — ¡cabalguemos hacia allá!',
-        pt: 'A Ponte da Aurora é nossa! Fumaça sobe da Vila de Timbermill — vamos cavalgar até lá!',
+        es: 'La balista es escombros. Sostuvieron el puente.',
+        pt: 'A balista virou destroços. Vocês seguraram a ponte.',
+      },
+      {
+        es: 'Timbermill es lo siguiente. Si no llegamos antes de que oscurezca, la incursión alcanza el molino.',
+        pt: 'Timbermill é o próximo. Se não chegarmos antes de escurecer, o ataque alcança o moinho.',
       },
     ],
   },
@@ -524,6 +532,10 @@ const BATTLE_LOCALE: Record<
       {
         es: 'Usen los callejones para flanquear a sus arqueros. ¡Echemos a cada saqueador de Timbermill!',
         pt: 'Usem os becos para flanquear os arqueiros. Vamos expulsar cada invasor de Timbermill!',
+      },
+      {
+        es: 'Estas calles son el hogar de la compañía. Un saqueador en la plaza significa las familias detrás de la capilla.',
+        pt: 'Estas ruas são o lar da companhia. Um invasor na praça significa as famílias atrás da capela.',
       },
     ],
     victory: [
@@ -540,6 +552,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Gracias al sol que llegaron! Los exploradores me acorralaron junto al santuario. ¡Mis curaciones los mantendrán en pie!',
         pt: 'Graças ao sol vocês chegaram! Os batedores me cercaram junto ao santuário. Minhas curas manterão todos de pé!',
+      },
+      {
+        es: 'Los heridos entre estos árboles no llegarán al Fuerte Fronterizo sin un sanador en el camino.',
+        pt: 'Os feridos nestas árvores não aguentam até o Forte da Fronteira sem um curandeiro na estrada.',
       },
       {
         es: '¡Bienvenida, Sera! ¡Usen la espesura del bosque como cobertura y hagan retroceder a estos exploradores!',
@@ -560,6 +576,10 @@ const BATTLE_LOCALE: Record<
       {
         es: 'Dos puentes sobre el río — ¡si dividimos el ataque, sus caballeros pesados no podrán bloquear ambos!',
         pt: 'Duas pontes sobre o rio — se dividirmos o ataque, os cavaleiros pesados não conseguirão bloquear as duas!',
+      },
+      {
+        es: 'Los exploradores de Varek sostienen este vado para ganar otro día al fuerte.',
+        pt: 'Os batedores de Varek seguram este vau para ganhar mais um dia para o forte.',
       },
       {
         es: '¡Agrúpenlos en la entrada del puente y mi Llamarada 2 arrasará a todos a la vez!',
@@ -605,6 +625,10 @@ const BATTLE_LOCALE: Record<
         es: '¡Los marinos de Ironhold invaden los muelles! ¡Aseguremos el puerto antes de que bajen máquinas de asedio!',
         pt: 'Os fuzileiros de Ironhold invadem as docas! Vamos proteger o porto antes que descarreguem armas de cerco!',
       },
+      {
+        es: 'Si la flota se atrinchera en estos muelles, el camino al templo se pierde.',
+        pt: 'Se a frota se entrincheirar nestas docas, a estrada até o templo se perde.',
+      },
     ],
     victory: [
       {
@@ -622,11 +646,19 @@ const BATTLE_LOCALE: Record<
         pt: 'Haha! Já estava na hora de chegarem reforços! Apontem meu machado para os cavaleiros e vejam a armadura rachar!',
       },
       {
+        es: 'No puedo sostener este muelle otra marea. Quédense conmigo, o el desembarco es de ellos.',
+        pt: 'Não consigo segurar este píer por mais uma maré. Fiquem comigo, ou o desembarque é deles.',
+      },
+      {
         es: '¡Bienvenido a la vanguardia, Bram! ¡Despejemos el muelle y cortemos el desembarco de Vespera!',
         pt: 'Bem-vindo à vanguarda, Bram! Vamos limpar o píer e barrar o desembarque de Vespera!',
       },
     ],
     victory: [
+      {
+        es: 'El muelle es nuestro, y también mi hacha. Tomo el estandarte de la Compañía del Alba.',
+        pt: 'O píer é nosso, e meu machado também. Eu tomo o estandarte da Companhia da Aurora.',
+      },
       {
         es: '¡Gran pelea! El buque de Vespera se retiró al Pantano Salado — ¡va directo al Templo Hundido!',
         pt: 'Bela luta! O navio de Vespera recuou para o Pântano Salgado — ela vai direto ao Templo Submerso!',
@@ -640,6 +672,10 @@ const BATTLE_LOCALE: Record<
       {
         es: 'Cuidado al pisar: canales profundos dividen el pantano. ¡Percy y mis flechas cubrirán los flancos!',
         pt: 'Cuidado onde pisam: canais fundos dividem o pântano. Percy e minhas flechas cobrirão os flancos!',
+      },
+      {
+        es: 'Esta calzada es el último camino seco. Más allá, Vespera ya está en el salón.',
+        pt: 'Esta calçada é o último caminho seco. Além dela, Vespera já está no salão.',
       },
     ],
     victory: [
@@ -656,6 +692,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Columnas antiguas por todas partes! Usen la piedra como cobertura mientras avanzamos sobre los magos de Vespera.',
         pt: 'Colunas antigas por toda parte! Usem a pedra como cobertura enquanto avançamos sobre os magos de Vespera.',
+      },
+      {
+        es: 'Este patio es la cerradura del salón del Sello. Ella está al otro lado.',
+        pt: 'Este pátio é a fechadura do salão do Selo. Ela está do outro lado.',
       },
     ],
     victory: [
@@ -697,6 +737,10 @@ const BATTLE_LOCALE: Record<
         es: '¡Amplias mesetas rojas — terreno perfecto para una carga de caballería! ¡Cuidado con los ballesteros en los riscos!',
         pt: 'Planaltos amplos — terreno perfeito para uma carga de cavalaria! Cuidado com os besteiros nos penhascos!',
       },
+      {
+        es: 'Este camino alimenta el ejército de Malakor. Cada carreta que nos pase llega al segundo Sello.',
+        pt: 'Esta estrada alimenta o exército de Malakor. Cada carroça que passar por nós chega ao segundo Selo.',
+      },
     ],
     victory: [
       {
@@ -712,6 +756,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Muros de roca a ambos lados! ¡Póngannos a Wren y a mí al frente mientras Mona lanza fuego por arriba!',
         pt: 'Paredões de rocha dos dois lados! Coloquem eu e Wren na frente enquanto Mona lança fogo por cima!',
+      },
+      {
+        es: 'Este desfiladero es la emboscada que planearon. Abrir paso es la única forma de que el Sello no gane otra semana.',
+        pt: 'Este desfiladeiro é a emboscada que eles planejaram. Romper é o único jeito de o Selo não ganhar mais uma semana.',
       },
     ],
     victory: [
@@ -729,6 +777,10 @@ const BATTLE_LOCALE: Record<
         es: '¡Sostengan la plaza del oasis! ¡Los habitantes abrieron los callejones laterales para flanquearlos!',
         pt: 'Segurem a praça do oásis! Os moradores abriram os becos laterais para flanquearmos a guarnição!',
       },
+      {
+        es: 'El oasis es la última agua antes de la fortaleza. Si perdemos la plaza, la marcha se detiene.',
+        pt: 'O oásis é a última água antes da fortaleza. Se perdermos a praça, a marcha para.',
+      },
     ],
     victory: [
       {
@@ -744,6 +796,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Túneles de piedra estrechos! ¡Protejan a Sera y a Aldric detrás de nuestra vanguardia!',
         pt: 'Túneis de pedra estreitos! Protejam Sera e Aldric atrás da nossa vanguarda!',
+      },
+      {
+        es: 'El mineral de esta mina es la armadura de la puerta de Garrick.',
+        pt: 'O minério desta mina é a armadura do portão de Garrick.',
       },
     ],
     victory: [
@@ -786,6 +842,10 @@ const BATTLE_LOCALE: Record<
         pt: 'A Companhia da Aurora? Bem na hora! Invasores estão fechando o passo. Vejam minha Valsa Glacial abrir caminho!',
       },
       {
+        es: 'Este paso es la puerta de Kael. Si sus centinelas lo sostienen, Aldea Nevada arde antes de que lleguemos.',
+        pt: 'Este passo é a porta de Kael. Se as sentinelas dele o segurarem, Vila Nevada queima antes de chegarmos.',
+      },
+      {
         es: '¡Bienvenida, Lyra! ¡Tomen el santuario de la cresta y avancemos entre la nieve!',
         pt: 'Bem-vinda, Lyra! Tomem o santuário da crista e avancem pela neve!',
       },
@@ -804,6 +864,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Guivernos glaciares patrullando el lago helado! ¡Crucen por los puentes de madera!',
         pt: 'Wyverns glaciais patrulhando o lago congelado! Atravessem pelas pontes de madeira!',
+      },
+      {
+        es: 'El camino del lago se divide. El camino largo llega demasiado tarde a Aldea Nevada.',
+        pt: 'A estrada do lago se divide. O caminho longo chega tarde demais a Vila Nevada.',
       },
     ],
     victory: [
@@ -841,11 +905,15 @@ const BATTLE_LOCALE: Record<
         es: '¡Gólems de guerra activándose en la fundición! ¡Golpéenlos con Llamarada, Hielo y Rayo — la magia funde su acero!',
         pt: 'Golens de guerra ativando na fundição! Ataquem com Chama, Gelo e Raio — a magia derrete a blindagem deles!',
       },
+      {
+        es: 'Este piso alimenta la aguja. Tómenlo y los cañones de Kael se quedan sin munición.',
+        pt: 'Este piso alimenta a agulha. Tomem-no e os canhões de Kael ficam famintos.',
+      },
     ],
     victory: [
       {
-        es: '¡Los hornos cayeron! ¡El Alto Artífice Kael huyó a la Ciudadela de la Aguja Helada — acabemos con él!',
-        pt: 'As fornalhas apagaram! O Alto Artífice Kael recuou para a Cidadela do Pico de Gelo — vamos detê-lo!',
+        es: '¡Los hornos inferiores están fríos, y el tramo de la grúa es nuestro! ¡El Alto Artífice Kael se retiró a la Ciudadela de la Aguja Helada — acabemos con él!',
+        pt: 'As fornalhas inferiores estão frias, e o vão do guindaste é nosso! O Alto Artífice Kael recuou para a Cidadela do Pico de Gelo — vamos detê-lo!',
       },
     ],
   },
@@ -877,8 +945,16 @@ const BATTLE_LOCALE: Record<
         es: 'El cielo arde carmesí sobre los Yermos. ¡Malakor desplegó a su Guardia Real — mantengan la formación!',
         pt: 'O céu arde em carmesim sobre os Ermos. Malakor enviou a Guarda Real — mantenham a formação!',
       },
+      {
+        es: 'Este yermo es el último terreno abierto. Más allá, Malakor elige los caminos.',
+        pt: 'Este ermo é o último terreno aberto. Além dele, Malakor escolhe as estradas.',
+      },
     ],
     victory: [
+      {
+        es: 'El respiradero está muerto. Desde este tramo veo la puerta de la ciudadela.',
+        pt: 'A chaminé está morta. Deste vão eu vejo o portão da cidadela.',
+      },
       {
         es: '¡Entre las nubes de ceniza — la Calzada Quebrada! ¡Cada paso nos acerca al fin de esta guerra!',
         pt: 'Entre as nuvens de cinza — a Calçada Partida! Cada passo nos aproxima do fim desta guerra!',
@@ -892,6 +968,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Un estrecho puente de obsidiana sobre el abismo! ¡Preparen el Aura de Sera y avancemos sin dudar!',
         pt: 'Uma ponte estreita de obsidiana sobre o abismo! Preparem a Aura de Sera e vamos atravessar com tudo!',
+      },
+      {
+        es: 'La calzada es la garganta de la ciudadela. Si la sostenemos, el trono es un asedio, no una marcha.',
+        pt: 'A calçada é a garganta da cidadela. Se a segurarmos, o trono é um cerco, não uma marcha.',
       },
     ],
     victory: [
@@ -909,6 +989,10 @@ const BATTLE_LOCALE: Record<
         es: 'Yo mismo construí estos muros: ¡ataquen ambas puertas laterales a la vez para dividir a sus Campeones!',
         pt: 'Eu mesmo construí estas muralhas: ataquem os dois portões laterais juntos para dividir os Campeões deles!',
       },
+      {
+        es: 'El bastión es el muro de escudos frente a la catedral.',
+        pt: 'O bastião é a muralha de escudos na frente da catedral.',
+      },
     ],
     victory: [
       {
@@ -924,6 +1008,10 @@ const BATTLE_LOCALE: Record<
       {
         es: '¡Los Altos Vicarios canalizan magia oscura tras los pilares! ¡Detengan su ritual antes de enfrentar a Malakor!',
         pt: 'Os Altos Vigários canalizam magia sombria atrás dos pilares! Quebrem o ritual antes de enfrentar Malakor!',
+      },
+      {
+        es: 'Los vicarios mantienen encendido el último Sello. Rompan la nave y empezará a parpadear.',
+        pt: 'Os vigários mantêm o último Selo aceso. Quebrem a nave e ele começa a falhar.',
       },
     ],
     victory: [
@@ -952,8 +1040,8 @@ const BATTLE_LOCALE: Record<
         pt: 'O Alto Regente Malakor caiu! A luz do sol invade os vitrais — o Selo de Obsidiana foi destruído para sempre!',
       },
       {
-        es: '¡La paz regresa a Solaria! ¡Gracias por guiar a la Compañía del Alba en cada batalla, Comandante!',
-        pt: 'A paz retorna a Solaria! Obrigado por liderar a Companhia da Aurora em cada batalha, Comandante!',
+        es: 'Ese estallido se sintió como una puerta que se abre, no como un cerrojo que se cierra. El mar quedó en un silencio que no me inspira confianza.',
+        pt: 'Aquele estilhaçar pareceu uma porta se abrindo, não uma fechadura se fechando. O mar ficou quieto de um jeito em que eu não confio.',
       },
     ],
   },

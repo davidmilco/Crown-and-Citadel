@@ -681,9 +681,9 @@ export const ES_UI: Record<UiKey, string> = {
   'chronicles.cutawayLearned': ' • ¡Aprendió {skill}!',
   'chronicles.cutawayContinue': 'Continuar ▸',
   'chronicles.prologuePeacefulHint':
-    'Prólogo: Pasea por la Plaza de Solaria — habla con 2 Hermanas o ve a la Puerta Este.',
+    'Prólogo: Pasea por Timbermill — habla con 2 Hermanas o ve a la Puerta Sur.',
   'chronicles.prologueAlarmHint':
-    '¡ALARMA! ¡Incursores de Ironhold en la Puerta Este — marcha hacia Puente del Alba!',
+    '¡ALARMA! ¡Incursores de Ironhold en la Puerta Sur — marcha hacia Puente del Alba!',
   'chronicles.marchToDawnbridge': 'Marchar a Puente del Alba (Batalla 1)',
   'chronicles.replayPrologue': 'Ver Prólogo de Nuevo',
   'chronicles.levelUpBanner': '¡SUBIDA DE NIVEL!',

@@ -8,6 +8,7 @@ import {
   getUnitElementalAffinity,
 } from '@/engine/chronicles/engine';
 import {
+  getActGoal,
   getActInterludeLines,
   getHeroTownDialogue,
   getPrologueAlarmLines,
@@ -661,12 +662,27 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   const actBattles = CHRONICLES_BATTLES.filter((b) => b.act === selectedAct);
                   return (
                     <>
-                      <p className="muted small" style={{ margin: '0 0 12px 0' }}>
+                      <p className="muted small" style={{ margin: '0 0 8px 0' }}>
                         <strong style={{ color: '#e2e8f0' }}>
                           {actInfo.roman}: {actInfo.title}
                         </strong>{' '}
                         — {actInfo.subtitle}
                       </p>
+                      {getActGoal(selectedAct, locale) && (
+                        <p
+                          style={{
+                            margin: '0 0 12px 0',
+                            padding: '8px 12px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(250, 204, 21, 0.45)',
+                            background: 'rgba(120, 53, 15, 0.45)',
+                            color: '#fef3c7',
+                            fontSize: '0.88rem',
+                          }}
+                        >
+                          {getActGoal(selectedAct, locale)}
+                        </p>
+                      )}
                       <div
                         style={{
                           display: 'grid',

@@ -23,9 +23,9 @@ const PROLOGUE_OPENING: Array<{ speaker: string; portraitUrl: string; text: LocT
     speaker: 'Kaelen',
     portraitUrl: './portraits/kaelen.jpg',
     text: {
-      en: 'Thanks, Wren! Let’s check in with everyone — or head east toward the town gate when we’re ready.',
-      es: '¡Gracias, Wren! Hablaré con todas — o iremos hacia la puerta este cuando estemos listos.',
-      pt: 'Obrigado, Wren! Vou falar com todas — ou seguimos para o portão leste quando estivermos prontos.',
+      en: 'Thanks, Wren! Let’s check in with everyone — or head south to the town gate when we’re ready.',
+      es: '¡Gracias, Wren! Hablaré con todas — o iremos hacia la puerta sur cuando estemos listos.',
+      pt: 'Obrigado, Wren! Vou falar com todas — ou seguimos para o portão sul quando estivermos prontos.',
     },
   },
 ];
@@ -55,9 +55,9 @@ const PROLOGUE_SISTER_CHATS: Partial<
     speaker: 'Mona',
     portraitUrl: './portraits/mona.jpg',
     text: {
-      en: 'Just tuning my Blaze crystal… Wait — do you smell smoke drifting in from the east road? That’s not a bakery oven!',
-      es: 'Solo afinando mi cristal de Llamarada… Espera, ¿hueles humo viniendo del camino del este? ¡Eso no es un horno!',
-      pt: 'Só ajustando meu cristal de Chama… Espera — está sentindo cheiro de fumaça vindo da estrada leste? Isso não é uma padaria!',
+      en: 'Just tuning my Blaze crystal… Wait — do you smell smoke drifting in from the south road? That’s not a bakery oven!',
+      es: 'Solo afinando mi cristal de Llamarada… Espera, ¿hueles humo viniendo del camino del sur? ¡Eso no es un horno!',
+      pt: 'Só ajustando meu cristal de Chama… Espera — está sentindo cheiro de fumaça vindo da estrada sul? Isso não é uma padaria!',
     },
   },
   percy: {
@@ -76,30 +76,63 @@ const PROLOGUE_ALARM_SCENE: Array<{ speaker: string; portraitUrl: string; text: 
     speaker: 'Percy',
     portraitUrl: './portraits/percy.jpg',
     text: {
-      en: 'ALARM!! Ironhold raiders just crossed Dawnbridge — two of their scouts are right outside our Eastern Gate, and smoke is rising over Timbermill!',
-      es: '¡¡ALARMA!! ¡Incursores de Ironhold cruzaron Puente del Alba — dos exploradores están frente a nuestra Puerta Este y sube humo de Timbermill!',
-      pt: 'ALARME!! Invasores de Ironhold cruzaram a Ponte da Aurora — dois batedores estão no Portão Leste e há fumaça sobre Timbermill!',
+      en: 'ALARM!! Ironhold raiders just crossed Dawnbridge — two of their scouts are right outside our South Gate, and smoke is rising over Timbermill!',
+      es: '¡¡ALARMA!! ¡Incursores de Ironhold cruzaron Puente del Alba — dos exploradores están frente a nuestra Puerta Sur y sube humo de Timbermill!',
+      pt: 'ALARME!! Invasores de Ironhold cruzaram a Ponte da Aurora — dois batedores estão no Portão Sul e há fumaça sobre Timbermill!',
     },
   },
   {
     speaker: 'Wren',
     portraitUrl: './portraits/wren.jpg',
     text: {
-      en: 'So the rumors were true! Kaelen — take command of the Dawnblade Company! Grab your blade and march out the Eastern Gate to Dawnbridge!',
-      es: '¡Los rumores eran ciertos! Kaelen — ¡toma el mando de la Compañía del Alba! ¡Marcha por la Puerta Este hacia Puente del Alba!',
-      pt: 'Os rumores eram verdadeiros! Kaelen — assuma o comando da Companhia da Aurora! Marche pelo Portão Leste até a Ponte da Aurora!',
+      en: 'So the rumors were true! Kaelen — take command of the Dawnblade Company! Grab your blade and march out the South Gate to Dawnbridge!',
+      es: '¡Los rumores eran ciertos! Kaelen — ¡toma el mando de la Compañía del Alba! ¡Marcha por la Puerta Sur hacia Puente del Alba!',
+      pt: 'Os rumores eram verdadeiros! Kaelen — assuma o comando da Companhia da Aurora! Marche pelo Portão Sul até a Ponte da Aurora!',
     },
   },
   {
     speaker: 'Kaelen',
     portraitUrl: './portraits/kaelen.jpg',
     text: {
-      en: 'Everyone with me! To the Eastern Gate — we’re taking Dawnbridge back!',
-      es: '¡Todos conmigo! ¡A la Puerta Este — recuperaremos Puente del Alba!',
-      pt: 'Todos comigo! Para o Portão Leste — vamos retomar a Ponte da Aurora!',
+      en: 'Everyone with me! To the South Gate — we’re taking Dawnbridge back!',
+      es: '¡Todos conmigo! ¡A la Puerta Sur — recuperaremos Puente del Alba!',
+      pt: 'Todos comigo! Para o Portão Sul — vamos retomar a Ponte da Aurora!',
     },
   },
 ];
+
+const ACT_GOALS: Record<1 | 2 | 3 | 4 | 5, LocText> = {
+  1: {
+    en: 'Ironhold holds Dawnbridge. Clear the heartland and take Border Keep before Captain Varek cuts Timbermill off.',
+    es: 'Ironhold controla Puente del Alba. Limpia el corazón del reino y toma el Fuerte Fronterizo antes de que el Capitán Varek aisle a Timbermill.',
+    pt: 'Ironhold segura a Ponte da Aurora. Limpe o coração do reino e tome o Forte da Fronteira antes que o Capitão Varek isole Timbermill.',
+  },
+  2: {
+    en: 'Admiral Vespera is racing the company to the Sunken Seal. Reach the temple before her fleet claims it.',
+    es: 'La Almirante Vespera le gana terreno a la compañía hacia el Sello Hundido. Llega al templo antes de que su flota lo reclame.',
+    pt: 'A Almirante Vespera corre contra a companhia até o Selo Submerso. Chegue ao templo antes que a frota o tome.',
+  },
+  3: {
+    en: 'The second Seal lies past the Redrock supply road. Break Warden Garrick’s gate before that army reaches Malakor.',
+    es: 'El segundo Sello está más allá de la ruta de suministros de Roca Roja. Rompe la puerta del Guardián Garrick antes de que ese ejército llegue a Malakor.',
+    pt: 'O segundo Selo fica além da rota de suprimentos dos Desfiladeiros. Quebre o portão do Guardião Garrick antes que esse exército chegue a Malakor.',
+  },
+  4: {
+    en: 'The last Seal is in Frostpeak, and High Artificer Kael is building the weapons to hold it. Climb to the Ice Spire.',
+    es: 'El último Sello está en Cumbre Helada, y el Alto Artífice Kael forja las armas para retenerlo. Sube hasta la Aguja Helada.',
+    pt: 'O último Selo está no Pico Gelado, e o Alto Artífice Kael forja as armas para guardá-lo. Suba até a Agulha de Gelo.',
+  },
+  5: {
+    en: 'Malakor is on the Obsidian Throne. Cross the Ashfall Wastes and end his reign before the last Seal is turned on Solaria.',
+    es: 'Malakor está en el Trono de Obsidiana. Cruza los Yermos de Ceniza y acaba su reinado antes de que el último Sello se vuelva contra Solaria.',
+    pt: 'Malakor está no Trono de Obsidiana. Cruze os Ermos de Cinza e encerre o reinado dele antes que o último Selo se volte contra Solaria.',
+  },
+};
+
+export function getActGoal(act: number, lang: LanguageId): string | null {
+  if (!(act in ACT_GOALS)) return null;
+  return ACT_GOALS[act as 1 | 2 | 3 | 4 | 5][lang];
+}
 
 const ACT_INTERLUDES: Record<2 | 3 | 4 | 5, Array<{ speaker: string; portraitUrl: string; text: LocText }>> = {
   2: [
@@ -121,6 +154,15 @@ const ACT_INTERLUDES: Record<2 | 3 | 4 | 5, Array<{ speaker: string; portraitUrl
         pt: 'Não podemos deixar a Almirante Vespera tomar o Selo Submerso! Reúnam-se em Porto Tempestade e avancemos ao templo!',
       },
     },
+    {
+      speaker: 'Wren',
+      portraitUrl: './portraits/wren.jpg',
+      text: {
+        en: 'The Sunken Seal is the first of three. Lose the harbor, and we lose the Seal with it.',
+        es: 'El Sello Hundido es el primero de tres. Si perdemos el puerto, perdemos el Sello con él.',
+        pt: 'O Selo Submerso é o primeiro de três. Se perdermos o porto, perdemos o Selo junto.',
+      },
+    },
   ],
   3: [
     {
@@ -136,9 +178,9 @@ const ACT_INTERLUDES: Record<2 | 3 | 4 | 5, Array<{ speaker: string; portraitUrl
       speaker: 'Wren',
       portraitUrl: './portraits/wren.jpg',
       text: {
-        en: 'Keep our formation tight in the gorges — and visit the Sanctuary at camp whenever you feel ready to take your knightly vows!',
-        es: '¡Mantengan la formación en los cañones y visiten el Santuario en el campamento cuando estén listos para sus votos superiores!',
-        pt: 'Mantenham a formação nos desfiladeiros e visitem o Santuário no acampamento quando estiverem prontos para seus votos superiores!',
+        en: 'The second Seal is past this supply road. If Garrick’s gate holds, that army reaches Malakor intact.',
+        es: 'El segundo Sello está más allá de esta ruta. Si la puerta de Garrick resiste, ese ejército llega intacto ante Malakor.',
+        pt: 'O segundo Selo fica além desta rota. Se o portão de Garrick resistir, esse exército chega inteiro até Malakor.',
       },
     },
   ],
@@ -161,6 +203,15 @@ const ACT_INTERLUDES: Record<2 | 3 | 4 | 5, Array<{ speaker: string; portraitUrl
         pt: 'Ainda bem que trouxe magia de Chama! Vamos aquecer essas cristas geladas e ver quem nos espera no passo!',
       },
     },
+    {
+      speaker: 'Warden Garrick',
+      portraitUrl: './portraits/garrick.jpg',
+      text: {
+        en: 'Malakor’s orders in this snow are no longer orders I will follow. If he turns those weapons on a village, he will find my shield in front of it.',
+        es: 'Las órdenes de Malakor en esta nieve ya no son órdenes que yo siga. Si vuelve esas armas contra una aldea, encontrará mi escudo delante.',
+        pt: 'As ordens de Malakor nesta neve já não são ordens que eu siga. Se ele virar essas armas contra uma vila, encontrará meu escudo na frente.',
+      },
+    },
   ],
   5: [
     {
@@ -179,6 +230,15 @@ const ACT_INTERLUDES: Record<2 | 3 | 4 | 5, Array<{ speaker: string; portraitUrl
         en: 'All eleven heroes together — let’s cross the Ashfall Wastes and end High Regent Malakor’s reign once and for all!',
         es: '¡Los once héroes juntos — crucemos los Yermos de Ceniza y pongamos fin al reinado de Malakor!',
         pt: 'Todos os onze heróis juntos — vamos cruzar os Ermos de Cinza e encerrar o reinado de Malakor de uma vez por todas!',
+      },
+    },
+    {
+      speaker: 'Elder Aldric',
+      portraitUrl: './portraits/sage.jpg',
+      text: {
+        en: 'The Obsidian Seal is the last of the three, and Malakor has held it since this company was formed. End his reign before he turns it on Solaria.',
+        es: 'El Sello de Obsidiana es el último de los tres, y Malakor lo ha tenido desde que se formó esta compañía. Acaba su reinado antes de que lo vuelva contra Solaria.',
+        pt: 'O Selo de Obsidiana é o último dos três, e Malakor o guarda desde que esta companhia se formou. Encerre o reinado dele antes que o volte contra Solaria.',
       },
     },
   ],

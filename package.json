@@ -15,7 +15,9 @@
     "sage:bench": "vitest run tests/sageBench.test.ts",
     "sage:tune": "vitest run tests/sageTune.test.ts",
     "sage:campaign": "vitest run tests/sageCampaignBench.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "chronicles:playtest": "tsx scripts/chroniclesPlaytest.ts",
+    "chronicles:calibrate": "tsx scripts/chroniclesCalibrate.ts"
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -26,6 +28,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "vitest": "^3.0.5"

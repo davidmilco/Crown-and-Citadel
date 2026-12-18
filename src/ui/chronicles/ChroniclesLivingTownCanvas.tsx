@@ -68,6 +68,9 @@ export interface ChroniclesLivingTownCanvasProps {
   onOpenCampfire: () => void;
   onTalkToHero: (heroId: ChroniclesHeroId) => void;
   onExitToOverworld?: () => void;
+  prologueStage?: 'none' | 'peaceful' | 'alarm';
+  prologueHint?: string;
+  onReachEastGate?: () => void;
   onTriggerRecruitQuest?: (quest: TrilogyRecruitQuestDef) => void;
   onTalkToTownNpc?: (npc: TownNpcDef, dialogue: string) => void;
   onInspectLandmark?: (inspectable: TownInspectableDef, message: string, granted: boolean) => void;
@@ -85,6 +88,9 @@ export function ChroniclesLivingTownCanvas({
   onOpenCampfire,
   onTalkToHero,
   onExitToOverworld,
+  prologueStage = 'none',
+  prologueHint,
+  onReachEastGate,
   onTriggerRecruitQuest,
   onTalkToTownNpc,
   onInspectLandmark,
@@ -117,6 +123,15 @@ export function ChroniclesLivingTownCanvas({
   const highestCleared = progress ? getHighestTrilogyClearedNumber(progress) : 0;
   const objective = progress ? getTrilogyObjective(townMeta.book, progress, lang) : null;
   const claimedBlessings = progress?.claimedBlessings ?? [];
+  const inPrologue = prologueStage === 'peaceful' || prologueStage === 'alarm';
+  const leaveThroughGateRef = useRef<() => void>(() => {});
+  leaveThroughGateRef.current = () => {
+    if (inPrologue && onReachEastGate) {
+      onReachEastGate();
+      return;
+    }
+    onExitToOverworld?.();
+  };
 
   // Determine which room (if any) currently holds the active recruitment quest
   const questRoomId = useMemo(() => {
@@ -212,7 +227,11 @@ export function ChroniclesLivingTownCanvas({
     if (y < 0 || y >= gridRows || x < 0 || x >= gridCols) return false;
     const ch = room.grid[y][x];
     if (ch === 'W') {
-      onOpenWarTent();
+      if (prologueStage === 'alarm' && onReachEastGate) {
+        onReachEastGate();
+      } else {
+        onOpenWarTent();
+      }
       return true;
     }
     if (ch === 'S') {
@@ -223,8 +242,8 @@ export function ChroniclesLivingTownCanvas({
       onOpenCampfire();
       return true;
     }
-    if (ch === 'E' && onExitToOverworld) {
-      onExitToOverworld();
+    if (ch === 'E' && (onExitToOverworld || inPrologue)) {
+      leaveThroughGateRef.current();
       return true;
     }
     const door = room.doors.find((d) => d.x === x && d.y === y);
@@ -268,8 +287,8 @@ export function ChroniclesLivingTownCanvas({
     if (ny < 0 || ny >= gridRows || nx < 0 || nx >= gridCols) return;
     if (!isTileBlocked(nx, ny)) {
       posRef.current = { x: nx, y: ny };
-      if (room.grid[ny][nx] === 'E' && onExitToOverworld) {
-        onExitToOverworld();
+      if (room.grid[ny][nx] === 'E' && (onExitToOverworld || inPrologue)) {
+        leaveThroughGateRef.current();
         return;
       }
       const door = room.doors.find((d) => d.x === nx && d.y === ny);
@@ -369,9 +388,9 @@ export function ChroniclesLivingTownCanvas({
           drawPosRef.current = { x: next.x, y: next.y };
           posRef.current = { x: next.x, y: next.y };
           walkQueueRef.current.shift();
-          if (room.grid[next.y]?.[next.x] === 'E' && onExitToOverworld) {
+          if (room.grid[next.y]?.[next.x] === 'E') {
             walkQueueRef.current = [];
-            onExitToOverworld();
+            leaveThroughGateRef.current();
           } else {
             const door = room.doors.find((d) => d.x === next.x && d.y === next.y);
             if (door) {
@@ -431,8 +450,8 @@ export function ChroniclesLivingTownCanvas({
         camRef.current.y = targetCamY;
       }
 
-      // Clear backdrop (deep cozy obsidian for interiors, forest shadow for exterior)
-      ctx.fillStyle = room.isInterior ? '#0b0f1c' : '#132518';
+      // Clear backdrop (deep cozy obsidian for interiors, biome-matched backdrop for exterior)
+      ctx.fillStyle = room.backdropColor ?? (room.isInterior ? '#0b0f1c' : '#132518');
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
       ctx.save();
@@ -440,6 +459,8 @@ export function ChroniclesLivingTownCanvas({
 
       // 4. Draw Ground Tiles
       const tileImgFor = (ch: string): HTMLImageElement | null => {
+        const override = room.tileOverrides?.[ch];
+        if (override) return loadCachedImg(override);
         if (ch === '=') return loadCachedImg('./chronicles/tiles/town/cobble.png');
         if (ch === 'r') return loadCachedImg('./chronicles/tiles/road.png');
         if (ch === 's') return loadCachedImg('./chronicles/tiles/coast/plains.png');
@@ -513,20 +534,48 @@ export function ChroniclesLivingTownCanvas({
             if (isPath(x + 1, y)) ctx.fillRect(px + TILE_PX - 4, py, 4, TILE_PX);
           }
 
-          // Animated river/ocean shimmer + shoreline foam on all 4 edges
+          // Animated water / ice / lava shimmer + shoreline edge accent on all 4 edges
           if (ch === '~') {
-            const shimmer = 0.08 + Math.sin(now / 480 + x * 0.9 + y * 1.1) * 0.05;
-            ctx.fillStyle = `rgba(186, 230, 253, ${shimmer.toFixed(2)})`;
-            ctx.fillRect(px, py, TILE_PX, TILE_PX);
-            const isLand = (tx: number, ty: number) => {
-              const t = room.grid[ty]?.[tx];
-              return Boolean(t && t !== '~' && t !== 'B' && t !== 'd');
-            };
-            ctx.fillStyle = 'rgba(224, 242, 254, 0.34)';
-            if (isLand(x - 1, y)) ctx.fillRect(px, py, 4, TILE_PX);
-            if (isLand(x + 1, y)) ctx.fillRect(px + TILE_PX - 4, py, 4, TILE_PX);
-            if (isLand(x, y - 1)) ctx.fillRect(px, py, TILE_PX, 4);
-            if (isLand(x, y + 1)) ctx.fillRect(px, py + TILE_PX - 4, TILE_PX, 4);
+            if (room.waterStyle === 'lava') {
+              const pulse = 0.12 + Math.sin(now / 420 + x * 0.8 + y * 0.9) * 0.08;
+              ctx.fillStyle = `rgba(251, 146, 60, ${pulse.toFixed(2)})`;
+              ctx.fillRect(px, py, TILE_PX, TILE_PX);
+              const isLand = (tx: number, ty: number) => {
+                const t = room.grid[ty]?.[tx];
+                return Boolean(t && t !== '~' && t !== 'B' && t !== 'd');
+              };
+              ctx.fillStyle = 'rgba(234, 88, 12, 0.42)';
+              if (isLand(x - 1, y)) ctx.fillRect(px, py, 4, TILE_PX);
+              if (isLand(x + 1, y)) ctx.fillRect(px + TILE_PX - 4, py, 4, TILE_PX);
+              if (isLand(x, y - 1)) ctx.fillRect(px, py, TILE_PX, 4);
+              if (isLand(x, y + 1)) ctx.fillRect(px, py + TILE_PX - 4, TILE_PX, 4);
+            } else if (room.waterStyle === 'ice') {
+              const glint = 0.06 + Math.sin(now / 700 + x * 0.6 + y * 0.7) * 0.04;
+              ctx.fillStyle = `rgba(224, 242, 254, ${glint.toFixed(2)})`;
+              ctx.fillRect(px, py, TILE_PX, TILE_PX);
+              const isLand = (tx: number, ty: number) => {
+                const t = room.grid[ty]?.[tx];
+                return Boolean(t && t !== '~' && t !== 'B' && t !== 'd');
+              };
+              ctx.fillStyle = 'rgba(241, 245, 249, 0.48)';
+              if (isLand(x - 1, y)) ctx.fillRect(px, py, 4, TILE_PX);
+              if (isLand(x + 1, y)) ctx.fillRect(px + TILE_PX - 4, py, 4, TILE_PX);
+              if (isLand(x, y - 1)) ctx.fillRect(px, py, TILE_PX, 4);
+              if (isLand(x, y + 1)) ctx.fillRect(px, py + TILE_PX - 4, TILE_PX, 4);
+            } else {
+              const shimmer = 0.08 + Math.sin(now / 480 + x * 0.9 + y * 1.1) * 0.05;
+              ctx.fillStyle = `rgba(186, 230, 253, ${shimmer.toFixed(2)})`;
+              ctx.fillRect(px, py, TILE_PX, TILE_PX);
+              const isLand = (tx: number, ty: number) => {
+                const t = room.grid[ty]?.[tx];
+                return Boolean(t && t !== '~' && t !== 'B' && t !== 'd');
+              };
+              ctx.fillStyle = 'rgba(224, 242, 254, 0.34)';
+              if (isLand(x - 1, y)) ctx.fillRect(px, py, 4, TILE_PX);
+              if (isLand(x + 1, y)) ctx.fillRect(px + TILE_PX - 4, py, 4, TILE_PX);
+              if (isLand(x, y - 1)) ctx.fillRect(px, py, TILE_PX, 4);
+              if (isLand(x, y + 1)) ctx.fillRect(px, py + TILE_PX - 4, TILE_PX, 4);
+            }
           }
 
           // Subtle wooden pier edge railing shadow over water
@@ -647,7 +696,10 @@ export function ChroniclesLivingTownCanvas({
             }
           } else if (ch === 'E') {
             const pulse = 0.45 + Math.sin(now / 280) * 0.25;
-            ctx.fillStyle = `rgba(56, 189, 248, ${pulse * 0.45})`;
+            const alarm = prologueStage === 'alarm';
+            ctx.fillStyle = alarm
+              ? `rgba(248, 113, 113, ${pulse * 0.55})`
+              : `rgba(56, 189, 248, ${pulse * 0.45})`;
             ctx.fillRect(px + 4, py + 4, TILE_PX - 8, TILE_PX - 8);
           }
         }
@@ -656,15 +708,30 @@ export function ChroniclesLivingTownCanvas({
       // Overworld Exit banner (if defined on this exterior room)
       if (!room.isInterior && room.exitBanner) {
         const eb = room.exitBanner;
+        const alarm = prologueStage === 'alarm';
+        const peaceful = prologueStage === 'peaceful';
+        const banner = alarm
+          ? lang === 'es'
+            ? '⚔ ¡Marcha al sur!'
+            : lang === 'pt'
+              ? '⚔ Marche ao sul!'
+              : '⚔ March south!'
+          : peaceful
+            ? lang === 'es'
+              ? 'Puerta Sur'
+              : lang === 'pt'
+                ? 'Portão Sul'
+                : 'South Gate'
+            : pickLoc(eb.label, lang);
         topLabels.push(() =>
           drawNamePill(
             ctx,
-            pickLoc(eb.label, lang),
+            banner,
             eb.x * TILE_PX,
             eb.y * TILE_PX,
-            'rgba(12, 74, 110, 0.92)',
-            '#38bdf8',
-            '#e0f2fe'
+            alarm ? 'rgba(127, 29, 29, 0.92)' : 'rgba(12, 74, 110, 0.92)',
+            alarm ? '#fecaca' : '#38bdf8',
+            alarm ? '#f87171' : '#e0f2fe'
           )
         );
       }
@@ -893,6 +960,19 @@ export function ChroniclesLivingTownCanvas({
 
       ctx.restore();
 
+      if (prologueStage === 'alarm') {
+        for (let i = 0; i < 8; i++) {
+          const drift = (now / 32 + i * 58) % 210;
+          const sx = VIEW_W - 24 - drift * 1.6;
+          const sy = 36 + ((i * 70) % (VIEW_H - 70));
+          const r = 16 + (drift / 210) * 28;
+          ctx.fillStyle = `rgba(15, 23, 42, ${Math.max(0.04, 0.38 - (drift / 210) * 0.32)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
       // Room Fade-to-Black overlay during door transitions
       if (fadeAlpha > 0) {
         ctx.fillStyle = `rgba(4, 8, 18, ${fadeAlpha})`;
@@ -920,6 +1000,7 @@ export function ChroniclesLivingTownCanvas({
     highestCleared,
     lang,
     fadeAlpha,
+    prologueStage,
   ]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -989,8 +1070,8 @@ export function ChroniclesLivingTownCanvas({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <strong style={{ color: '#fef08a', fontSize: '0.92rem' }}>
-            {room.isInterior ? '🏛' : '🏘'} {pickLoc(room.name, lang)}
+          <strong style={{ color: prologueStage === 'alarm' ? '#f87171' : '#fef08a', fontSize: '0.92rem' }}>
+            {prologueStage === 'alarm' ? '🚨' : room.isInterior ? '🏛' : '🏘'} {pickLoc(room.name, lang)}
           </strong>
           {objective && (
             <span style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
@@ -1008,7 +1089,7 @@ export function ChroniclesLivingTownCanvas({
               ↩ {pickLoc(room.doors[0].label, lang)}
             </button>
           )}
-          {!room.isInterior && onExitToOverworld && (
+          {!room.isInterior && onExitToOverworld && !inPrologue && (
             <button
               className="btn gold"
               style={{ padding: '4px 12px', fontSize: '0.78rem' }}
@@ -1072,8 +1153,9 @@ export function ChroniclesLivingTownCanvas({
           color: '#94a3b8',
         }}
       >
-        <span>
-          Click anywhere to walk or use <strong>WASD / Arrows + Space</strong> • Walk through any building doorway to explore inside, visit the <strong>Sun Chapel</strong> for promotions, or march south to the Overworld!
+        <span style={{ color: prologueStage === 'alarm' ? '#fecaca' : undefined }}>
+          {prologueHint ??
+            'Click anywhere to walk or use WASD / Arrows + Space • Walk through any building doorway to explore inside, visit the Sun Chapel for promotions, or march south to the Overworld!'}
         </span>
       </div>
     </div>
