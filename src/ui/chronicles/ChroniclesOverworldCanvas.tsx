@@ -944,10 +944,23 @@ export function ChroniclesOverworldCanvas({
             </button>
           </div>
         )}
+        <ChroniclesTouchPad
+          onStep={travelByVector}
+          onInteract={() => {
+            const here = landmarks[curIdxRef.current];
+            if (here) activateLandmark(here);
+          }}
+          interactLabel={t('chronicles.padTalk')}
+          upLabel={t('chronicles.padUp')}
+          downLabel={t('chronicles.padDown')}
+          leftLabel={t('chronicles.padLeft')}
+          rightLabel={t('chronicles.padRight')}
+        />
       </div>
 
       {/* Styled Fast-Travel Bar for the Active Book's 5 Towns */}
       <div
+        className="chronicles-overworld-bar"
         style={{
           width: mapMaxWidth,
           display: 'flex',
@@ -994,18 +1007,6 @@ export function ChroniclesOverworldCanvas({
           ⛺ {pickLoc({ en: 'War Tent', es: 'Tienda de Guerra', pt: 'Tenda de Guerra' }, lang)}
         </button>
       </div>
-      <ChroniclesTouchPad
-        onStep={travelByVector}
-        onInteract={() => {
-          const here = landmarks[curIdxRef.current];
-          if (here) activateLandmark(here);
-        }}
-        interactLabel={t('chronicles.padTalk')}
-        upLabel={t('chronicles.padUp')}
-        downLabel={t('chronicles.padDown')}
-        leftLabel={t('chronicles.padLeft')}
-        rightLabel={t('chronicles.padRight')}
-      />
     </div>
   );
 }

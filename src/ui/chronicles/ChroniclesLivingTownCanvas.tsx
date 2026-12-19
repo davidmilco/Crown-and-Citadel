@@ -1075,9 +1075,13 @@ export function ChroniclesLivingTownCanvas({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: '100%' }}>
+    <div
+      className="chronicles-living-wrap"
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: '100%' }}
+    >
       {/* Top Standing Act Goal & Room Status Strip */}
       <div
+        className="chronicles-stage-header"
         style={{
           width: 'min(980px, 100%)',
           display: 'flex',
@@ -1136,7 +1140,7 @@ export function ChroniclesLivingTownCanvas({
           <div
             style={{
               position: 'absolute',
-              bottom: 12,
+              top: 10,
               left: '50%',
               transform: 'translateX(-50%)',
               background: 'rgba(15, 23, 42, 0.94)',
@@ -1147,15 +1151,26 @@ export function ChroniclesLivingTownCanvas({
               fontSize: '0.8rem',
               fontWeight: 700,
               pointerEvents: 'none',
+              zIndex: 6,
             }}
           >
             {toast}
           </div>
         )}
+        <ChroniclesTouchPad
+          onStep={handleStepOrInteract}
+          onInteract={handleSpaceInteract}
+          interactLabel={t('chronicles.padTalk')}
+          upLabel={t('chronicles.padUp')}
+          downLabel={t('chronicles.padDown')}
+          leftLabel={t('chronicles.padLeft')}
+          rightLabel={t('chronicles.padRight')}
+        />
       </div>
 
-      {/* Compact Navigation Hint (Access Sanctuary, War Board & Campfire directly inside the village!) */}
+      {/* Compact Navigation Hint (hidden on touch/compact mobile screens so the map stays huge!) */}
       <div
+        className="chronicles-hint-bar"
         style={{
           width: 'min(980px, 100%)',
           display: 'flex',
@@ -1169,15 +1184,6 @@ export function ChroniclesLivingTownCanvas({
           {prologueHint ?? t('chronicles.livingTownHint')}
         </span>
       </div>
-      <ChroniclesTouchPad
-        onStep={handleStepOrInteract}
-        onInteract={handleSpaceInteract}
-        interactLabel={t('chronicles.padTalk')}
-        upLabel={t('chronicles.padUp')}
-        downLabel={t('chronicles.padDown')}
-        leftLabel={t('chronicles.padLeft')}
-        rightLabel={t('chronicles.padRight')}
-      />
     </div>
   );
 }

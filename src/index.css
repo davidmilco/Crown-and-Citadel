@@ -6524,32 +6524,135 @@ body {
   background: #020617;
 }
 
-.chronicles-touch-pad {
+.chronicles-painted-stage {
+  position: relative;
+  max-width: 100%;
+}
+
+/* Floating GBA-style translucent touch overlay inside the game stage (steals 0px from the map!) */
+.chronicles-touch-overlay {
   display: none;
-  grid-template-columns: 52px 52px 52px;
-  grid-template-rows: 52px 52px 52px;
-  gap: 6px;
-  justify-content: center;
-  margin-top: 4px;
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0 12px 12px;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 8;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.chronicles-touch-pad-btn {
-  border: 1px solid rgba(250, 204, 21, 0.45);
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.92);
+.chronicles-touch-overlay.collapsed {
+  justify-content: flex-end;
+  padding: 0 10px 10px;
+}
+
+.chronicles-dpad {
+  display: grid;
+  grid-template-columns: 42px 42px 42px;
+  grid-template-rows: 42px 42px 42px;
+  gap: 3px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.42);
+  border: 1px solid rgba(250, 204, 21, 0.25);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.chronicles-dpad-btn {
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
   color: #fef08a;
-  font-size: 1.05rem;
+  font-size: 0.92rem;
   font-weight: 800;
-  min-width: 52px;
-  min-height: 52px;
-  touch-action: manipulation;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s ease, background 0.08s ease;
 }
 
-.chronicles-touch-pad-btn.up { grid-column: 2; grid-row: 1; }
-.chronicles-touch-pad-btn.left { grid-column: 1; grid-row: 2; }
-.chronicles-touch-pad-btn.talk { grid-column: 2; grid-row: 2; }
-.chronicles-touch-pad-btn.right { grid-column: 3; grid-row: 2; }
-.chronicles-touch-pad-btn.down { grid-column: 2; grid-row: 3; }
+.chronicles-dpad-btn.pressed,
+.chronicles-dpad-btn:active {
+  background: rgba(250, 204, 21, 0.36);
+  border-color: #fde047;
+  transform: scale(0.93);
+}
+
+.chronicles-dpad-btn.up { grid-column: 2; grid-row: 1; }
+.chronicles-dpad-btn.left { grid-column: 1; grid-row: 2; }
+.chronicles-dpad-hub {
+  grid-column: 2;
+  grid-row: 2;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.chronicles-dpad-btn.right { grid-column: 3; grid-row: 2; }
+.chronicles-dpad-btn.down { grid-column: 2; grid-row: 3; }
+
+.chronicles-touch-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.chronicles-touch-action {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  border: 2px solid rgba(253, 224, 71, 0.78);
+  background: radial-gradient(circle at 35% 30%, rgba(234, 179, 8, 0.86), rgba(161, 98, 7, 0.82));
+  color: #0f172a;
+  font-size: 1.15rem;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s ease;
+}
+
+.chronicles-touch-action:active {
+  transform: scale(0.92);
+}
+
+.chronicles-touch-toggle {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 42, 0.68);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+  -webkit-tap-highlight-color: transparent;
+}
 
 .chronicles-dialogue {
   width: min(760px, 92vw);
@@ -6573,53 +6676,98 @@ body {
 }
 
 @media (pointer: coarse), (max-width: 860px) {
-  .chronicles-touch-pad {
-    display: grid;
+  .chronicles-touch-overlay {
+    display: flex;
+  }
+  .chronicles-hint-bar {
+    display: none !important;
   }
 }
 
+/* Portrait Mobile (narrow phones & tablets) */
 @media (max-width: 860px) {
+  .chronicles-camp-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+  .chronicles-top-bar {
+    flex-wrap: wrap;
+    padding: 5px 8px !important;
+    gap: 5px !important;
+    flex-shrink: 0;
+  }
+  .chronicles-top-bar .brand {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .chronicles-top-bar .brand h1 {
+    font-size: 0.95rem !important;
+    margin: 0 !important;
+  }
+  .chronicles-top-bar .brand .subtitle {
+    display: none !important;
+  }
   .chronicles-camp-main {
-    padding: 10px 10px calc(16px + env(safe-area-inset-bottom));
-    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+    gap: 6px;
+    overflow: hidden;
+  }
+  .chronicles-camp-section,
+  .chronicles-living-wrap {
+    flex: 1;
+    min-height: 0;
+    gap: 6px !important;
+  }
+  .chronicles-stage-header {
+    padding: 5px 10px !important;
+    gap: 6px !important;
+    flex-shrink: 0;
   }
   .chronicles-living-stage {
+    flex: 1;
+    min-height: 0;
     width: 100%;
-    height: clamp(240px, calc(100dvh - 470px), 460px);
-    aspect-ratio: auto;
+    height: auto !important;
+    aspect-ratio: auto !important;
   }
   .chronicles-overworld-stage {
     width: 100%;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
   }
   .chronicles-overworld-stage canvas {
-    width: max(100%, 640px) !important;
+    width: 100% !important;
     height: auto !important;
+  }
+  .chronicles-overworld-bar {
+    width: 100% !important;
+    gap: 6px !important;
+  }
+  .chronicles-overworld-bar .btn {
+    padding: 5px 9px !important;
+    font-size: 0.74rem !important;
   }
   .chronicles-battle-main {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(220px, 1fr) auto;
-    gap: 8px;
+    gap: 6px;
     padding: 6px;
     overflow: hidden;
   }
   .chronicles-battle-stage {
-    padding: 6px !important;
+    padding: 4px !important;
     min-height: 0;
   }
   .chronicles-battle-dock {
-    max-height: 42dvh;
+    max-height: 40dvh;
     overflow-y: auto;
     padding-bottom: env(safe-area-inset-bottom);
   }
   .chronicles-battle-log {
     display: none;
-  }
-  .chronicles-top-bar {
-    flex-wrap: wrap;
-    padding: 6px 10px !important;
-    gap: 6px !important;
   }
   .chronicles-dialogue {
     width: min(760px, 96vw);
@@ -6630,5 +6778,118 @@ body {
   .chronicles-dialogue img {
     width: 56px;
     height: 56px;
+  }
+}
+
+/* Landscape Mobile (short wide viewports like 844×390 or 915×412!) */
+@media (max-height: 520px) and (orientation: landscape) {
+  .chronicles-camp-shell {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  .chronicles-top-bar {
+    padding: 4px 10px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .chronicles-top-bar .brand {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+  .chronicles-top-bar .brand h1 {
+    font-size: 0.9rem !important;
+    margin: 0 !important;
+    white-space: nowrap;
+  }
+  .chronicles-top-bar .brand .subtitle {
+    display: none !important;
+  }
+  .chronicles-top-bar .btn {
+    padding: 4px 8px !important;
+    font-size: 0.72rem !important;
+  }
+  .chronicles-camp-main {
+    flex: 1 !important;
+    min-height: 0 !important;
+    padding: 4px 10px calc(4px + env(safe-area-inset-bottom)) !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+  }
+  .chronicles-camp-section,
+  .chronicles-living-wrap {
+    flex: 1 !important;
+    min-height: 0 !important;
+    gap: 4px !important;
+  }
+  .chronicles-stage-header {
+    padding: 3px 10px !important;
+    font-size: 0.74rem !important;
+    flex-shrink: 0 !important;
+  }
+  .chronicles-stage-header .btn.gold {
+    display: none !important;
+  }
+  .chronicles-living-stage {
+    flex: 1 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+  }
+  .chronicles-overworld-stage {
+    width: min(100%, calc((100dvh - 108px) * 16 / 9)) !important;
+    margin: 0 auto !important;
+  }
+  .chronicles-overworld-stage canvas {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .chronicles-painted-stage {
+    width: min(100%, calc((100dvh - 86px) * 16 / 9)) !important;
+    margin: 0 auto !important;
+  }
+  .chronicles-touch-overlay {
+    padding: 0 10px 8px;
+  }
+  .chronicles-dpad {
+    grid-template-columns: 36px 36px 36px;
+    grid-template-rows: 36px 36px 36px;
+    padding: 4px;
+  }
+  .chronicles-dpad-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 0.82rem;
+  }
+  .chronicles-touch-action {
+    width: 50px;
+    height: 50px;
+    font-size: 1rem;
+  }
+  /* Keep tactical battles side-by-side in landscape so the battlefield stays huge! */
+  .chronicles-battle-main {
+    grid-template-columns: minmax(0, 1fr) 240px !important;
+    grid-template-rows: 1fr !important;
+    gap: 6px !important;
+    padding: 4px 8px !important;
+    overflow: hidden !important;
+  }
+  .chronicles-battle-dock {
+    max-height: none !important;
+    height: 100% !important;
+    overflow-y: auto !important;
+  }
+  .chronicles-dialogue {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .chronicles-dialogue img {
+    width: 52px;
+    height: 52px;
   }
 }

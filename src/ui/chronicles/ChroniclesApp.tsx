@@ -257,9 +257,9 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
     return (
       <div
-        className="realm-shell"
+        className="realm-shell chronicles-camp-shell"
         style={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           background:
             'radial-gradient(circle at 20% 10%, rgba(30, 58, 138, 0.45), #0b1120 65%)',
           color: '#f8fafc',
@@ -267,7 +267,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           flexDirection: 'column',
         }}
       >
-        <header className="top-bar">
+        <header className="top-bar chronicles-top-bar">
           <div className="brand">
             <button className="btn ghost" onClick={onExitToTitle}>
               ← {t('realm.backToTitle')}
@@ -322,7 +322,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
         <main className="chronicles-camp-main">
           {campTab !== 'overworld' && (
-            <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
+            <section
+              className="chronicles-camp-section"
+              style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', width: '100%' }}
+            >
               <ChroniclesTownCanvas
                 act={currentActiveAct}
                 recruitedHeroes={recruitedHeroes}

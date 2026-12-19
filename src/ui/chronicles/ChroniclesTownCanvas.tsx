@@ -867,28 +867,30 @@ function ChroniclesPaintedTownCanvas({
         <span className="muted small">{prologueHint ?? t('chronicles.townWalkHint')}</span>
       </div>
 
-      <canvas
-        ref={canvasRef}
-        onClick={handleClick}
-        style={{
-          width: stageWidth,
-          height: 'auto',
-          borderRadius: 14,
-          border: '2px solid rgba(250, 204, 21, 0.55)',
-          boxShadow: '0 18px 46px rgba(0,0,0,0.65)',
-          cursor: 'pointer',
-          display: 'block',
-          touchAction: 'manipulation',
-        }}
-      />
-      <ChroniclesTouchPad
-        onStep={stepTown}
-        interactLabel={t('chronicles.padTalk')}
-        upLabel={t('chronicles.padUp')}
-        downLabel={t('chronicles.padDown')}
-        leftLabel={t('chronicles.padLeft')}
-        rightLabel={t('chronicles.padRight')}
-      />
+      <div className="chronicles-painted-stage" style={{ width: stageWidth }}>
+        <canvas
+          ref={canvasRef}
+          onClick={handleClick}
+          style={{
+            width: '100%',
+            height: 'auto',
+            borderRadius: 14,
+            border: '2px solid rgba(250, 204, 21, 0.55)',
+            boxShadow: '0 18px 46px rgba(0,0,0,0.65)',
+            cursor: 'pointer',
+            display: 'block',
+            touchAction: 'manipulation',
+          }}
+        />
+        <ChroniclesTouchPad
+          onStep={stepTown}
+          interactLabel={t('chronicles.padTalk')}
+          upLabel={t('chronicles.padUp')}
+          downLabel={t('chronicles.padDown')}
+          leftLabel={t('chronicles.padLeft')}
+          rightLabel={t('chronicles.padRight')}
+        />
+      </div>
     </div>
   );
 }
