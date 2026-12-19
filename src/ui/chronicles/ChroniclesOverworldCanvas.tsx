@@ -16,6 +16,7 @@ import type {
   ChroniclesProgress,
 } from '@/engine/chronicles/types';
 import { useI18n } from '@/i18n';
+import { ChroniclesTouchPad } from '@/ui/chronicles/ChroniclesTouchPad';
 
 interface ChroniclesOverworldCanvasProps {
   activeBook: ChroniclesBook;
@@ -66,7 +67,7 @@ export function ChroniclesOverworldCanvas({
   onOpenWarTent,
   onSaveOverworldPos,
 }: ChroniclesOverworldCanvasProps) {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const bookCfg = BOOK_WORLD_CONFIGS[activeBook];
@@ -238,6 +239,30 @@ export function ChroniclesOverworldCanvas({
     pendingActionRef.current = autoActivate ? target : null;
   };
 
+  const travelByVector = (vx: number, vy: number) => {
+    const cur = curIdxRef.current;
+    const curLm = landmarks[cur];
+    if (!curLm) return;
+    const candidates = [cur - 1, cur + 1].filter(
+      (idx) => idx >= 0 && idx < landmarks.length && isLandmarkUnlocked(landmarks[idx])
+    );
+    if (candidates.length === 0) return;
+
+    let bestIdx = candidates[0];
+    let bestDot = -Infinity;
+    for (const idx of candidates) {
+      const dx = landmarks[idx].px - curLm.px;
+      const dy = landmarks[idx].py - curLm.py;
+      const len = Math.hypot(dx, dy) || 1;
+      const dot = (dx / len) * vx + (dy / len) * vy;
+      if (dot > bestDot) {
+        bestDot = dot;
+        bestIdx = idx;
+      }
+    }
+    travelToIndex(bestIdx, false);
+  };
+
   // Keyboard navigation along road route + Enter/Space
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -256,27 +281,7 @@ export function ChroniclesOverworldCanvas({
       else return;
 
       e.preventDefault();
-      const cur = curIdxRef.current;
-      const curLm = landmarks[cur];
-      if (!curLm) return;
-      const candidates = [cur - 1, cur + 1].filter(
-        (idx) => idx >= 0 && idx < landmarks.length && isLandmarkUnlocked(landmarks[idx])
-      );
-      if (candidates.length === 0) return;
-
-      let bestIdx = candidates[0];
-      let bestDot = -Infinity;
-      for (const idx of candidates) {
-        const dx = landmarks[idx].px - curLm.px;
-        const dy = landmarks[idx].py - curLm.py;
-        const len = Math.hypot(dx, dy) || 1;
-        const dot = (dx / len) * vx + (dy / len) * vy;
-        if (dot > bestDot) {
-          bestDot = dot;
-          bestIdx = idx;
-        }
-      }
-      travelToIndex(bestIdx, false);
+      travelByVector(vx, vy);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -288,9 +293,11 @@ export function ChroniclesOverworldCanvas({
     const rect = canvas.getBoundingClientRect();
     const mx = ((clientX - rect.left) * CANVAS_W) / rect.width;
     const my = ((clientY - rect.top) * CANVAS_H) / rect.height;
+    const scale = rect.width / CANVAS_W || 1;
+    const hitRadius = Math.max(26, 24 / scale);
 
     let best = -1;
-    let bestDist = 26;
+    let bestDist = hitRadius;
     for (let i = 0; i < landmarks.length; i++) {
       if (!isLandmarkUnlocked(landmarks[i])) continue;
       const d = Math.hypot(landmarks[i].px - mx, landmarks[i].py - my);
@@ -310,6 +317,7 @@ export function ChroniclesOverworldCanvas({
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const idx = findLandmarkNearPointer(e.clientX, e.clientY);
     if (idx < 0) return;
+    setHoveredKey(landmarks[idx].key);
     travelToIndex(idx, true);
   };
 
@@ -755,7 +763,7 @@ export function ChroniclesOverworldCanvas({
     return null;
   }, [hoveredKey, landmarks, bookCfg, progress, devMode, lang]);
 
-  const mapMaxWidth = 'min(980px, calc((100vh - 255px) * 16 / 9), 100%)';
+  const mapMaxWidth = 'min(980px, calc((100dvh - 255px) * 16 / 9), 100%)';
 
   return (
     <div
@@ -829,29 +837,12 @@ export function ChroniclesOverworldCanvas({
           <span>{objective.text}</span>
         </div>
         <span style={{ fontSize: '0.73rem', color: '#94a3b8' }}>
-          {pickLoc(
-            {
-              en: 'Click any Town or Battle • WASD / Arrows + Enter',
-              es: 'Clic en cualquier Aldea o Batalla • WASD / Flechas + Enter',
-              pt: 'Clique em qualquer Vila ou Batalha • WASD / Setas + Enter',
-            },
-            lang
-          )}
+          {t('chronicles.overworldHint')}
         </span>
       </div>
 
       {/* Illustrated 16:9 Continent Canvas (Zero-Scroll Fit) */}
-      <div
-        style={{
-          position: 'relative',
-          width: mapMaxWidth,
-          borderRadius: 14,
-          overflow: 'hidden',
-          border: '2px solid rgba(250, 204, 21, 0.55)',
-          boxShadow: '0 18px 46px rgba(0,0,0,0.65)',
-          background: '#020617',
-        }}
-      >
+      <div className="chronicles-overworld-stage">
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
@@ -1003,6 +994,18 @@ export function ChroniclesOverworldCanvas({
           ⛺ {pickLoc({ en: 'War Tent', es: 'Tienda de Guerra', pt: 'Tenda de Guerra' }, lang)}
         </button>
       </div>
+      <ChroniclesTouchPad
+        onStep={travelByVector}
+        onInteract={() => {
+          const here = landmarks[curIdxRef.current];
+          if (here) activateLandmark(here);
+        }}
+        interactLabel={t('chronicles.padTalk')}
+        upLabel={t('chronicles.padUp')}
+        downLabel={t('chronicles.padDown')}
+        leftLabel={t('chronicles.padLeft')}
+        rightLabel={t('chronicles.padRight')}
+      />
     </div>
   );
 }

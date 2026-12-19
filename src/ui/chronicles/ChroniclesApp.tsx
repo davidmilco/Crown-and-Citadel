@@ -320,19 +320,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           </div>
         </header>
 
-        <main
-          style={{
-            flex: 1,
-            padding: '20px 28px',
-            maxWidth: 1280,
-            width: '100%',
-            margin: '0 auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 20,
-            overflowY: 'auto',
-          }}
-        >
+        <main className="chronicles-camp-main">
           {campTab !== 'overworld' && (
             <section style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
               <ChroniclesTownCanvas
@@ -686,7 +674,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                       <div
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                           gap: 14,
                         }}
                       >
@@ -1211,30 +1199,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
               }
             }}
           >
-            <div
-              style={{
-                width: 'min(760px, 92vw)',
-                background: '#0f172a',
-                border: '2px solid #facc15',
-                borderRadius: 14,
-                padding: 16,
-                display: 'flex',
-                gap: 16,
-                alignItems: 'center',
-                cursor: 'pointer',
-              }}
-            >
+            <div className="chronicles-dialogue">
               <img
                 src={campfireQueue[0].portraitUrl}
                 alt={campfireQueue[0].speaker}
-                style={{
-                  width: 84,
-                  height: 84,
-                  borderRadius: 10,
-                  objectFit: 'cover',
-                  border: '2px solid #fde047',
-                  flexShrink: 0,
-                }}
               />
               <div style={{ flex: 1 }}>
                 <strong style={{ color: '#fde047', fontSize: '1rem' }}>
@@ -1355,7 +1323,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
     <div
       className="app-shell"
       style={{
-        height: '100vh',
+        height: '100dvh',
         display: 'flex',
         flexDirection: 'column',
         background: '#070c18',
@@ -1481,6 +1449,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
 
         {/* Right Tactical Sidebar */}
         <aside
+          className="chronicles-battle-dock"
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -1564,7 +1533,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                             borderTop: '1px solid rgba(148, 163, 184, 0.18)',
                           }}
                         >
-                          <span>✨ Skills</span>
+                          <span>✨ {t('chronicles.skillsLabel')}</span>
                           <span style={{ color: '#93c5fd' }}>
                             MP {activeUnit.mp}/{activeUnit.maxMp}
                           </span>
@@ -1779,7 +1748,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           fontWeight: 700,
                         }}
                       >
-                        🪽 Flying
+                        🪽 {t('chronicles.flying')}
                       </span>
                     )}
                     {inspectedUnit.amphibious && (
@@ -1794,7 +1763,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                           fontWeight: 700,
                         }}
                       >
-                        🌊 Amphibious
+                        🌊 {t('chronicles.amphibious')}
                       </span>
                     )}
                   </div>
@@ -1851,12 +1820,12 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
                   >
                     {aff.weak.length > 0 && (
                       <span style={{ color: '#fde047', fontWeight: 700 }}>
-                        Weak: {aff.weak.map(elemBadge).join(' ')}
+                        {t('chronicles.weak')}: {aff.weak.map(elemBadge).join(' ')}
                       </span>
                     )}
                     {aff.resist.length > 0 && (
                       <span style={{ color: '#93c5fd', fontWeight: 600 }}>
-                        Resist: {aff.resist.map(elemBadge).join(' ')}
+                        {t('chronicles.resist')}: {aff.resist.map(elemBadge).join(' ')}
                       </span>
                     )}
                   </div>
@@ -1886,7 +1855,7 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           )}
 
           {/* Compact Battle Log */}
-          <div className="panel" style={{ padding: 10, flex: 1, minHeight: 110 }}>
+          <div className="panel chronicles-battle-log" style={{ padding: 10, flex: 1, minHeight: 110 }}>
             <strong style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
               {t('chronicles.logTitle')}
             </strong>
@@ -1917,30 +1886,10 @@ export function ChroniclesApp({ profileId, onExitToTitle }: ChroniclesAppProps) 
           style={{ zIndex: 85, alignItems: 'flex-end', paddingBottom: 36 }}
           onClick={dismissDialogue}
         >
-          <div
-            style={{
-              width: 'min(760px, 92vw)',
-              background: '#0f172a',
-              border: '2px solid #facc15',
-              borderRadius: 14,
-              padding: 16,
-              display: 'flex',
-              gap: 16,
-              alignItems: 'center',
-              cursor: 'pointer',
-            }}
-          >
+          <div className="chronicles-dialogue">
             <img
               src={currentDialogue.portraitUrl}
               alt={currentDialogue.speaker}
-              style={{
-                width: 84,
-                height: 84,
-                borderRadius: 10,
-                objectFit: 'cover',
-                border: '2px solid #fde047',
-                flexShrink: 0,
-              }}
             />
             <div style={{ flex: 1 }}>
               <strong style={{ color: '#fde047', fontSize: '1rem' }}>

@@ -28,6 +28,7 @@ import {
 } from '@/engine/chronicles/worldDataTrilogy';
 import { useI18n } from '@/i18n';
 import { AVAILABLE_CHRONICLES_SPRITES } from '@/ui/chronicles/chroniclesSprites';
+import { ChroniclesTouchPad } from '@/ui/chronicles/ChroniclesTouchPad';
 
 const VIEW_W = 1024;
 const VIEW_H = 576;
@@ -95,8 +96,12 @@ export function ChroniclesLivingTownCanvas({
   onTalkToTownNpc,
   onInspectLandmark,
 }: ChroniclesLivingTownCanvasProps) {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [viewSize, setViewSize] = useState({ w: VIEW_W, h: VIEW_H });
+  const viewW = viewSize.w;
+  const viewH = viewSize.h;
 
   const [roomId, setRoomId] = useState<string>(livingTown.defaultRoomId);
   const [fadeAlpha, setFadeAlpha] = useState<number>(0);
@@ -312,6 +317,21 @@ export function ChroniclesLivingTownCanvas({
   };
 
   useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const apply = () => {
+      const rect = stage.getBoundingClientRect();
+      const w = Math.max(280, Math.round(rect.width));
+      const h = Math.max(180, Math.round(rect.height));
+      setViewSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
@@ -434,13 +454,13 @@ export function ChroniclesLivingTownCanvas({
       const worldW = gridCols * TILE_PX;
       const worldH = gridRows * TILE_PX;
       const targetCamX =
-        worldW <= VIEW_W
-          ? -(VIEW_W - worldW) / 2
-          : Math.max(0, Math.min(worldW - VIEW_W, (drawPosRef.current.x + 0.5) * TILE_PX - VIEW_W / 2));
+        worldW <= viewW
+          ? -(viewW - worldW) / 2
+          : Math.max(0, Math.min(worldW - viewW, (drawPosRef.current.x + 0.5) * TILE_PX - viewW / 2));
       const targetCamY =
-        worldH <= VIEW_H
-          ? -(VIEW_H - worldH) / 2
-          : Math.max(0, Math.min(worldH - VIEW_H, (drawPosRef.current.y + 0.5) * TILE_PX - VIEW_H / 2));
+        worldH <= viewH
+          ? -(viewH - worldH) / 2
+          : Math.max(0, Math.min(worldH - viewH, (drawPosRef.current.y + 0.5) * TILE_PX - viewH / 2));
 
       camRef.current.x += (targetCamX - camRef.current.x) * Math.min(1, dt * 10);
       camRef.current.y += (targetCamY - camRef.current.y) * Math.min(1, dt * 10);
@@ -452,7 +472,7 @@ export function ChroniclesLivingTownCanvas({
 
       // Clear backdrop (deep cozy obsidian for interiors, biome-matched backdrop for exterior)
       ctx.fillStyle = room.backdropColor ?? (room.isInterior ? '#0b0f1c' : '#132518');
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, viewW, viewH);
 
       ctx.save();
       ctx.translate(-Math.round(camRef.current.x), -Math.round(camRef.current.y));
@@ -501,9 +521,9 @@ export function ChroniclesLivingTownCanvas({
       };
 
       const startCol = Math.max(0, Math.floor(camRef.current.x / TILE_PX) - 1);
-      const endCol = Math.min(gridCols - 1, Math.ceil((camRef.current.x + VIEW_W) / TILE_PX) + 1);
+      const endCol = Math.min(gridCols - 1, Math.ceil((camRef.current.x + viewW) / TILE_PX) + 1);
       const startRow = Math.max(0, Math.floor(camRef.current.y / TILE_PX) - 1);
-      const endRow = Math.min(gridRows - 1, Math.ceil((camRef.current.y + VIEW_H) / TILE_PX) + 1);
+      const endRow = Math.min(gridRows - 1, Math.ceil((camRef.current.y + viewH) / TILE_PX) + 1);
 
       // Deferred top-layer UI labels (drawn AFTER all ground tiles & entities so nothing ever clips them!)
       const topLabels: Array<() => void> = [];
@@ -963,8 +983,8 @@ export function ChroniclesLivingTownCanvas({
       if (prologueStage === 'alarm') {
         for (let i = 0; i < 8; i++) {
           const drift = (now / 32 + i * 58) % 210;
-          const sx = VIEW_W - 24 - drift * 1.6;
-          const sy = 36 + ((i * 70) % (VIEW_H - 70));
+          const sx = viewW - 24 - drift * 1.6;
+          const sy = 36 + ((i * 70) % (viewH - 70));
           const r = 16 + (drift / 210) * 28;
           ctx.fillStyle = `rgba(15, 23, 42, ${Math.max(0.04, 0.38 - (drift / 210) * 0.32)})`;
           ctx.beginPath();
@@ -976,7 +996,7 @@ export function ChroniclesLivingTownCanvas({
       // Room Fade-to-Black overlay during door transitions
       if (fadeAlpha > 0) {
         ctx.fillStyle = `rgba(4, 8, 18, ${fadeAlpha})`;
-        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        ctx.fillRect(0, 0, viewW, viewH);
       }
 
       raf = requestAnimationFrame(draw);
@@ -1001,6 +1021,8 @@ export function ChroniclesLivingTownCanvas({
     lang,
     fadeAlpha,
     prologueStage,
+    viewW,
+    viewH,
   ]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1008,8 +1030,8 @@ export function ChroniclesLivingTownCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const vx = ((e.clientX - rect.left) / rect.width) * VIEW_W;
-    const vy = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+    const vx = ((e.clientX - rect.left) / rect.width) * viewW;
+    const vy = ((e.clientY - rect.top) / rect.height) * viewH;
     const tx = Math.floor((vx + camRef.current.x) / TILE_PX);
     const ty = Math.floor((vy + camRef.current.y) / TILE_PX);
     if (tx < 0 || ty < 0 || tx >= gridCols || ty >= gridRows) return;
@@ -1053,7 +1075,7 @@ export function ChroniclesLivingTownCanvas({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: '100%' }}>
       {/* Top Standing Act Goal & Room Status Strip */}
       <div
         style={{
@@ -1095,30 +1117,20 @@ export function ChroniclesLivingTownCanvas({
               style={{ padding: '4px 12px', fontSize: '0.78rem' }}
               onClick={onExitToOverworld}
             >
-              🗺 Solaria Overworld
+              🗺 {t('chronicles.overworldMap')}
             </button>
           )}
         </div>
       </div>
 
-      {/* Scrolling 16:9 Living Town Canvas */}
-      <div
-        style={{
-          position: 'relative',
-          width: 'min(980px, calc((100vh - 255px) * 16 / 9), 100%)',
-          aspectRatio: '16 / 9',
-          borderRadius: 12,
-          overflow: 'hidden',
-          border: '2px solid rgba(250, 204, 21, 0.42)',
-          boxShadow: '0 16px 44px rgba(0, 0, 0, 0.65)',
-        }}
-      >
+      {/* Living town canvas. On a phone the stage grows taller so tiles stay large enough to tap. */}
+      <div ref={stageRef} className="chronicles-living-stage">
         <canvas
           ref={canvasRef}
-          width={VIEW_W}
-          height={VIEW_H}
+          width={viewW}
+          height={viewH}
           onClick={handleCanvasClick}
-          style={{ width: '100%', height: '100%', display: 'block', cursor: 'pointer' }}
+          style={{ width: '100%', height: '100%', display: 'block', cursor: 'pointer', touchAction: 'manipulation' }}
         />
         {toast && (
           <div
@@ -1154,10 +1166,18 @@ export function ChroniclesLivingTownCanvas({
         }}
       >
         <span style={{ color: prologueStage === 'alarm' ? '#fecaca' : undefined }}>
-          {prologueHint ??
-            'Click anywhere to walk or use WASD / Arrows + Space • Walk through any building doorway to explore inside, visit the Sun Chapel for promotions, or march south to the Overworld!'}
+          {prologueHint ?? t('chronicles.livingTownHint')}
         </span>
       </div>
+      <ChroniclesTouchPad
+        onStep={handleStepOrInteract}
+        onInteract={handleSpaceInteract}
+        interactLabel={t('chronicles.padTalk')}
+        upLabel={t('chronicles.padUp')}
+        downLabel={t('chronicles.padDown')}
+        leftLabel={t('chronicles.padLeft')}
+        rightLabel={t('chronicles.padRight')}
+      />
     </div>
   );
 }

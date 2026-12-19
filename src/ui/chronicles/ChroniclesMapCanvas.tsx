@@ -873,14 +873,16 @@ export function ChroniclesMapCanvas({
     return () => cancelAnimationFrame(rafId);
   }, [battle, stagedMove, moveAnim, enemyTelegraph, actionMode, selectedSkillId, hoveredCoord]);
 
-  function getCoordFromEvent(e: React.MouseEvent<HTMLCanvasElement>): ChroniclesCoord | null {
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+
+  function getCoordFromPoint(clientX: number, clientY: number): ChroniclesCoord | null {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    const x = Math.floor(((e.clientX - rect.left) * scaleX) / CELL);
-    const y = Math.floor(((e.clientY - rect.top) * scaleY) / CELL);
+    const x = Math.floor(((clientX - rect.left) * scaleX) / CELL);
+    const y = Math.floor(((clientY - rect.top) * scaleY) / CELL);
     if (x < 0 || y < 0 || x >= battle.width || y >= battle.height) return null;
     return { x, y };
   }
@@ -897,12 +899,26 @@ export function ChroniclesMapCanvas({
         boxShadow: '0 14px 40px rgba(0, 0, 0, 0.6)',
         cursor: 'pointer',
         display: 'block',
+        touchAction: 'pan-x pan-y',
       }}
-      onMouseMove={(e) => onHoverCoord(getCoordFromEvent(e))}
-      onMouseLeave={() => onHoverCoord(null)}
-      onClick={(e) => {
-        const c = getCoordFromEvent(e);
-        if (c) onClickTile(c);
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse') onHoverCoord(getCoordFromPoint(e.clientX, e.clientY));
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') onHoverCoord(null);
+      }}
+      onPointerDown={(e) => {
+        pointerStart.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={(e) => {
+        const start = pointerStart.current;
+        pointerStart.current = null;
+        if (!start) return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) return;
+        const c = getCoordFromPoint(e.clientX, e.clientY);
+        if (!c) return;
+        onHoverCoord(c);
+        onClickTile(c);
       }}
     />
   );

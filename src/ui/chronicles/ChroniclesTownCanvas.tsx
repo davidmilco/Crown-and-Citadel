@@ -36,6 +36,7 @@ import {
   type TrilogyTownDef,
 } from '@/engine/chronicles/worldDataTrilogy';
 import { useI18n, type LanguageId } from '@/i18n';
+import { ChroniclesTouchPad } from '@/ui/chronicles/ChroniclesTouchPad';
 
 interface ChroniclesTownCanvasProps {
   act: ChroniclesAct;
@@ -162,12 +163,6 @@ const TOWN_NAMES: Record<LanguageId, Record<number, string>> = {
   },
 };
 
-const TOWN_HINTS: Record<LanguageId, string> = {
-  en: 'WASD / Arrows or Click to walk • Talk to heroes, villagers & inspect sparkles!',
-  es: 'WASD / Flechas o Clic para caminar • ¡Habla con héroes, aldeanos y brillos!',
-  pt: 'WASD / Setas ou Clique para andar • Fale com heróis, aldeões e brilhos!',
-};
-
 const TOWN_GO_LABEL: Record<LanguageId, string> = {
   en: '⚔ MARCH!',
   es: '⚔ ¡MARCHA!',
@@ -250,7 +245,7 @@ function ChroniclesPaintedTownCanvas({
   onTalkToTownNpc,
   onInspectLandmark,
 }: ChroniclesTownCanvasProps) {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const isPaintedTown = Boolean(book1Town?.backdropUrl);
@@ -374,6 +369,19 @@ function ChroniclesPaintedTownCanvas({
     return false;
   };
 
+  const stepTown = (dx: number, dy: number) => {
+    walkQueueRef.current = [];
+    if (dx < 0) setFacingLeft(true);
+    if (dx > 0) setFacingLeft(false);
+
+    const nx = playerPosRef.current.x + dx;
+    const ny = playerPosRef.current.y + dy;
+    if (triggerTileInteraction(nx, ny)) return;
+    if (isPassable(nx, ny)) {
+      playerPosRef.current = { x: nx, y: ny };
+    }
+  };
+
   // Keyboard WASD / Arrows
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -387,16 +395,7 @@ function ChroniclesPaintedTownCanvas({
       else return;
 
       e.preventDefault();
-      walkQueueRef.current = [];
-      if (dx < 0) setFacingLeft(true);
-      if (dx > 0) setFacingLeft(false);
-
-      const nx = playerPosRef.current.x + dx;
-      const ny = playerPosRef.current.y + dy;
-      if (triggerTileInteraction(nx, ny)) return;
-      if (isPassable(nx, ny)) {
-        playerPosRef.current = { x: nx, y: ny };
-      }
+      stepTown(dx, dy);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -865,7 +864,7 @@ function ChroniclesPaintedTownCanvas({
           {prologueStage === 'alarm' ? '🚨 ' : '🏘 '}
           {book1Town ? pickLoc(book1Town.name, lang) : TOWN_NAMES[lang][act] ?? TOWN_NAMES[lang][1]}
         </strong>
-        <span className="muted small">{prologueHint ?? TOWN_HINTS[lang]}</span>
+        <span className="muted small">{prologueHint ?? t('chronicles.townWalkHint')}</span>
       </div>
 
       <canvas
@@ -879,7 +878,16 @@ function ChroniclesPaintedTownCanvas({
           boxShadow: '0 18px 46px rgba(0,0,0,0.65)',
           cursor: 'pointer',
           display: 'block',
+          touchAction: 'manipulation',
         }}
+      />
+      <ChroniclesTouchPad
+        onStep={stepTown}
+        interactLabel={t('chronicles.padTalk')}
+        upLabel={t('chronicles.padUp')}
+        downLabel={t('chronicles.padDown')}
+        leftLabel={t('chronicles.padLeft')}
+        rightLabel={t('chronicles.padRight')}
       />
     </div>
   );

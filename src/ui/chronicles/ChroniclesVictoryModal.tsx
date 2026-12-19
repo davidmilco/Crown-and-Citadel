@@ -156,7 +156,7 @@ export function ChroniclesVictoryModal({
                 fontWeight: 700,
               }}
             >
-              ⚡ Shared Catch-Up Pool: +{battle.totalPooledXpDistributed} overflow XP funneled from capped heroes!
+              ⚡ {t('chronicles.catchUpPool', { xp: battle.totalPooledXpDistributed ?? 0 })}
             </div>
           )}
         </div>
